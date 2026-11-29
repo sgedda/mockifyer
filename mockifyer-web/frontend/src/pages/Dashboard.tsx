@@ -5,6 +5,32 @@ import { ArrowLeft } from 'lucide-react'
 import CodeBlock from '@/components/CodeBlock'
 import { MCP_TOOLS } from '@/lib/product-docs'
 
+const MCP_DEMO_VIDEO = '/videos/mcp-demo/cursor-agent-discover-weather.mp4'
+const MCP_DEMO_POSTER = '/videos/mcp-demo/prompt2-full-weather-body.png'
+
+const MCP_DEMO_SHOTS = [
+  {
+    src: MCP_DEMO_POSTER,
+    alt: 'Cursor agent chat on Grok 4.7 High printing the recorded Open-Meteo forecast JSON beside the Wanderweird Discover screen for Atlantis Boardwalk at 13 degrees and wind 18.6.',
+    caption: 'Prompt 2. The chat prints the recorded forecast body. Discover shows 13° and wind 18.6.',
+  },
+  {
+    src: '/videos/mcp-demo/prompt3-set-503.png',
+    alt: 'Cursor agent chat after the prompt to make weather return a 503 after 2 seconds. The agent calls mockifyer_set_mock_behavior. Discover still shows 13 degrees before reload.',
+    caption: 'Prompt 3. The model calls mockifyer_set_mock_behavior. The screen has not reloaded yet.',
+  },
+  {
+    src: '/videos/mcp-demo/discover-degraded-18c.png',
+    alt: 'Wanderweird Discover for Atlantis Boardwalk after reload, showing fallback weather of 18 degrees and wind 9.',
+    caption: 'After reload. Wander-api treats the 503 as weather failure and shows 18° and wind 9.',
+  },
+  {
+    src: '/videos/mcp-demo/dashboard-network-503.png',
+    alt: 'Mockifyer dashboard Network list filtered to forecast. A mock hit of GET /v1/forecast returns HTTP 503 in 2003 milliseconds.',
+    caption: 'Dashboard Network, filtered to forecast. The mock hit is 503 in about 2003 ms.',
+  },
+] as const
+
 export default function Dashboard() {
   return (
     <div className="mx-auto max-w-[1200px] px-5 py-16 space-y-16">
@@ -166,6 +192,155 @@ npx @sgedda/mockifyer-dashboard --path ./mock-data`}
                 <li className="flex gap-2">
                   <span className="text-primary">•</span>
                   <span><code className="text-xs bg-muted px-1 py-0.5 rounded border">mockifyer_explain_incident</code> — Analyzes crashes with preceding network hops and heuristic suspects (weird 200s, GraphQL errors, mock misses).</span>
+                </li>
+              </ul>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              <a href="#mcp-demo" className="text-primary hover:underline">See it in action</a> is a Cursor agent chat driving these tools against the Wanderweird demo.
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section id="mcp-demo">
+        <Card className="border-border">
+          <CardHeader>
+            <CardTitle className="text-2xl">See it in action</CardTitle>
+            <CardDescription className="text-base">
+              A Cursor agent chat (Grok 4.7 High, agent mode) choosing the Mockifyer tools itself
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <p className="text-muted-foreground leading-relaxed">
+              The prompts below were typed in plain language. The model picked the tools, including{' '}
+              <code className="text-xs bg-muted px-1 py-0.5 rounded border">mockifyer_set_mock_behavior</code> for the 503 and the delay.
+              The app is Wanderweird on the web, Discover, Atlantis Boardwalk. The dashboard is the local sqlite dashboard.
+              Chat needs an editor with MCP support and a model that can call tools. The dashboard and the mocks work without one.
+            </p>
+
+            <figure>
+              <video
+                controls
+                preload="none"
+                playsInline
+                poster={MCP_DEMO_POSTER}
+                width={1280}
+                height={800}
+                className="w-full rounded border"
+                aria-label="Cursor agent chat driving Mockifyer through Discover calls, the full weather body, and a 503 after 2 seconds. Playback is sped up 4 times."
+              >
+                <source src={MCP_DEMO_VIDEO} type="video/mp4" />
+                Your browser does not support the video tag.{' '}
+                <a href={MCP_DEMO_VIDEO} className="text-primary underline">
+                  Download the video
+                </a>
+              </video>
+              <figcaption className="text-xs text-muted-foreground mt-1 italic">
+                2:27. This is the raw 9:49 recording sped up 4×. The model spends about two minutes on each prompt, mostly thinking and reading files.
+              </figcaption>
+            </figure>
+
+            <div>
+              <h4 className="font-semibold mb-2">Prompts</h4>
+              <ol className="space-y-3 text-sm text-muted-foreground list-decimal pl-5">
+                <li>
+                  <span className="text-foreground">&quot;What API calls did the Discover screen just make, and what did each return?&quot;</span>
+                  <span className="block mt-1">The agent lists the Discover hops and what each one returned: the Open-Meteo forecast, the country lookup, the advice slip, and the activity.</span>
+                </li>
+                <li>
+                  <span className="text-foreground">&quot;Show me the full weather response and which fields the app actually uses.&quot;</span>
+                  <span className="block mt-1">
+                    The chat prints the recorded Open-Meteo body. <code className="text-xs bg-muted px-1 py-0.5 rounded border">mockifyer_get_mock</code> returns that full recording, and so does <code className="text-xs bg-muted px-1 py-0.5 rounded border">mockifyer_get_mock_ai_context</code> with <code className="text-xs bg-muted px-1 py-0.5 rounded border">mode: &quot;full&quot;</code>. Discover only renders <code className="text-xs bg-muted px-1 py-0.5 rounded border">temperature_2m</code> and <code className="text-xs bg-muted px-1 py-0.5 rounded border">wind_speed_10m</code> (13° and 18.6 in this take).
+                  </span>
+                </li>
+                <li>
+                  <span className="text-foreground">&quot;Make that weather call return a 503 after 2 seconds.&quot;</span>
+                  <span className="block mt-1">
+                    The model calls <code className="text-xs bg-muted px-1 py-0.5 rounded border">mockifyer_set_mock_behavior</code> with status 503 and a 2000 ms delay. Reloading Discover shows the degraded fallback, 18° and wind 9. The dashboard Network view shows the forecast mock hit as 503 in about 2003 ms.
+                  </span>
+                </li>
+                <li>
+                  <span className="text-foreground">&quot;Clear that again.&quot;</span>
+                  <span className="block mt-1">Optional. The same tool clears both overrides, and a reload serves the saved forecast again.</span>
+                </li>
+              </ol>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              {MCP_DEMO_SHOTS.map((shot) => (
+                <figure key={shot.src} className="space-y-2">
+                  <img
+                    src={shot.src}
+                    alt={shot.alt}
+                    width={1280}
+                    height={800}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full rounded border"
+                  />
+                  <figcaption className="text-xs text-muted-foreground">{shot.caption}</figcaption>
+                </figure>
+              ))}
+            </div>
+
+            <div>
+              <h4 className="font-semibold mb-2">Setup</h4>
+              <p className="text-sm text-muted-foreground mb-3">
+                Start the dashboard, point the MCP server at it, and run the services in replay. Recording is an environment variable on the services. The MCP server has no start or stop recording tool.
+              </p>
+              <CodeBlock
+                language="bash"
+                code={`npx @sgedda/mockifyer-dashboard --provider sqlite --path ./mock-data --port 3002 --host 127.0.0.1`}
+              />
+              <p className="text-sm text-muted-foreground mt-3 mb-2">
+                Cursor (<code className="text-xs bg-muted px-1 py-0.5 rounded border">.cursor/mcp.json</code>) and VS Code use the same server block:
+              </p>
+              <CodeBlock
+                language="json"
+                code={`{
+  "mcpServers": {
+    "mockifyer": {
+      "command": "npx",
+      "args": ["@sgedda/mockifyer-mcp"],
+      "env": { "MOCKIFYER_DASHBOARD_URL": "http://127.0.0.1:3002" }
+    }
+  }
+}`}
+              />
+              <p className="text-sm text-muted-foreground mt-3 mb-2">
+                Replay the Wanderweird services through that dashboard. After the mocks exist, set <code className="text-xs bg-muted px-1 py-0.5 rounded border">MOCKIFYER_RECORD=false</code> so a miss is not recorded again:
+              </p>
+              <CodeBlock
+                language="bash"
+                code={`MOCKIFYER_RUNTIME=proxy \\
+MOCKIFYER_PROXY_URL=http://127.0.0.1:3002 \\
+MOCKIFYER_ACTIVATION_MODE=always \\
+MOCKIFYER_RECORD=false \\
+npm run dev`}
+              />
+              <p className="text-sm text-muted-foreground mt-3">
+                The page in the video is <code className="text-xs bg-muted px-1 py-0.5 rounded border">npm run web:demo</code> from <code className="text-xs bg-muted px-1 py-0.5 rounded border">example-projects/wanderweird-travel/apps/mobile</code>.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-lg bg-muted/50 border border-border space-y-2">
+              <h4 className="font-semibold">Before you record</h4>
+              <ul className="space-y-2 text-sm text-muted-foreground">
+                <li className="flex gap-2">
+                  <span className="text-primary">•</span>
+                  <span>Record once with <code className="text-xs bg-muted px-1 py-0.5 rounded border">MOCKIFYER_RECORD=true</code> and <code className="text-xs bg-muted px-1 py-0.5 rounded border">MOCKIFYER_RECORD_RESPONSES=true</code>, then restart in replay. Do not start the dashboard with <code className="text-xs bg-muted px-1 py-0.5 rounded border">MOCKIFYER_RECORD_RESPONSES=false</code>. The Wanderweird <code className="text-xs bg-muted px-1 py-0.5 rounded border">dashboard:sqlite</code> script sets that variable, and it forces request-only stubs, so the weather body is empty.</span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="text-primary">•</span>
+                  <span>Plain <code className="text-xs bg-muted px-1 py-0.5 rounded border">npm run dev</code> is filesystem runtime. Those files and the sqlite dashboard are different stores, and filesystem replay does not apply a status or delay saved in the dashboard. <code className="text-xs bg-muted px-1 py-0.5 rounded border">MOCKIFYER_RUNTIME=proxy</code> sends the calls through the dashboard, which does.</span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="text-primary">•</span>
+                  <span>Proxy activation defaults to <code className="text-xs bg-muted px-1 py-0.5 rounded border">client_id_header</code>. The web demo does not send a client id, so set <code className="text-xs bg-muted px-1 py-0.5 rounded border">MOCKIFYER_ACTIVATION_MODE=always</code>. <code className="text-xs bg-muted px-1 py-0.5 rounded border">dev:proxy</code> leaves the default and also sets <code className="text-xs bg-muted px-1 py-0.5 rounded border">MOCKIFYER_RECORD_RESPONSES=false</code>.</span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="text-primary">•</span>
+                  <span>The forecast mock has to be <strong className="text-foreground">Use saved mock</strong>. A passthrough mock ignores <code className="text-xs bg-muted px-1 py-0.5 rounded border">statusOverride</code> and <code className="text-xs bg-muted px-1 py-0.5 rounded border">responseDelayMs</code>. The app's own Discover hop should stay passthrough, so wander-api still runs and can fall back when weather returns 503.</span>
                 </li>
               </ul>
             </div>
