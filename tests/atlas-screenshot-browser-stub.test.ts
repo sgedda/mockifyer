@@ -62,6 +62,55 @@ describe('Metro browser-field stubs (Atlas + request path)', () => {
     expect(typeof cryptoStub.randomEventId()).toBe('string');
   });
 
+  it('scenario stub keeps the launch scenario the device provider reads', () => {
+    scenarioStub.resetScenario();
+    const previous = process.env.MOCKIFYER_SCENARIO;
+    delete process.env.MOCKIFYER_SCENARIO;
+    try {
+      scenarioStub.setScenarioLaunchOverride('checkout-empty', { fromLaunchArguments: true });
+      expect(scenarioStub.getScenarioLaunchOverride()).toBe('checkout-empty');
+      expect(scenarioStub.getCurrentScenario()).toBe('checkout-empty');
+      expect(scenarioStub.isScenarioLaunchFromNativeArguments()).toBe(true);
+
+      scenarioStub.setScenarioLaunchOverride(null);
+      expect(scenarioStub.getScenarioLaunchOverride()).toBeNull();
+      expect(scenarioStub.isScenarioLaunchFromNativeArguments()).toBe(false);
+
+      scenarioStub.initializeScenario({ defaultScenario: 'from-config' });
+      process.env.MOCKIFYER_SCENARIO = 'from-env';
+      expect(scenarioStub.getCurrentScenario()).toBe('from-env');
+      delete process.env.MOCKIFYER_SCENARIO;
+      expect(scenarioStub.getCurrentScenario()).toBe('from-config');
+
+      expect(scenarioStub.parseScenarioName('../etc')).toBeNull();
+      expect(scenarioStub.parseScenarioName('pool')).toBeNull();
+      expect(scenarioStub.checkRequestLimit('/tmp').limitReached).toBe(false);
+      expect(() => scenarioStub.setScenarioLaunchOverride('pool')).toThrow(/reserved/);
+    } finally {
+      scenarioStub.resetScenario();
+      if (previous === undefined) {
+        delete process.env.MOCKIFYER_SCENARIO;
+      } else {
+        process.env.MOCKIFYER_SCENARIO = previous;
+      }
+    }
+  });
+
+  it('body spill stub serializes hop bodies and uses the Node spill path shape', () => {
+    expect(spillStub.serializeBodyText({ query: 'q' })).toBe('{"query":"q"}');
+    expect(spillStub.serializeBodyText(null)).toBeUndefined();
+    expect(spillStub.serializeBodyForSpill('hello')).toBe('hello');
+    expect(spillStub.networkBodySpillRelPath('evt-1', 'req-9', 'res')).toBe(
+      'bodies/req-9-res.json'
+    );
+    expect(
+      spillStub.resolveNetworkEventBodyRelPaths({ id: 'evt-1', requestId: 'req-9' })
+    ).toEqual({
+      req: 'bodies/req-9-req.json',
+      res: 'bodies/req-9-res.json',
+    });
+  });
+
   it('configureAtlas call shape succeeds against stub no-ops', () => {
     expect(() => {
       docHtmlStub.setAtlasDocHtmlOutputPath('/tmp/atlas-html');

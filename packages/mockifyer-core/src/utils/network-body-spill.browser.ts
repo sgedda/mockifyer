@@ -2,10 +2,11 @@
  * Browser / Metro stub for network-body-spill.
  *
  * Metro remaps `./dist/utils/network-body-spill.js` → this stub via the
- * package.json `"browser"` field. `configureAtlas` calls
- * `setNetworkBodySpillEnabled` unconditionally, so that export (and the rest of
- * the real module’s function surface) must exist here as no-ops.
+ * package.json `"browser"` field. Disk and Metro uploads stay no-ops.
+ * `serializeBodyText` is pure and is what `network-log` uses to build hop
+ * previews — returning undefined drops every captured body on device.
  */
+import { utf8ByteLength } from './crypto-digest';
 
 export const NETWORK_LOG_INLINE_BODY_PREVIEW_BYTES = 512_000;
 export const NETWORK_BODY_SPILL_MAX_BYTES = 2_000_000;
@@ -43,35 +44,57 @@ export function resetNetworkBodySpillRuntime(): void {
   // Browser stub: nothing to reset
 }
 
-export function serializeBodyText(_value: unknown): string | undefined {
-  return undefined;
+/** Compact JSON text for a body. Same contract as the Node module (no size cap). */
+export function serializeBodyText(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  let text: string;
+  if (typeof value === 'string') {
+    text = value;
+  } else {
+    try {
+      text = JSON.stringify(value);
+    } catch {
+      text = String(value);
+    }
+  }
+  return text || undefined;
 }
 
-export function serializeBodyForSpill(_value: unknown): string | undefined {
+/** Spill text capped at {@link NETWORK_BODY_SPILL_MAX_BYTES}. Oversized values are omitted. */
+export function serializeBodyForSpill(value: unknown): string | undefined {
+  const text = serializeBodyText(value);
+  if (!text) return undefined;
+  if (utf8ByteLength(text) <= NETWORK_BODY_SPILL_MAX_BYTES) return text;
   return undefined;
 }
 
 export function safeSpillKey(eventId: string, requestId?: string | null): string {
-  const id = String(eventId || 'event').replace(/[^a-zA-Z0-9._-]+/g, '_');
-  const req = requestId ? String(requestId).replace(/[^a-zA-Z0-9._-]+/g, '_') : '';
-  return req ? `${id}_${req}` : id;
+  const raw = (requestId?.trim() || eventId || 'hop').slice(0, 80);
+  const cleaned = raw.replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
+  return cleaned || 'hop';
 }
 
 export function networkBodySpillRelPath(
   eventId: string,
-  side: 'request' | 'response',
-  requestId?: string | null
+  requestId: string | null | undefined,
+  side: 'req' | 'res'
 ): string {
-  return `bodies/${safeSpillKey(eventId, requestId)}_${side}.txt`;
+  return `bodies/${safeSpillKey(eventId, requestId)}-${side}.json`;
 }
 
-export function resolveNetworkEventBodyRelPaths(_event: {
+export function resolveNetworkEventBodyRelPaths(event: {
   id?: string;
   requestId?: string | null;
   requestBodyRef?: string;
   responseBodyRef?: string;
-}): NetworkBodySpillRefs {
-  return {};
+}): { req: string; res: string } {
+  const id = event.id || 'hop';
+  const req = event.requestBodyRef?.trim();
+  const res = event.responseBodyRef?.trim();
+  return {
+    req: req || networkBodySpillRelPath(id, event.requestId, 'req'),
+    res: res || networkBodySpillRelPath(id, event.requestId, 'res'),
+  };
 }
 
 export function flushNetworkBodySpillsToDir(_atlasHtmlDir: string): number {
