@@ -151,7 +151,9 @@ function resolveMockifyerCoreReactNativeEntry(
 function ensureMockifyerCoreResolvable(projectRoot?: string): void {
   const path = require('path') as typeof import('path');
   const fs = require('fs') as typeof import('fs');
-  const Module = require('module') as typeof import('module');
+  const Module = require('module') as typeof import('module') & {
+    _initPaths?: () => void;
+  };
   const extra: string[] = [];
   const roots = [projectRoot, process.cwd()].filter((v): v is string => Boolean(v));
   for (const root of roots) {
@@ -171,7 +173,9 @@ function ensureMockifyerCoreResolvable(projectRoot?: string): void {
   const current = (process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean);
   const merged = [...additions.filter((dir) => !current.includes(dir)), ...current];
   process.env.NODE_PATH = merged.join(path.delimiter);
-  Module._initPaths();
+  if (typeof Module._initPaths === 'function') {
+    Module._initPaths();
+  }
 }
 
 const ATLAS_HTML_DIR_NAME = 'atlas-html';
