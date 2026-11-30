@@ -1,0 +1,18 @@
+{
+  "10.0.2.2:4200": {
+    "recordResponses": true,
+    "autoMock": true
+  },
+  "10.0.2.2:4200/api/auth/login": {
+    "recordResponses": true,
+    "autoMock": true
+  },
+  "10.0.2.2:4200/api/discover": {
+    "recordResponses": true,
+    "autoMock": true
+  },
+  "10.0.2.2:4200/api/cms/navigation": {
+    "recordResponses": true,
+    "autoMock": true
+  }
+}

@@ -14,6 +14,11 @@ apps/mobile/mock-data
 mock-data/**
 !mock-data/scenario-config.json
 !mock-data/.gitkeep
+!mock-data/README.md
+!mock-data/default/
+!mock-data/default/**
+!mock-data/guide-demo-2/
+!mock-data/guide-demo-2/**
 
 # Umbraco local SQLite + media
 cms/umbraco/umbraco/Data/

@@ -48,6 +48,7 @@ export default function TabsLayout() {
           options={{
             title: tab.title,
             href: (`/(tabs)/${tab.screenKey}` as unknown) as `/(tabs)/trips`,
+            tabBarTestID: `tab-${tab.screenKey}`,
             tabBarIcon: ({ focused }) => <TabIcon label={tab.iconGlyph} focused={focused} />,
           }}
         />

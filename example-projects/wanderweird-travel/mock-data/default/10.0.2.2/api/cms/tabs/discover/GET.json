@@ -1,0 +1,240 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "http://10.0.2.2:4200/api/cms/tabs/discover"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "data": {
+      "app": {
+        "title": "Wanderweird",
+        "tagline": "Plan trips, discover places, and keep your travel notes together.",
+        "config": {
+          "showLuggageLottery": true,
+          "enableChaosDice": true,
+          "enableGraphqlTrips": true,
+          "minChaosForLegendary": 70,
+          "defaultDiscoverKey": "atlantis",
+          "themePreset": "midnight",
+          "maintenanceBanner": "",
+          "featureFlags": [
+            "graphql-trips",
+            "lore-remix",
+            "delay-activity",
+            "opentripmap"
+          ],
+          "configVersion": 2,
+          "extras": {
+            "analyticsEnabled": true,
+            "serendipityFloor": 40,
+            "lotteryButtonLabel": "Pull a ticket stub",
+            "supportEmail": "desk@wanderweird.mock",
+            "modules": {
+              "discoverOpenApis": true,
+              "cmsDeepLinks": true
+            }
+          }
+        }
+      },
+      "tab": {
+        "id": "tab-discover",
+        "slug": "discover",
+        "screenKey": "discover",
+        "title": "Discover",
+        "iconGlyph": "\u2726",
+        "heroTitle": "Discover",
+        "heroSubtitle": "Weather, tips, and nearby places for your next destination.",
+        "heroImageUrl": "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1200&q=80",
+        "sortOrder": 20,
+        "children": [
+          {
+            "bodyText": "We blend Open-Meteo weather, Frankfurter FX, and Advice Slip wisdom with fictional atlas vibes.\n\n\u2014\nCurrent weather near Bermuda Triangular Buffet: about 22.4\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: The most important thing is the thing most easily forgotten.",
+            "imageUrl": "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=1200&q=80",
+            "ctaLabel": "Back to Discover",
+            "featured": true,
+            "readingMinutes": 3,
+            "chaosHint": 28,
+            "topics": [
+              "weather",
+              "fx",
+              "advice"
+            ],
+            "accentColor": "#F0B429",
+            "highlights": [
+              "Open-Meteo",
+              "Frankfurter FX",
+              "Advice Slip"
+            ],
+            "pageConfig": {
+              "layoutMode": "story",
+              "showChaosMeter": true,
+              "showShareSheet": true,
+              "primaryAction": "back",
+              "deepLinkPath": "",
+              "externalUrl": "",
+              "extras": {
+                "analyticsKey": "serendipity",
+                "modules": [
+                  "chaosMeter",
+                  "highlights",
+                  "openApis"
+                ]
+              }
+            },
+            "children": [
+              {
+                "bodyText": "Serendipity scores are cheerfully random. High scores unlock nothing except vibes.\n\n\u2014\nCurrent weather near Bermuda Triangular Buffet: about 22.4\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: The most important thing is the thing most easily forgotten.",
+                "imageUrl": "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&q=80",
+                "ctaLabel": "Back to Serendipity",
+                "featured": false,
+                "readingMinutes": 1,
+                "chaosHint": 0,
+                "topics": [],
+                "accentColor": "#3DDC97",
+                "highlights": [],
+                "pageConfig": {
+                  "layoutMode": "dossier",
+                  "showChaosMeter": true,
+                  "showShareSheet": false,
+                  "primaryAction": "back",
+                  "deepLinkPath": "",
+                  "externalUrl": "",
+                  "extras": {
+                    "analyticsKey": "scoring",
+                    "modules": [
+                      "dossier"
+                    ]
+                  }
+                },
+                "children": [
+                  {
+                    "bodyText": "vibe = chaos\u00d70.45 + serendipity\u00d70.35 + tags\u00d76. Nested under How Scoring Works.\n\n\u2014\nCurrent weather near Bermuda Triangular Buffet: about 22.4\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: The most important thing is the thing most easily forgotten.",
+                    "imageUrl": "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&q=80",
+                    "ctaLabel": "Back",
+                    "featured": false,
+                    "readingMinutes": 1,
+                    "chaosHint": 0,
+                    "topics": [],
+                    "accentColor": "#3DDC97",
+                    "highlights": [],
+                    "pageConfig": {
+                      "layoutMode": "dossier",
+                      "showChaosMeter": true,
+                      "showShareSheet": true,
+                      "primaryAction": "back",
+                      "deepLinkPath": "",
+                      "externalUrl": "",
+                      "extras": {
+                        "analyticsKey": "vibe_formula",
+                        "modules": [
+                          "dossier",
+                          "chaosMeter"
+                        ],
+                        "hint": "Deep stack: Discover \u2192 Serendipity \u2192 Scoring \u2192 Formula."
+                      }
+                    },
+                    "children": [],
+                    "id": "page-vibe-formula",
+                    "slug": "vibe-index-formula",
+                    "title": "Vibe Index Formula",
+                    "enrichment": {
+                      "vibeIndex": 25,
+                      "weatherFootnote": "Current weather near Bermuda Triangular Buffet: about 22.4\u00b0C.",
+                      "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                      "adviceEcho": "The most important thing is the thing most easily forgotten.",
+                      "hops": [
+                        "lore-api",
+                        "wander-api",
+                        "trips-api",
+                        "cms-api"
+                      ]
+                    }
+                  }
+                ],
+                "id": "page-scoring",
+                "slug": "how-scoring-works",
+                "title": "How Scoring Works",
+                "enrichment": {
+                  "vibeIndex": 25,
+                  "weatherFootnote": "Current weather near Bermuda Triangular Buffet: about 22.4\u00b0C.",
+                  "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                  "adviceEcho": "The most important thing is the thing most easily forgotten.",
+                  "hops": [
+                    "lore-api",
+                    "wander-api",
+                    "trips-api",
+                    "cms-api"
+                  ]
+                }
+              }
+            ],
+            "id": "page-serendipity",
+            "slug": "serendipity-explained",
+            "title": "\u2726 Serendipity Explained",
+            "enrichment": {
+              "vibeIndex": 67,
+              "weatherFootnote": "Current weather near Bermuda Triangular Buffet: about 22.4\u00b0C.",
+              "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+              "adviceEcho": "The most important thing is the thing most easily forgotten.",
+              "hops": [
+                "lore-api",
+                "wander-api",
+                "trips-api",
+                "cms-api"
+              ]
+            }
+          },
+          {
+            "bodyText": "Prizes cannot be checked as baggage. Ticket stubs are valid only inside Mockifyer scenarios.\n\n\u2014\nCurrent weather near Bermuda Triangular Buffet: about 22.4\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: The most important thing is the thing most easily forgotten.",
+            "imageUrl": "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=1200&q=80",
+            "ctaLabel": "Back to Discover",
+            "featured": false,
+            "readingMinutes": 1,
+            "chaosHint": 0,
+            "topics": [],
+            "accentColor": "#3DDC97",
+            "highlights": [],
+            "pageConfig": {
+              "layoutMode": "dossier",
+              "showChaosMeter": true,
+              "showShareSheet": false,
+              "primaryAction": "deepLink",
+              "deepLinkPath": "/(tabs)/discover",
+              "externalUrl": "",
+              "extras": {
+                "analyticsKey": "lottery_rules",
+                "modules": [
+                  "dossier",
+                  "cta"
+                ],
+                "ctaLabelOverride": "Back to lottery desk"
+              }
+            },
+            "children": [],
+            "id": "page-lottery",
+            "slug": "lottery-rules",
+            "title": "Luggage Lottery Rules",
+            "enrichment": {
+              "vibeIndex": 25,
+              "weatherFootnote": "Current weather near Bermuda Triangular Buffet: about 22.4\u00b0C.",
+              "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+              "adviceEcho": "The most important thing is the thing most easily forgotten.",
+              "hops": [
+                "lore-api",
+                "wander-api",
+                "trips-api",
+                "cms-api"
+              ]
+            }
+          }
+        ]
+      },
+      "source": "seed"
+    }
+  },
+  "timestamp": "2026-11-30T10:16:58.000Z",
+  "alwaysUseRealApi": false
+}

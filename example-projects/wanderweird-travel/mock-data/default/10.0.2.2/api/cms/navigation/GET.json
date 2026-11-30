@@ -1,0 +1,804 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "http://10.0.2.2:4200/api/cms/navigation"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "data": {
+      "app": {
+        "title": "Wanderweird",
+        "tagline": "Plan trips, discover places, and keep your travel notes together.",
+        "config": {
+          "showLuggageLottery": true,
+          "enableChaosDice": true,
+          "enableGraphqlTrips": true,
+          "minChaosForLegendary": 70,
+          "defaultDiscoverKey": "atlantis",
+          "themePreset": "midnight",
+          "maintenanceBanner": "",
+          "featureFlags": [
+            "graphql-trips",
+            "lore-remix",
+            "delay-activity",
+            "opentripmap"
+          ],
+          "configVersion": 2,
+          "extras": {
+            "analyticsEnabled": true,
+            "serendipityFloor": 40,
+            "lotteryButtonLabel": "Pull a ticket stub",
+            "supportEmail": "desk@wanderweird.mock",
+            "modules": {
+              "discoverOpenApis": true,
+              "cmsDeepLinks": true
+            }
+          }
+        }
+      },
+      "tabs": [
+        {
+          "id": "tab-trips",
+          "slug": "trips",
+          "screenKey": "trips",
+          "title": "Trips",
+          "iconGlyph": "\u25c6",
+          "heroTitle": "Your trips",
+          "heroSubtitle": "Plan itineraries, packing lists, and trip notes.",
+          "heroImageUrl": "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=1200&q=80",
+          "sortOrder": 10,
+          "children": [
+            {
+              "bodyText": "Always pack an emergency joke for border agents. Waterproof glitter is underrated.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+              "imageUrl": "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=1200&q=80",
+              "ctaLabel": "Back to Trips",
+              "featured": true,
+              "readingMinutes": 3,
+              "chaosHint": 40,
+              "topics": [
+                "packing",
+                "borders",
+                "glitter"
+              ],
+              "accentColor": "#3DDC97",
+              "highlights": [
+                "Waterproof glitter",
+                "Emergency joke",
+                "Declare Turkish Delight"
+              ],
+              "pageConfig": {
+                "layoutMode": "story",
+                "showChaosMeter": true,
+                "showShareSheet": true,
+                "primaryAction": "deepLink",
+                "deepLinkPath": "/(tabs)/trips/new",
+                "externalUrl": "",
+                "extras": {
+                  "analyticsKey": "trip_tips",
+                  "modules": [
+                    "chaosMeter",
+                    "highlights",
+                    "cta"
+                  ],
+                  "ctaLabelOverride": "Plan a new impossibility",
+                  "hint": "CMS-driven CTA routes into the trips stack."
+                }
+              },
+              "children": [
+                {
+                  "bodyText": "Smile. Declare Turkish Delight. Never argue with a beaver clerk about prophecy processing times.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+                  "imageUrl": "https://images.unsplash.com/photo-1526779259212-939e64788e3c?w=1200&q=80",
+                  "ctaLabel": "Back to Trip Tips",
+                  "featured": false,
+                  "readingMinutes": 1,
+                  "chaosHint": 0,
+                  "topics": [],
+                  "accentColor": "#3DDC97",
+                  "highlights": [],
+                  "pageConfig": {
+                    "layoutMode": "story",
+                    "showChaosMeter": true,
+                    "showShareSheet": false,
+                    "primaryAction": "back",
+                    "deepLinkPath": "",
+                    "externalUrl": "",
+                    "extras": {
+                      "analyticsKey": "border_etiquette",
+                      "modules": [
+                        "story"
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "bodyText": "Take a number. Lose a number. The beaver clerk invents a better number. Nested stack depth: 3.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+                      "imageUrl": "https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=1200&q=80",
+                      "ctaLabel": "Back",
+                      "featured": false,
+                      "readingMinutes": 1,
+                      "chaosHint": 0,
+                      "topics": [],
+                      "accentColor": "#3DDC97",
+                      "highlights": [],
+                      "pageConfig": {
+                        "layoutMode": "dossier",
+                        "showChaosMeter": true,
+                        "showShareSheet": false,
+                        "primaryAction": "back",
+                        "deepLinkPath": "",
+                        "externalUrl": "",
+                        "extras": {
+                          "analyticsKey": "prophecy_queue",
+                          "modules": [
+                            "dossier"
+                          ],
+                          "hint": "Deep stack: Trips \u2192 Trip Tips \u2192 Etiquette \u2192 Queue."
+                        }
+                      },
+                      "children": [],
+                      "id": "page-prophecy-queue",
+                      "slug": "prophecy-queue-numbers",
+                      "title": "Prophecy Queue Numbers",
+                      "enrichment": {
+                        "vibeIndex": 31,
+                        "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                        "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                        "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                        "hops": [
+                          "lore-api",
+                          "wander-api",
+                          "trips-api",
+                          "cms-api"
+                        ]
+                      }
+                    },
+                    {
+                      "bodyText": "Form 88-B: list every cube. Nested under Border Agent Etiquette for deep linking demos.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+                      "imageUrl": "https://images.unsplash.com/photo-1526779259212-939e64788e3c?w=1200&q=80",
+                      "ctaLabel": "Back",
+                      "featured": false,
+                      "readingMinutes": 1,
+                      "chaosHint": 0,
+                      "topics": [],
+                      "accentColor": "#3DDC97",
+                      "highlights": [],
+                      "pageConfig": {
+                        "layoutMode": "dossier",
+                        "showChaosMeter": true,
+                        "showShareSheet": false,
+                        "primaryAction": "back",
+                        "deepLinkPath": "",
+                        "externalUrl": "",
+                        "extras": {
+                          "analyticsKey": "delight_form",
+                          "modules": [
+                            "dossier"
+                          ]
+                        }
+                      },
+                      "children": [],
+                      "id": "page-delight-form",
+                      "slug": "turkish-delight-declaration-form",
+                      "title": "Turkish Delight Declaration Form",
+                      "enrichment": {
+                        "vibeIndex": 31,
+                        "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                        "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                        "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                        "hops": [
+                          "lore-api",
+                          "wander-api",
+                          "trips-api",
+                          "cms-api"
+                        ]
+                      }
+                    }
+                  ],
+                  "id": "page-border-etiquette",
+                  "slug": "border-agent-etiquette",
+                  "title": "Border Agent Etiquette",
+                  "enrichment": {
+                    "vibeIndex": 31,
+                    "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                    "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                    "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                    "hops": [
+                      "lore-api",
+                      "wander-api",
+                      "trips-api",
+                      "cms-api"
+                    ]
+                  }
+                }
+              ],
+              "id": "page-trip-tips",
+              "slug": "trip-tips",
+              "title": "\u2726 Trip Tips",
+              "enrichment": {
+                "vibeIndex": 79,
+                "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                "hops": [
+                  "lore-api",
+                  "wander-api",
+                  "trips-api",
+                  "cms-api"
+                ]
+              }
+            },
+            {
+              "bodyText": "Dimensional socks first. Reality filters second. Snacks that survive customs third.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+              "imageUrl": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=1200&q=80",
+              "ctaLabel": "Back to Trips",
+              "featured": false,
+              "readingMinutes": 1,
+              "chaosHint": 0,
+              "topics": [],
+              "accentColor": "#3DDC97",
+              "highlights": [],
+              "pageConfig": {
+                "layoutMode": "checklist",
+                "showChaosMeter": true,
+                "showShareSheet": false,
+                "primaryAction": "deepLink",
+                "deepLinkPath": "/(tabs)/trips",
+                "externalUrl": "",
+                "extras": {
+                  "analyticsKey": "packing_guide",
+                  "modules": [
+                    "chaosMeter",
+                    "checklist"
+                  ],
+                  "checklistSeed": [
+                    "Dimensional socks",
+                    "Reality filter",
+                    "Customs-proof snack"
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "bodyText": "Left sock: present. Right sock: adjacent timeline. Nested under Packing Guide.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+                  "imageUrl": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=1200&q=80",
+                  "ctaLabel": "Back",
+                  "featured": false,
+                  "readingMinutes": 1,
+                  "chaosHint": 0,
+                  "topics": [],
+                  "accentColor": "#3DDC97",
+                  "highlights": [],
+                  "pageConfig": {
+                    "layoutMode": "checklist",
+                    "showChaosMeter": true,
+                    "showShareSheet": false,
+                    "primaryAction": "back",
+                    "deepLinkPath": "",
+                    "externalUrl": "",
+                    "extras": {
+                      "analyticsKey": "sock_chart",
+                      "modules": [
+                        "checklist"
+                      ],
+                      "checklistSeed": [
+                        "Present-timeline left",
+                        "Adjacent-timeline right",
+                        "Spare for jet lag"
+                      ],
+                      "hint": "Third-level stack page under Packing Guide."
+                    }
+                  },
+                  "children": [],
+                  "id": "page-sock-chart",
+                  "slug": "dimensional-sock-chart",
+                  "title": "Dimensional Sock Chart",
+                  "enrichment": {
+                    "vibeIndex": 31,
+                    "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                    "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                    "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                    "hops": [
+                      "lore-api",
+                      "wander-api",
+                      "trips-api",
+                      "cms-api"
+                    ]
+                  }
+                }
+              ],
+              "id": "page-packing-guide",
+              "slug": "packing-guide",
+              "title": "Packing Guide",
+              "enrichment": {
+                "vibeIndex": 31,
+                "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                "hops": [
+                  "lore-api",
+                  "wander-api",
+                  "trips-api",
+                  "cms-api"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "tab-discover",
+          "slug": "discover",
+          "screenKey": "discover",
+          "title": "Discover",
+          "iconGlyph": "\u2726",
+          "heroTitle": "Discover",
+          "heroSubtitle": "Weather, tips, and nearby places for your next destination.",
+          "heroImageUrl": "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1200&q=80",
+          "sortOrder": 20,
+          "children": [
+            {
+              "bodyText": "We blend Open-Meteo weather, Frankfurter FX, and Advice Slip wisdom with fictional atlas vibes.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+              "imageUrl": "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=1200&q=80",
+              "ctaLabel": "Back to Discover",
+              "featured": true,
+              "readingMinutes": 3,
+              "chaosHint": 28,
+              "topics": [
+                "weather",
+                "fx",
+                "advice"
+              ],
+              "accentColor": "#F0B429",
+              "highlights": [
+                "Open-Meteo",
+                "Frankfurter FX",
+                "Advice Slip"
+              ],
+              "pageConfig": {
+                "layoutMode": "story",
+                "showChaosMeter": true,
+                "showShareSheet": true,
+                "primaryAction": "back",
+                "deepLinkPath": "",
+                "externalUrl": "",
+                "extras": {
+                  "analyticsKey": "serendipity",
+                  "modules": [
+                    "chaosMeter",
+                    "highlights",
+                    "openApis"
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "bodyText": "Serendipity scores are cheerfully random. High scores unlock nothing except vibes.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+                  "imageUrl": "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&q=80",
+                  "ctaLabel": "Back to Serendipity",
+                  "featured": false,
+                  "readingMinutes": 1,
+                  "chaosHint": 0,
+                  "topics": [],
+                  "accentColor": "#3DDC97",
+                  "highlights": [],
+                  "pageConfig": {
+                    "layoutMode": "dossier",
+                    "showChaosMeter": true,
+                    "showShareSheet": false,
+                    "primaryAction": "back",
+                    "deepLinkPath": "",
+                    "externalUrl": "",
+                    "extras": {
+                      "analyticsKey": "scoring",
+                      "modules": [
+                        "dossier"
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "bodyText": "vibe = chaos\u00d70.45 + serendipity\u00d70.35 + tags\u00d76. Nested under How Scoring Works.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+                      "imageUrl": "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1200&q=80",
+                      "ctaLabel": "Back",
+                      "featured": false,
+                      "readingMinutes": 1,
+                      "chaosHint": 0,
+                      "topics": [],
+                      "accentColor": "#3DDC97",
+                      "highlights": [],
+                      "pageConfig": {
+                        "layoutMode": "dossier",
+                        "showChaosMeter": true,
+                        "showShareSheet": true,
+                        "primaryAction": "back",
+                        "deepLinkPath": "",
+                        "externalUrl": "",
+                        "extras": {
+                          "analyticsKey": "vibe_formula",
+                          "modules": [
+                            "dossier",
+                            "chaosMeter"
+                          ],
+                          "hint": "Deep stack: Discover \u2192 Serendipity \u2192 Scoring \u2192 Formula."
+                        }
+                      },
+                      "children": [],
+                      "id": "page-vibe-formula",
+                      "slug": "vibe-index-formula",
+                      "title": "Vibe Index Formula",
+                      "enrichment": {
+                        "vibeIndex": 31,
+                        "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                        "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                        "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                        "hops": [
+                          "lore-api",
+                          "wander-api",
+                          "trips-api",
+                          "cms-api"
+                        ]
+                      }
+                    }
+                  ],
+                  "id": "page-scoring",
+                  "slug": "how-scoring-works",
+                  "title": "How Scoring Works",
+                  "enrichment": {
+                    "vibeIndex": 31,
+                    "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                    "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                    "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                    "hops": [
+                      "lore-api",
+                      "wander-api",
+                      "trips-api",
+                      "cms-api"
+                    ]
+                  }
+                }
+              ],
+              "id": "page-serendipity",
+              "slug": "serendipity-explained",
+              "title": "\u2726 Serendipity Explained",
+              "enrichment": {
+                "vibeIndex": 73,
+                "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                "hops": [
+                  "lore-api",
+                  "wander-api",
+                  "trips-api",
+                  "cms-api"
+                ]
+              }
+            },
+            {
+              "bodyText": "Prizes cannot be checked as baggage. Ticket stubs are valid only inside Mockifyer scenarios.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+              "imageUrl": "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=1200&q=80",
+              "ctaLabel": "Back to Discover",
+              "featured": false,
+              "readingMinutes": 1,
+              "chaosHint": 0,
+              "topics": [],
+              "accentColor": "#3DDC97",
+              "highlights": [],
+              "pageConfig": {
+                "layoutMode": "dossier",
+                "showChaosMeter": true,
+                "showShareSheet": false,
+                "primaryAction": "deepLink",
+                "deepLinkPath": "/(tabs)/discover",
+                "externalUrl": "",
+                "extras": {
+                  "analyticsKey": "lottery_rules",
+                  "modules": [
+                    "dossier",
+                    "cta"
+                  ],
+                  "ctaLabelOverride": "Back to lottery desk"
+                }
+              },
+              "children": [],
+              "id": "page-lottery",
+              "slug": "lottery-rules",
+              "title": "Luggage Lottery Rules",
+              "enrichment": {
+                "vibeIndex": 31,
+                "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                "hops": [
+                  "lore-api",
+                  "wander-api",
+                  "trips-api",
+                  "cms-api"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "tab-passport",
+          "slug": "passport",
+          "screenKey": "passport",
+          "title": "Passport",
+          "iconGlyph": "\u25ce",
+          "heroTitle": "Passport",
+          "heroSubtitle": "Stamps collected when you mark a trip complete.",
+          "heroImageUrl": "https://images.unsplash.com/photo-1452421822248-d4c2b47f0c81?w=1200&q=80",
+          "sortOrder": 30,
+          "children": [
+            {
+              "bodyText": "Each legendary trip mints a passport stamp. Colors come from your account settings.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+              "imageUrl": "https://images.unsplash.com/photo-1529070538774-1840cb96e9ca?w=1200&q=80",
+              "ctaLabel": "Back to Passport",
+              "featured": false,
+              "readingMinutes": 1,
+              "chaosHint": 0,
+              "topics": [],
+              "accentColor": "#3DDC97",
+              "highlights": [],
+              "pageConfig": {
+                "layoutMode": "story",
+                "showChaosMeter": true,
+                "showShareSheet": false,
+                "primaryAction": "back",
+                "deepLinkPath": "",
+                "externalUrl": "",
+                "extras": {
+                  "analyticsKey": "stamp_lore",
+                  "modules": [
+                    "story"
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "bodyText": "Official stamp ink: 1 part seafoam, 2 parts chaos, a dash of jet lag.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+                  "imageUrl": "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=1200&q=80",
+                  "ctaLabel": "Back to Stamp Lore",
+                  "featured": false,
+                  "readingMinutes": 1,
+                  "chaosHint": 0,
+                  "topics": [],
+                  "accentColor": "#3DDC97",
+                  "highlights": [],
+                  "pageConfig": {
+                    "layoutMode": "story",
+                    "showChaosMeter": true,
+                    "showShareSheet": false,
+                    "primaryAction": "back",
+                    "deepLinkPath": "",
+                    "externalUrl": "",
+                    "extras": {
+                      "analyticsKey": "ink_recipes",
+                      "modules": [
+                        "story"
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "bodyText": "Harvest only at dusk. Nested under Ink Recipes \u2014 third stack level.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+                      "imageUrl": "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=1200&q=80",
+                      "ctaLabel": "Back",
+                      "featured": false,
+                      "readingMinutes": 1,
+                      "chaosHint": 0,
+                      "topics": [],
+                      "accentColor": "#3DDC97",
+                      "highlights": [],
+                      "pageConfig": {
+                        "layoutMode": "story",
+                        "showChaosMeter": true,
+                        "showShareSheet": false,
+                        "primaryAction": "back",
+                        "deepLinkPath": "",
+                        "externalUrl": "",
+                        "extras": {
+                          "analyticsKey": "seafoam_notes",
+                          "modules": [
+                            "story"
+                          ]
+                        }
+                      },
+                      "children": [],
+                      "id": "page-seafoam",
+                      "slug": "seafoam-extraction-notes",
+                      "title": "Seafoam Extraction Notes",
+                      "enrichment": {
+                        "vibeIndex": 31,
+                        "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                        "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                        "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                        "hops": [
+                          "lore-api",
+                          "wander-api",
+                          "trips-api",
+                          "cms-api"
+                        ]
+                      }
+                    }
+                  ],
+                  "id": "page-ink",
+                  "slug": "ink-recipes",
+                  "title": "Ink Recipes",
+                  "enrichment": {
+                    "vibeIndex": 31,
+                    "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                    "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                    "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                    "hops": [
+                      "lore-api",
+                      "wander-api",
+                      "trips-api",
+                      "cms-api"
+                    ]
+                  }
+                }
+              ],
+              "id": "page-stamp-lore",
+              "slug": "stamp-lore",
+              "title": "Stamp Lore",
+              "enrichment": {
+                "vibeIndex": 31,
+                "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                "hops": [
+                  "lore-api",
+                  "wander-api",
+                  "trips-api",
+                  "cms-api"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "tab-account",
+          "slug": "account",
+          "screenKey": "account",
+          "title": "Account",
+          "iconGlyph": "\u25c9",
+          "heroTitle": "Account",
+          "heroSubtitle": "Profile, travel style, and notification preferences.",
+          "heroImageUrl": "https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200&q=80",
+          "sortOrder": 40,
+          "children": [
+            {
+              "bodyText": "A Mockifyer showcase travel app. Not a real booking product. Reality is optional.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+              "imageUrl": "https://images.unsplash.com/photo-1488085061387-422e29b40080?w=1200&q=80",
+              "ctaLabel": "Back to Account",
+              "featured": false,
+              "readingMinutes": 1,
+              "chaosHint": 0,
+              "topics": [],
+              "accentColor": "#3DDC97",
+              "highlights": [],
+              "pageConfig": {
+                "layoutMode": "story",
+                "showChaosMeter": false,
+                "showShareSheet": false,
+                "primaryAction": "external",
+                "deepLinkPath": "",
+                "externalUrl": "https://github.com/sgedda/mockifyer",
+                "extras": {
+                  "analyticsKey": "about",
+                  "modules": [
+                    "story"
+                  ]
+                }
+              },
+              "children": [],
+              "id": "page-about",
+              "slug": "about-wanderweird",
+              "title": "About Wanderweird",
+              "enrichment": {
+                "vibeIndex": 31,
+                "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                "hops": [
+                  "lore-api",
+                  "wander-api",
+                  "trips-api",
+                  "cms-api"
+                ]
+              }
+            },
+            {
+              "bodyText": "Demo accounts live in auth-api memory. Tokens sit in SecureStore. No real travelers were confused in production.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+              "imageUrl": "https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=1200&q=80",
+              "ctaLabel": "Back to Account",
+              "featured": false,
+              "readingMinutes": 1,
+              "chaosHint": 0,
+              "topics": [],
+              "accentColor": "#3DDC97",
+              "highlights": [],
+              "pageConfig": {
+                "layoutMode": "story",
+                "showChaosMeter": false,
+                "showShareSheet": false,
+                "primaryAction": "back",
+                "deepLinkPath": "",
+                "externalUrl": "",
+                "extras": {
+                  "analyticsKey": "privacy",
+                  "modules": [
+                    "story"
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "bodyText": "Nothing persists past process restart except your curiosity. Nested under Privacy.\n\n\u2014\nCurrent weather near Atlantis Boardwalk: about 18\u00b0C.\nConnected to your trip \u201cWeekend under the boardwalk\u201d.\nTip: A long walk alone with some time to think, can work wonders.",
+                  "imageUrl": "https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=1200&q=80",
+                  "ctaLabel": "Back",
+                  "featured": false,
+                  "readingMinutes": 1,
+                  "chaosHint": 0,
+                  "topics": [],
+                  "accentColor": "#3DDC97",
+                  "highlights": [],
+                  "pageConfig": {
+                    "layoutMode": "story",
+                    "showChaosMeter": false,
+                    "showShareSheet": false,
+                    "primaryAction": "back",
+                    "deepLinkPath": "",
+                    "externalUrl": "",
+                    "extras": {
+                      "analyticsKey": "retention_myths",
+                      "modules": [
+                        "story"
+                      ]
+                    }
+                  },
+                  "children": [],
+                  "id": "page-retention",
+                  "slug": "data-retention-myths",
+                  "title": "Data Retention Myths",
+                  "enrichment": {
+                    "vibeIndex": 31,
+                    "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                    "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                    "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                    "hops": [
+                      "lore-api",
+                      "wander-api",
+                      "trips-api",
+                      "cms-api"
+                    ]
+                  }
+                }
+              ],
+              "id": "page-privacy",
+              "slug": "privacy",
+              "title": "Privacy",
+              "enrichment": {
+                "vibeIndex": 31,
+                "weatherFootnote": "Current weather near Atlantis Boardwalk: about 18\u00b0C.",
+                "tripEcho": "Connected to your trip \u201cWeekend under the boardwalk\u201d.",
+                "adviceEcho": "A long walk alone with some time to think, can work wonders.",
+                "hops": [
+                  "lore-api",
+                  "wander-api",
+                  "trips-api",
+                  "cms-api"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "source": "seed"
+    }
+  },
+  "timestamp": "2026-11-30T10:16:58.000Z",
+  "alwaysUseRealApi": false
+}

@@ -110,7 +110,7 @@ export default function DiscoverScreen() {
             <View style={styles.row}>
               <View style={styles.stat}>
                 <Text style={styles.statLabel}>Temperature</Text>
-                <Text style={styles.statValue}>
+                <Text testID="discover-temperature" style={styles.statValue}>
                   {weather?.temperature_2m != null ? `${weather.temperature_2m}°` : '—'}
                 </Text>
               </View>

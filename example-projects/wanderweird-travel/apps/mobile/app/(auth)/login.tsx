@@ -122,7 +122,7 @@ export default function LoginScreen() {
               placeholderTextColor={colors.slate}
               placeholder="password"
             />
-            <Button label={busy ? 'Signing in…' : 'Sign in'} onPress={onSubmit} disabled={busy} />
+            <Button testID="login-sign-in" label={busy ? 'Signing in…' : 'Sign in'} onPress={onSubmit} disabled={busy} />
             {error ? <Text style={styles.error}>{error}</Text> : null}
           </View>
         </View>

@@ -8,11 +8,12 @@
 # (expo prebuild + assembleDebug/assembleRelease).
 #
 # Real scenario names in this example: `default` and `guide-demo-2`
-# (example-projects/wanderweird-travel/mock-data/). The filesystem folders may
-# be empty; the login-screen label still shows the launch override.
+# (example-projects/wanderweird-travel/mock-data/). After the login label
+# matches, the flow signs in and asserts Discover's temperature, which is
+# different in each recorded scenario.
 #
-#   maestro test .maestro/launch-scenario.yaml -e SCENARIO=guide-demo-2
-#   maestro test .maestro/launch-scenario.yaml -e SCENARIO=default
+#   maestro test .maestro/launch-scenario.yaml -e SCENARIO=guide-demo-2 -e TEMPERATURE=99
+#   maestro test .maestro/launch-scenario.yaml -e SCENARIO=default -e TEMPERATURE=18
 appId: com.mockifyer.wanderweird
 name: Launch argument selects a Mockifyer scenario
 ---
@@ -29,3 +30,18 @@ name: Launch argument selects a Mockifyer scenario
 - assertVisible:
     id: mockifyer-scenario-label
     text: "Mockifyer scenario: ${SCENARIO}"
+- tapOn:
+    id: login-sign-in
+- extendedWaitUntil:
+    visible: "Discover"
+    timeout: 60000
+- tapOn: "Discover"
+- extendedWaitUntil:
+    visible:
+      id: discover-temperature
+      text: "${TEMPERATURE}°"
+    timeout: 60000
+- assertVisible:
+    id: discover-temperature
+    text: "${TEMPERATURE}°"
+- takeScreenshot: discover-${SCENARIO}
