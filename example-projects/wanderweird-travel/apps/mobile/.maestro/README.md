@@ -15,3 +15,10 @@ arguments to JS.
 maestro test .maestro/launch-scenario.yaml -e SCENARIO=guide-demo-2 -e TEMPERATURE=99
 maestro test .maestro/launch-scenario.yaml -e SCENARIO=default -e TEMPERATURE=18
 ```
+
+`LogBox.ignoreAllLogs()` in `app/_layout.tsx` only runs when Metro is started
+with `EXPO_PUBLIC_E2E=1`. That value must be read as `process.env.EXPO_PUBLIC_E2E`
+(Expo inlines static `EXPO_PUBLIC_*` identifiers via `expo/virtual/env`). A
+dynamic `process.env[key]` lookup does not see it on native. The Maestro flows
+themselves do not require this flag; the warnings those runs hit are fixed at
+the source.

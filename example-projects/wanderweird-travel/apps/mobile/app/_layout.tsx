@@ -20,15 +20,16 @@ import {
   type MockifyerAppContextValue,
 } from '../src/context/MockifyerContext';
 import { initializeMockifyer } from '../src/mockifyer-setup';
-import { readEnv } from '../src/dev/mockifyer-env';
 import { registerMockifyerDevMenuShortcut } from '../src/dev/register-dev-menu';
 import { LoadingBlock, Screen } from '../src/components/ui';
 import { colors } from '../src/theme/tokens';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-// Native Maestro flows: LogBox banners can cover the scenario label.
-if (readEnv('EXPO_PUBLIC_E2E') === '1') {
+// Safety net only, and only when Metro is started with EXPO_PUBLIC_E2E=1.
+// Must be a static `process.env.EXPO_PUBLIC_E2E` read (Expo inlines that via
+// expo/virtual/env). Do not use this to paper over app or Mockifyer warnings.
+if (process.env.EXPO_PUBLIC_E2E === '1') {
   LogBox.ignoreAllLogs();
 }
 
@@ -160,7 +161,7 @@ export default function RootLayout() {
                 animation: 'fade',
               }}
             >
-              <Stack.Screen name="(auth)/login" />
+              <Stack.Screen name="(auth)" />
               <Stack.Screen name="(tabs)" />
               <Stack.Screen
                 name="dev-menu"

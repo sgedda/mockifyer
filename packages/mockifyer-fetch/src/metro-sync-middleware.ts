@@ -961,9 +961,12 @@ function listScenarioMockJsonFiles(
       } else if (entry.name.endsWith(".json")) {
         const rel = path.relative(scenarioAbsPath, full);
         const relativePath = rel.split(path.sep).join("/");
+        // Metadata next to mocks, not MockData (missing request/response → 400).
         if (
           relativePath === "scenario-config.json" ||
-          relativePath === "date-config.json"
+          relativePath === "date-config.json" ||
+          relativePath === "domain-path-rules.json" ||
+          relativePath.endsWith("/domain-path-rules.json")
         ) {
           continue;
         }

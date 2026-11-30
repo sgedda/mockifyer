@@ -10,7 +10,6 @@ import {
 import { LinearGradientish } from '../../src/components/Atmosphere';
 import { BrandMark, Button, Subtitle, Title } from '../../src/components/ui';
 import { useAuth } from '../../src/context/AuthContext';
-import { readEnv } from '../../src/dev/mockifyer-env';
 import { colors, radii, spacing } from '../../src/theme/tokens';
 
 function readLaunchScenario(): string | undefined {
@@ -55,7 +54,7 @@ function MockifyerScenarioLabel() {
   // store/production build so the label is not a product UI element.
   try {
     const visible =
-      Platform.OS !== 'web' && (__DEV__ || readEnv('EXPO_PUBLIC_E2E') === '1');
+      Platform.OS !== 'web' && (__DEV__ || process.env.EXPO_PUBLIC_E2E === '1');
     if (!visible) {
       return null;
     }
