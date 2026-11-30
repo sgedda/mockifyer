@@ -2,12 +2,21 @@ import { Platform } from 'react-native';
 
 export type MockifyerBackend = 'hybrid' | 'redis';
 
+/** Trim; empty string is treated as unset. */
+export function nonemptyEnv(value: string | undefined): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
+/**
+ * Dynamic lookup for non-EXPO_PUBLIC keys (METRO_PORT, MOCKIFYER_*).
+ * Do not use this for EXPO_PUBLIC_* — Expo only inlines static
+ * `process.env.EXPO_PUBLIC_X` via expo/virtual/env on native.
+ */
 export function readEnv(key: string): string | undefined {
   if (typeof process === 'undefined' || !process.env) {
     return undefined;
   }
-  const value = process.env[key];
-  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+  return nonemptyEnv(process.env[key]);
 }
 
 export function defaultDashboardOrigin(): string {
@@ -16,8 +25,8 @@ export function defaultDashboardOrigin(): string {
 
 export function resolveDashboardBaseUrl(): string {
   return (
-    readEnv('EXPO_PUBLIC_MOCKIFYER_PROXY_URL') ??
-    readEnv('EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL') ??
+    nonemptyEnv(process.env.EXPO_PUBLIC_MOCKIFYER_PROXY_URL) ??
+    nonemptyEnv(process.env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL) ??
     defaultDashboardOrigin()
   );
 }
@@ -29,14 +38,14 @@ export function resolveMetroOrigin(): string {
 
 export function resolveDefaultClientId(): string {
   return (
-    readEnv('EXPO_PUBLIC_MOCKIFYER_CLIENT_ID') ??
+    nonemptyEnv(process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID) ??
     readEnv('MOCKIFYER_CLIENT_ID') ??
     'wanderweird-demo'
   );
 }
 
 export function resolveBackend(): MockifyerBackend {
-  const raw = readEnv('EXPO_PUBLIC_MOCKIFYER_BACKEND')?.toLowerCase();
+  const raw = nonemptyEnv(process.env.EXPO_PUBLIC_MOCKIFYER_BACKEND)?.toLowerCase();
   if (raw === 'redis' || raw === 'proxy' || raw === 'dashboard') {
     return 'redis';
   }

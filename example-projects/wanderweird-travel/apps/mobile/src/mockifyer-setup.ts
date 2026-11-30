@@ -12,6 +12,7 @@ import {
   resolveDashboardBaseUrl,
   resolveDefaultClientId,
   readEnv,
+  nonemptyEnv,
   type MockifyerBackend,
 } from './dev/mockifyer-env';
 import {
@@ -26,13 +27,15 @@ function resolveRecordMode(): boolean {
     return false;
   }
   return (
-    readEnv('EXPO_PUBLIC_MOCKIFYER_RECORD') === 'true' ||
+    nonemptyEnv(process.env.EXPO_PUBLIC_MOCKIFYER_RECORD) === 'true' ||
     readEnv('MOCKIFYER_RECORD') === 'true'
   );
 }
 
 function resolveRuntimeMode(): MockifyerRuntimeMode | undefined {
-  const raw = (readEnv('EXPO_PUBLIC_MOCKIFYER_MODE') ?? readEnv('MOCKIFYER_MODE'))?.toLowerCase();
+  const raw = (
+    nonemptyEnv(process.env.EXPO_PUBLIC_MOCKIFYER_MODE) ?? readEnv('MOCKIFYER_MODE')
+  )?.toLowerCase();
   if (!raw) {
     return undefined;
   }
