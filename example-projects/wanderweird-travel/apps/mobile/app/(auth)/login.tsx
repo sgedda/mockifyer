@@ -7,7 +7,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { getCurrentScenario } from '@sgedda/mockifyer-core';
 import { LinearGradientish } from '../../src/components/Atmosphere';
 import { BrandMark, Button, Subtitle, Title } from '../../src/components/ui';
 import { useAuth } from '../../src/context/AuthContext';
@@ -31,19 +30,44 @@ function readLaunchScenario(): string | undefined {
   return undefined;
 }
 
+function readCoreScenario(): string | undefined {
+  // The Metro browser entry of @sgedda/mockifyer-core does not export
+  // getCurrentScenario. Calling a named import crashes the login screen.
+  try {
+    const core = require('@sgedda/mockifyer-core') as { getCurrentScenario?: unknown };
+    const fn = core.getCurrentScenario;
+    if (typeof fn !== 'function') {
+      return undefined;
+    }
+    const value = (fn as () => unknown)();
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      return String(value).trim();
+    }
+  } catch {
+    // Browser stub or a core entry without this helper.
+  }
+  return undefined;
+}
+
 function MockifyerScenarioLabel() {
-  // Visible in Metro / debug (__DEV__) and in E2E builds that set EXPO_PUBLIC_E2E=1.
-  // Hidden in a store/production build so the label is not a product UI element.
-  const visible = __DEV__ || readEnv('EXPO_PUBLIC_E2E') === '1';
-  if (!visible) {
+  // Native Maestro only. Hidden on web so a missing core export cannot
+  // take down the login screen during Playwright E2E. Also hidden in a
+  // store/production build so the label is not a product UI element.
+  try {
+    const visible =
+      Platform.OS !== 'web' && (__DEV__ || readEnv('EXPO_PUBLIC_E2E') === '1');
+    if (!visible) {
+      return null;
+    }
+    const scenario = readLaunchScenario() ?? readCoreScenario() ?? 'default';
+    return (
+      <Text testID="mockifyer-scenario-label" style={styles.scenarioLabel}>
+        {`Mockifyer scenario: ${scenario}`}
+      </Text>
+    );
+  } catch {
     return null;
   }
-  const scenario = readLaunchScenario() ?? getCurrentScenario();
-  return (
-    <Text testID="mockifyer-scenario-label" style={styles.scenarioLabel}>
-      {`Mockifyer scenario: ${scenario}`}
-    </Text>
-  );
 }
 
 export default function LoginScreen() {
