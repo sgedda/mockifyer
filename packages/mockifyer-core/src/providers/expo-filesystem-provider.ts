@@ -7,7 +7,8 @@ import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './typ
 import { logger } from '../utils/logger';
 import { getCurrentDate } from '../utils/date';
 import { getMockFilePath, formatDateStr } from '../utils/file-naming';
-import { getScenarioLaunchOverride } from '../utils/scenario';
+import { getScenarioLaunchOverride, setScenarioLaunchOverride } from '../utils/scenario';
+import { tryGetScenarioFromLaunchArguments } from '../utils/launch-arguments-scenario';
 import {
   POOL_DIR_NAME,
   POOL_ID_PATTERN,
@@ -231,8 +232,25 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
    * Get current scenario (async version for Expo FileSystem)
    * Tries local config first, then Metro endpoint as fallback
    */
+  /** Scenario used for device file paths (set during initialize). */
+  getActiveScenario(): string {
+    return this.currentScenario;
+  }
+
   private async getCurrentScenario(): Promise<string> {
-    const launchScenario = getScenarioLaunchOverride();
+    let launchScenario = getScenarioLaunchOverride();
+    if (!launchScenario) {
+      // Re-read native launch args in this module instance. setScenarioLaunchOverride
+      // may have run against a different @sgedda/mockifyer-core copy than this provider.
+      const fromLaunchArgs = tryGetScenarioFromLaunchArguments();
+      if (fromLaunchArgs) {
+        setScenarioLaunchOverride(fromLaunchArgs, { fromLaunchArguments: true });
+        launchScenario = fromLaunchArgs;
+        logger.info(
+          `[ExpoFileSystemProvider] Using launch-argument scenario: ${fromLaunchArgs}`
+        );
+      }
+    }
     if (launchScenario) {
       return launchScenario;
     }

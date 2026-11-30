@@ -46,7 +46,6 @@
  */
 
 import type { MetroSyncMiddlewareOptions } from './metro-sync-middleware';
-import { logger } from '@sgedda/mockifyer-core';
 
 // Metro config types (simplified - Metro doesn't export types)
 export interface MetroConfig {
@@ -114,12 +113,65 @@ function resolveMockifyerCoreReactNativeEntry(
   if (platform === 'web') {
     return null;
   }
+  const path = require('path') as typeof import('path');
+  const fs = require('fs') as typeof import('fs');
+  const candidates: string[] = [];
   try {
-    const filePath = require.resolve('@sgedda/mockifyer-core/dist/index.react-native.js');
-    return { filePath, type: 'sourceFile' };
+    candidates.push(require.resolve('@sgedda/mockifyer-core/dist/index.react-native.js'));
   } catch {
-    return null;
+    // Monorepo file: dependencies often have no nested node_modules.
   }
+  try {
+    candidates.push(
+      require.resolve('@sgedda/mockifyer-core/dist/index.react-native.js', {
+        paths: [process.cwd()],
+      })
+    );
+  } catch {
+    // App cwd may not see the package either (this file was required by path).
+  }
+  // packages/mockifyer-fetch/dist -> packages/mockifyer-core/dist
+  candidates.push(path.resolve(__dirname, '../../mockifyer-core/dist/index.react-native.js'));
+  for (const filePath of candidates) {
+    if (filePath && fs.existsSync(filePath)) {
+      return { filePath, type: 'sourceFile' };
+    }
+  }
+  return null;
+}
+
+
+/**
+ * `metro-sync-middleware` (and this file) require `@sgedda/mockifyer-core`.
+ * In the monorepo, mockifyer-fetch is often required by path and has no nested
+ * node_modules, so that resolve fails even when the Expo app has the package.
+ * Prepend the app's node_modules (and a sibling monorepo fallback) to Node's
+ * module paths before loading the middleware.
+ */
+function ensureMockifyerCoreResolvable(projectRoot?: string): void {
+  const path = require('path') as typeof import('path');
+  const fs = require('fs') as typeof import('fs');
+  const Module = require('module') as typeof import('module');
+  const extra: string[] = [];
+  const roots = [projectRoot, process.cwd()].filter((v): v is string => Boolean(v));
+  for (const root of roots) {
+    extra.push(path.resolve(root, 'node_modules'));
+  }
+  // packages/mockifyer-fetch/dist -> packages/mockifyer-core/node_modules (@dagrejs/dagre)
+  extra.push(path.resolve(__dirname, '../../mockifyer-core/node_modules'));
+  const additions = extra.filter((dir) => {
+    return (
+      fs.existsSync(path.join(dir, '@sgedda/mockifyer-core')) ||
+      fs.existsSync(path.join(dir, '@dagrejs/dagre'))
+    );
+  });
+  if (additions.length === 0) {
+    return;
+  }
+  const current = (process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean);
+  const merged = [...additions.filter((dir) => !current.includes(dir)), ...current];
+  process.env.NODE_PATH = merged.join(path.delimiter);
+  Module._initPaths();
 }
 
 const ATLAS_HTML_DIR_NAME = 'atlas-html';
@@ -226,6 +278,9 @@ export function configureMetroForMockifyer(
   config: MetroConfig,
   options?: ConfigureMetroOptions
 ): MetroConfig {
+  ensureMockifyerCoreResolvable(
+    options?.syncMiddleware?.projectRoot || options?.autoSync?.projectRoot
+  );
   // Get path to empty module stub
   // Resolve using the package export path, which points to metro-polyfills/empty-module.js
   let emptyModulePath: string;
@@ -327,7 +382,7 @@ export function configureMetroForMockifyer(
         };
       };
     } catch (e) {
-      logger.warn('[Metro] Could not set up Mockifyer sync middleware:', e);
+      console.warn('[Metro] Could not set up Mockifyer sync middleware:', e);
     }
   }
 
@@ -347,7 +402,7 @@ export function configureMetroForMockifyer(
       });
       console.log(`[Metro] ✅ Auto-sync enabled: polling every ${intervalMs}ms`);
     } catch (e) {
-      logger.warn('[Metro] Could not set up Mockifyer auto-sync:', e);
+      console.warn('[Metro] Could not set up Mockifyer auto-sync:', e);
     }
   }
 
