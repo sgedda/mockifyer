@@ -455,7 +455,22 @@ function resolveMockFilePath(
  * Get current scenario from env or scenario-config.json.
  * Unsafe names (path traversal, reserved `pool`) are ignored.
  */
-function getCurrentScenario(mockDataPath: string): string {
+function getRequestedScenarioFromReq(req: { url?: string }): string | undefined {
+  const fullUrl = req.url || "";
+  const qIndex = fullUrl.indexOf("?");
+  const query = qIndex >= 0 ? fullUrl.slice(qIndex + 1) : "";
+  return new URLSearchParams(query).get("scenario") || undefined;
+}
+
+function getCurrentScenario(
+  mockDataPath: string,
+  requested?: string | null,
+): string {
+  const fromQuery = sanitizeScenarioName(requested);
+  if (fromQuery) {
+    return fromQuery;
+  }
+
   const fromEnv = sanitizeScenarioName(process.env.MOCKIFYER_SCENARIO);
   if (fromEnv) {
     return fromEnv;
@@ -946,9 +961,12 @@ function listScenarioMockJsonFiles(
       } else if (entry.name.endsWith(".json")) {
         const rel = path.relative(scenarioAbsPath, full);
         const relativePath = rel.split(path.sep).join("/");
+        // Metadata next to mocks, not MockData (missing request/response → 400).
         if (
           relativePath === "scenario-config.json" ||
-          relativePath === "date-config.json"
+          relativePath === "date-config.json" ||
+          relativePath === "domain-path-rules.json" ||
+          relativePath.endsWith("/domain-path-rules.json")
         ) {
           continue;
         }
@@ -993,14 +1011,17 @@ function resolveScenarioRelativeMockPath(
 /**
  * Small manifest only (paths + mtimes) for GET /mockifyer-sync-to-device-manifest.
  */
-function buildSyncToDeviceManifest(mockDataPath: string): {
+function buildSyncToDeviceManifest(
+  mockDataPath: string,
+  requestedScenario?: string | null,
+): {
   success: boolean;
   files?: Array<{ filename: string; modificationTime: number }>;
   count?: number;
   error?: string;
 } {
   try {
-    const currentScenario = getCurrentScenario(mockDataPath);
+    const currentScenario = getCurrentScenario(mockDataPath, requestedScenario);
     const scenarioPath = getScenarioPath(currentScenario, mockDataPath);
     const entries = listScenarioMockJsonFiles(scenarioPath);
     const files: Array<{ filename: string; modificationTime: number }> = [];
@@ -1030,6 +1051,7 @@ function buildSyncToDeviceManifest(mockDataPath: string): {
 function buildSyncToDeviceSingleFilePayload(
   mockDataPath: string,
   rawPathParam: string,
+  requestedScenario?: string | null,
 ): {
   success: boolean;
   filename?: string;
@@ -1038,7 +1060,7 @@ function buildSyncToDeviceSingleFilePayload(
   error?: string;
 } {
   try {
-    const currentScenario = getCurrentScenario(mockDataPath);
+    const currentScenario = getCurrentScenario(mockDataPath, requestedScenario);
     const scenarioPath = getScenarioPath(currentScenario, mockDataPath);
     const resolved = resolveScenarioRelativeMockPath(
       rawPathParam,
@@ -1074,7 +1096,10 @@ function buildSyncToDeviceSingleFilePayload(
 /**
  * Build payload for GET /mockifyer-sync-to-device (project mock-data → native app via HybridProvider).
  */
-function buildSyncToDevicePayload(mockDataPath: string): {
+function buildSyncToDevicePayload(
+  mockDataPath: string,
+  requestedScenario?: string | null,
+): {
   success: boolean;
   files?: Array<{
     filename: string;
@@ -1085,7 +1110,7 @@ function buildSyncToDevicePayload(mockDataPath: string): {
   error?: string;
 } {
   try {
-    const currentScenario = getCurrentScenario(mockDataPath);
+    const currentScenario = getCurrentScenario(mockDataPath, requestedScenario);
     const scenarioPath = getScenarioPath(currentScenario, mockDataPath);
     const entries = listScenarioMockJsonFiles(scenarioPath);
     const files: Array<{
@@ -1116,7 +1141,7 @@ function buildSyncToDevicePayload(mockDataPath: string): {
     }
 
     logger.info(
-      `[MetroSyncMiddleware] /mockifyer-sync-to-device: ${files.length} mock file(s) from scenario "${getCurrentScenario(mockDataPath)}"`,
+      `[MetroSyncMiddleware] /mockifyer-sync-to-device: ${files.length} mock file(s) from scenario "${currentScenario}"`,
     );
     return { success: true, files, count: files.length };
   } catch (error) {
@@ -2653,7 +2678,10 @@ export function createMockSyncMiddleware(options?: MetroSyncMiddlewareOptions) {
 
     // Project folder → device/simulator: manifest (small JSON)
     if (url === "/mockifyer-sync-to-device-manifest" && req.method === "GET") {
-      const payload = buildSyncToDeviceManifest(mockDataPath);
+      const payload = buildSyncToDeviceManifest(
+        mockDataPath,
+        getRequestedScenarioFromReq(req),
+      );
       res.setHeader("Content-Type", "application/json");
       res.statusCode = payload.success ? 200 : 500;
       res.end(JSON.stringify(payload));
@@ -2690,6 +2718,7 @@ export function createMockSyncMiddleware(options?: MetroSyncMiddlewareOptions) {
       const payload = buildSyncToDeviceSingleFilePayload(
         mockDataPath,
         pathParam,
+        params.get("scenario") || undefined,
       );
       res.setHeader("Content-Type", "application/json");
       if (payload.success) {
@@ -2705,7 +2734,10 @@ export function createMockSyncMiddleware(options?: MetroSyncMiddlewareOptions) {
 
     // Legacy: all files in one response (may OOM / timeout on large scenarios)
     if (url === "/mockifyer-sync-to-device" && req.method === "GET") {
-      const payload = buildSyncToDevicePayload(mockDataPath);
+      const payload = buildSyncToDevicePayload(
+        mockDataPath,
+        getRequestedScenarioFromReq(req),
+      );
       res.setHeader("Content-Type", "application/json");
       res.statusCode = payload.success ? 200 : 500;
       res.end(JSON.stringify(payload));

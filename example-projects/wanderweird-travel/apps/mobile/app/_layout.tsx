@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { LogBox } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -24,6 +25,13 @@ import { LoadingBlock, Screen } from '../src/components/ui';
 import { colors } from '../src/theme/tokens';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+// Safety net only, and only when Metro is started with EXPO_PUBLIC_E2E=1.
+// Must be a static `process.env.EXPO_PUBLIC_E2E` read (Expo inlines that via
+// expo/virtual/env). Do not use this to paper over app or Mockifyer warnings.
+if (process.env.EXPO_PUBLIC_E2E === '1') {
+  LogBox.ignoreAllLogs();
+}
 
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -153,7 +161,7 @@ export default function RootLayout() {
                 animation: 'fade',
               }}
             >
-              <Stack.Screen name="(auth)/login" />
+              <Stack.Screen name="(auth)" />
               <Stack.Screen name="(tabs)" />
               <Stack.Screen
                 name="dev-menu"

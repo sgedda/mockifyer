@@ -42,6 +42,10 @@ mock-data/
 example-projects/**/mock-data/
 test-mock-data/
 
+# WanderWeird Maestro examples must ship recorded scenarios
+!example-projects/wanderweird-travel/mock-data/
+!example-projects/wanderweird-travel/mock-data/**
+
 # Demo dependencies
 demos/**/node_modules/
 

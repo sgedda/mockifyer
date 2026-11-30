@@ -12,6 +12,63 @@ import { BrandMark, Button, Subtitle, Title } from '../../src/components/ui';
 import { useAuth } from '../../src/context/AuthContext';
 import { colors, radii, spacing } from '../../src/theme/tokens';
 
+function readLaunchScenario(): string | undefined {
+  // Read the native module directly. @sgedda/mockifyer-core auto-applies
+  // LaunchArguments.value().scenario, but Metro package exports can resolve
+  // the browser entry of core/fetch on a native bundle, so getCurrentScenario()
+  // may not see the override even when the launch argument is present.
+  try {
+    const { LaunchArguments } = require('react-native-launch-arguments') as typeof import('react-native-launch-arguments');
+    const value = LaunchArguments.value<{ scenario?: unknown }>().scenario;
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      return String(value).trim();
+    }
+  } catch {
+    // Not linked (Expo Go) or unavailable on web.
+  }
+  return undefined;
+}
+
+function readCoreScenario(): string | undefined {
+  // The Metro browser entry of @sgedda/mockifyer-core does not export
+  // getCurrentScenario. Calling a named import crashes the login screen.
+  try {
+    const core = require('@sgedda/mockifyer-core') as { getCurrentScenario?: unknown };
+    const fn = core.getCurrentScenario;
+    if (typeof fn !== 'function') {
+      return undefined;
+    }
+    const value = (fn as () => unknown)();
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      return String(value).trim();
+    }
+  } catch {
+    // Browser stub or a core entry without this helper.
+  }
+  return undefined;
+}
+
+function MockifyerScenarioLabel() {
+  // Native Maestro only. Hidden on web so a missing core export cannot
+  // take down the login screen during Playwright E2E. Also hidden in a
+  // store/production build so the label is not a product UI element.
+  try {
+    const visible =
+      Platform.OS !== 'web' && (__DEV__ || process.env.EXPO_PUBLIC_E2E === '1');
+    if (!visible) {
+      return null;
+    }
+    const scenario = readLaunchScenario() ?? readCoreScenario() ?? 'default';
+    return (
+      <Text testID="mockifyer-scenario-label" style={styles.scenarioLabel}>
+        {`Mockifyer scenario: ${scenario}`}
+      </Text>
+    );
+  } catch {
+    return null;
+  }
+}
+
 export default function LoginScreen() {
   const { login } = useAuth();
   const [username, setUsername] = useState('wanderer');
@@ -64,12 +121,13 @@ export default function LoginScreen() {
               placeholderTextColor={colors.slate}
               placeholder="password"
             />
-            <Button label={busy ? 'Signing in…' : 'Sign in'} onPress={onSubmit} disabled={busy} />
+            <Button testID="login-sign-in" label={busy ? 'Signing in…' : 'Sign in'} onPress={onSubmit} disabled={busy} />
             {error ? <Text style={styles.error}>{error}</Text> : null}
           </View>
         </View>
 
         <View style={styles.hintBox}>
+          <MockifyerScenarioLabel />
           <Text style={styles.hintTitle}>Demo accounts</Text>
           <Text style={styles.hint}>wanderer / wanderer</Text>
           <Text style={styles.hint}>jetlag / jetlag</Text>
@@ -117,6 +175,11 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(232,244,242,0.1)',
     paddingTop: spacing.md,
     gap: 4,
+  },
+  scenarioLabel: {
+    fontFamily: 'DMSans_400Regular',
+    color: colors.slate,
+    marginBottom: spacing.sm,
   },
   hintTitle: {
     fontFamily: 'DMSans_700Bold',

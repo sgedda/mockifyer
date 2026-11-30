@@ -1,0 +1,32 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "http://10.0.2.2:4200/api/auth/me"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "data": {
+      "user": {
+        "id": "u-wanderer",
+        "username": "wanderer",
+        "displayName": "Casey Compass",
+        "email": "casey@wanderweird.mock",
+        "homeBase": "Lisbon",
+        "jetLagTolerance": 62,
+        "preferredChaos": "spicy",
+        "passportColor": "#FF5C4D",
+        "bio": "Weekend trips, packing lists, and long walks in new cities.",
+        "notifications": {
+          "serendipityPings": true,
+          "luggageLottery": true,
+          "weatherWeirdness": true
+        }
+      }
+    }
+  },
+  "timestamp": "2026-11-30T10:16:58.000Z",
+  "alwaysUseRealApi": false
+}

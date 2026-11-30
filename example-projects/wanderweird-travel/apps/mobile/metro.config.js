@@ -27,7 +27,10 @@ try {
   const metroConfig = require(path.join(mockifyerFetchPath, 'dist/metro-config.js'));
   configureMetroForMockifyer = metroConfig.configureMetroForMockifyer;
 } catch (e) {
-  console.warn('[Metro] Mockifyer package not found, skipping Metro config helper');
+  console.warn(
+    '[Metro] Mockifyer metro-config helper could not be loaded, skipping:',
+    e && e.message ? e.message : e
+  );
 }
 
 const sharedMockDataPath = path.resolve(__dirname, '../../mock-data');

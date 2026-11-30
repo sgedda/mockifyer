@@ -1,0 +1,48 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "http://10.0.2.2:4200/api/trips/destinations"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "data": {
+      "destinations": [
+        {
+          "key": "atlantis",
+          "name": "Atlantis Boardwalk",
+          "vibe": "Submerged neon nostalgia"
+        },
+        {
+          "key": "moonbase",
+          "name": "Moon Base Brunch Bar",
+          "vibe": "Low-gravity mimosas"
+        },
+        {
+          "key": "narnia",
+          "name": "Narnia Customs Queue",
+          "vibe": "Bureaucratic magic"
+        },
+        {
+          "key": "upside",
+          "name": "Upside-Down Farmers Market",
+          "vibe": "Gravity-optional produce"
+        },
+        {
+          "key": "bermuda",
+          "name": "Bermuda Triangular Buffet",
+          "vibe": "All-you-can-vanish"
+        },
+        {
+          "key": "cloudnine",
+          "name": "Cloud Nine B&B",
+          "vibe": "Soft landings only"
+        }
+      ]
+    }
+  },
+  "timestamp": "2026-11-30T10:16:58.000Z",
+  "alwaysUseRealApi": false
+}

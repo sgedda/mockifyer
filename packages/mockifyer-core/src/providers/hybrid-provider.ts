@@ -3,6 +3,8 @@ import { CachedMockData, generateRequestKey } from '../utils/mock-matcher';
 import { containsMockifyerSyncEndpointMarker } from '../utils/url-exclusion';
 import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './types';
 import { ExpoFileSystemProvider } from './expo-filesystem-provider';
+import { getScenarioLaunchOverride } from '../utils/scenario';
+import { tryGetScenarioFromLaunchArguments } from '../utils/launch-arguments-scenario';
 import type { PoolResponseItem } from '../types/fixture-pool';
 
 /**
@@ -314,14 +316,39 @@ export class HybridProvider implements DatabaseProvider {
   }
 
   /**
+   * Scenario the device is replaying. Launch args / override win over Metro's
+   * scenario-config.json, so project→device sync must request that folder.
+   */
+  private getActiveScenarioForSync(): string | undefined {
+    const fromOverride = getScenarioLaunchOverride();
+    if (fromOverride) {
+      return fromOverride;
+    }
+    const fromLaunch = tryGetScenarioFromLaunchArguments();
+    if (fromLaunch) {
+      return fromLaunch;
+    }
+    const fromDevice = this.deviceProvider.getActiveScenario();
+    if (typeof fromDevice === 'string' && fromDevice.trim() !== '') {
+      return fromDevice.trim();
+    }
+    return undefined;
+  }
+
+  /**
    * Sync mock files from project folder to device via Metro endpoint
    */
   private async syncFromProjectFolder(): Promise<void> {
     try {
       const originalFetch = (global as any).__mockifyer_original_fetch || fetch;
+      const scenario = this.getActiveScenarioForSync();
+      const scenarioQuery = scenario ? `scenario=${encodeURIComponent(scenario)}` : '';
 
       // 1) Manifest only — one giant JSON with every mock often fails (memory / parse / timeout).
-      const manifestRes = await originalFetch(`${this.metroUrl}/mockifyer-sync-to-device-manifest`);
+      const manifestUrl = scenarioQuery
+        ? `${this.metroUrl}/mockifyer-sync-to-device-manifest?${scenarioQuery}`
+        : `${this.metroUrl}/mockifyer-sync-to-device-manifest`;
+      const manifestRes = await originalFetch(manifestUrl);
       if (!manifestRes.ok) {
         throw new Error(`Metro manifest returned ${manifestRes.status}: ${manifestRes.statusText}`);
       }
@@ -344,7 +371,10 @@ export class HybridProvider implements DatabaseProvider {
       for (const entry of manifest.files) {
         try {
           const q = encodeURIComponent(entry.filename);
-          const fileRes = await originalFetch(`${this.metroUrl}/mockifyer-sync-to-device-file?path=${q}`);
+          const fileQuery = scenarioQuery
+            ? `path=${q}&${scenarioQuery}`
+            : `path=${q}`;
+          const fileRes = await originalFetch(`${this.metroUrl}/mockifyer-sync-to-device-file?${fileQuery}`);
           if (!fileRes.ok) {
             console.warn(
               `[HybridProvider] Metro returned ${fileRes.status} for ${entry.filename}; skipping`

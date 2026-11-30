@@ -1,0 +1,47 @@
+# Assert that a Maestro launch argument selects the Mockifyer scenario.
+#
+# The key must be `scenario` (not `mockScenario`): @sgedda/mockifyer-core reads
+# LaunchArguments.value().scenario and applies it automatically when
+# react-native-launch-arguments is installed.
+#
+# Launch arguments do not reach JS in Expo Go. Use a debug or release build
+# (expo prebuild + assembleDebug/assembleRelease).
+#
+# Real scenario names in this example: `default` and `guide-demo-2`
+# (example-projects/wanderweird-travel/mock-data/). After the login label
+# matches, the flow signs in and asserts Discover's temperature, which is
+# different in each recorded scenario.
+#
+#   maestro test .maestro/launch-scenario.yaml -e SCENARIO=guide-demo-2 -e TEMPERATURE=99
+#   maestro test .maestro/launch-scenario.yaml -e SCENARIO=default -e TEMPERATURE=18
+appId: com.mockifyer.wanderweird
+name: Launch argument selects a Mockifyer scenario
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+    arguments:
+      scenario: ${SCENARIO}
+- extendedWaitUntil:
+    visible:
+      id: mockifyer-scenario-label
+      text: "Mockifyer scenario: ${SCENARIO}"
+    timeout: 180000
+- assertVisible:
+    id: mockifyer-scenario-label
+    text: "Mockifyer scenario: ${SCENARIO}"
+- tapOn:
+    id: login-sign-in
+- extendedWaitUntil:
+    visible: "Discover"
+    timeout: 60000
+- tapOn: "Discover"
+- extendedWaitUntil:
+    visible:
+      id: discover-temperature
+      text: "${TEMPERATURE}°"
+    timeout: 60000
+- assertVisible:
+    id: discover-temperature
+    text: "${TEMPERATURE}°"
+- takeScreenshot: discover-${SCENARIO}
