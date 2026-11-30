@@ -7,10 +7,44 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { getCurrentScenario } from '@sgedda/mockifyer-core';
 import { LinearGradientish } from '../../src/components/Atmosphere';
 import { BrandMark, Button, Subtitle, Title } from '../../src/components/ui';
 import { useAuth } from '../../src/context/AuthContext';
+import { readEnv } from '../../src/dev/mockifyer-env';
 import { colors, radii, spacing } from '../../src/theme/tokens';
+
+function readLaunchScenario(): string | undefined {
+  // Read the native module directly. @sgedda/mockifyer-core auto-applies
+  // LaunchArguments.value().scenario, but Metro package exports can resolve
+  // the browser entry of core/fetch on a native bundle, so getCurrentScenario()
+  // may not see the override even when the launch argument is present.
+  try {
+    const { LaunchArguments } = require('react-native-launch-arguments') as typeof import('react-native-launch-arguments');
+    const value = LaunchArguments.value<{ scenario?: unknown }>().scenario;
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      return String(value).trim();
+    }
+  } catch {
+    // Not linked (Expo Go) or unavailable on web.
+  }
+  return undefined;
+}
+
+function MockifyerScenarioLabel() {
+  // Visible in Metro / debug (__DEV__) and in E2E builds that set EXPO_PUBLIC_E2E=1.
+  // Hidden in a store/production build so the label is not a product UI element.
+  const visible = __DEV__ || readEnv('EXPO_PUBLIC_E2E') === '1';
+  if (!visible) {
+    return null;
+  }
+  const scenario = readLaunchScenario() ?? getCurrentScenario();
+  return (
+    <Text testID="mockifyer-scenario-label" style={styles.scenarioLabel}>
+      {`Mockifyer scenario: ${scenario}`}
+    </Text>
+  );
+}
 
 export default function LoginScreen() {
   const { login } = useAuth();
@@ -70,6 +104,7 @@ export default function LoginScreen() {
         </View>
 
         <View style={styles.hintBox}>
+          <MockifyerScenarioLabel />
           <Text style={styles.hintTitle}>Demo accounts</Text>
           <Text style={styles.hint}>wanderer / wanderer</Text>
           <Text style={styles.hint}>jetlag / jetlag</Text>
@@ -117,6 +152,11 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(232,244,242,0.1)',
     paddingTop: spacing.md,
     gap: 4,
+  },
+  scenarioLabel: {
+    fontFamily: 'DMSans_400Regular',
+    color: colors.slate,
+    marginBottom: spacing.sm,
   },
   hintTitle: {
     fontFamily: 'DMSans_700Bold',

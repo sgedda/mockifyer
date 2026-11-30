@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { LogBox } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -19,11 +20,17 @@ import {
   type MockifyerAppContextValue,
 } from '../src/context/MockifyerContext';
 import { initializeMockifyer } from '../src/mockifyer-setup';
+import { readEnv } from '../src/dev/mockifyer-env';
 import { registerMockifyerDevMenuShortcut } from '../src/dev/register-dev-menu';
 import { LoadingBlock, Screen } from '../src/components/ui';
 import { colors } from '../src/theme/tokens';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+// Native Maestro flows: LogBox banners can cover the scenario label.
+if (readEnv('EXPO_PUBLIC_E2E') === '1') {
+  LogBox.ignoreAllLogs();
+}
 
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
