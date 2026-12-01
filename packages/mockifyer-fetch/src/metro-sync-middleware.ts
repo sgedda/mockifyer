@@ -462,6 +462,25 @@ function getRequestedScenarioFromReq(req: { url?: string }): string | undefined 
   return new URLSearchParams(query).get("scenario") || undefined;
 }
 
+/**
+ * Scenario for a project read/write.
+ * An explicit request (launch-arg sync, save, or clear) must be a safe name.
+ * When the request omits it, fall back to env / scenario-config.json.
+ */
+function resolveRequestedScenario(
+  mockDataPath: string,
+  requested?: string | null,
+): { ok: true; scenario: string } | { ok: false; error: string } {
+  if (requested != null && String(requested).trim() !== "") {
+    const sanitized = sanitizeScenarioName(String(requested));
+    if (!sanitized) {
+      return { ok: false, error: "Invalid scenario name" };
+    }
+    return { ok: true, scenario: sanitized };
+  }
+  return { ok: true, scenario: getCurrentScenario(mockDataPath) };
+}
+
 function getCurrentScenario(
   mockDataPath: string,
   requested?: string | null,
@@ -677,6 +696,7 @@ function saveMockToProjectFolder(
   projectRoot: string,
   mockDataPath: string,
   testConfig: TestGenerationOptions | null,
+  scenarioName?: string,
 ): {
   success: boolean;
   filename?: string;
@@ -710,8 +730,8 @@ function saveMockToProjectFolder(
       };
     }
 
-    // Get current scenario and ensure scenario folder exists
-    const currentScenario = getCurrentScenario(mockDataPath);
+    // Launch-arg saves name the folder. Otherwise env / scenario-config.json.
+    const currentScenario = scenarioName ?? getCurrentScenario(mockDataPath);
     const scenarioPath = getScenarioPath(currentScenario, mockDataPath);
     fs.mkdirSync(scenarioPath, { recursive: true });
 
@@ -815,13 +835,21 @@ function saveProxyMirrorMockToProject(
 /**
  * Clear all mock files from project folder (current scenario)
  */
-function clearMockFiles(mockDataPath: string): {
+function clearMockFiles(
+  mockDataPath: string,
+  requestedScenario?: string | null,
+): {
   success: boolean;
   filesDeleted?: number;
+  scenario?: string;
   error?: string;
 } {
   try {
-    const currentScenario = getCurrentScenario(mockDataPath);
+    const resolved = resolveRequestedScenario(mockDataPath, requestedScenario);
+    if (!resolved.ok) {
+      return { success: false, error: resolved.error };
+    }
+    const currentScenario = resolved.scenario;
     const scenarioPath = getScenarioPath(currentScenario, mockDataPath);
 
     if (!fs.existsSync(scenarioPath)) {
@@ -839,7 +867,7 @@ function clearMockFiles(mockDataPath: string): {
       }
     });
 
-    return { success: true, filesDeleted: deleted };
+    return { success: true, filesDeleted: deleted, scenario: currentScenario };
   } catch (error) {
     logger.error(`[MockSync] ❌ Error clearing mock files:`, error);
     return { success: false, error: (error as Error).message };
@@ -1704,7 +1732,13 @@ export function createMockSyncMiddleware(options?: MetroSyncMiddlewareOptions) {
 
     // Handle POST endpoint for clearing mocks
     if (url === "/mockifyer-clear" && req.method === "POST") {
-      const result = clearMockFiles(mockDataPath);
+      const result = clearMockFiles(
+        mockDataPath,
+        getRequestedScenarioFromReq(req),
+      );
+      if (!result.success && result.error === "Invalid scenario name") {
+        res.statusCode = 400;
+      }
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(result));
       return;
@@ -2653,11 +2687,27 @@ export function createMockSyncMiddleware(options?: MetroSyncMiddlewareOptions) {
             return;
           }
           const mockData = parsed;
+          const resolvedScenario = resolveRequestedScenario(
+            mockDataPath,
+            getRequestedScenarioFromReq(req),
+          );
+          if (!resolvedScenario.ok) {
+            res.statusCode = 400;
+            res.setHeader("Content-Type", "application/json");
+            res.end(
+              JSON.stringify({
+                success: false,
+                error: resolvedScenario.error,
+              }),
+            );
+            return;
+          }
           const result = saveMockToProjectFolder(
             mockData,
             projectRoot,
             mockDataPath,
             testConfig,
+            resolvedScenario.scenario,
           );
 
           res.setHeader("Content-Type", "application/json");

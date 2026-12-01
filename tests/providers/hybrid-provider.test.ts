@@ -1,6 +1,7 @@
 import { HybridProvider } from '../../packages/mockifyer-core/src/providers/hybrid-provider';
 import { MockData, StoredRequest } from '../../packages/mockifyer-core/src/types';
 import { generateRequestKey } from '../../packages/mockifyer-core/src/utils/mock-matcher';
+import { resetScenario, setScenarioLaunchOverride } from '../../packages/mockifyer-core/src/utils/scenario';
 
 // Mock expo-file-system
 jest.mock('expo-file-system');
@@ -532,6 +533,53 @@ describe('HybridProvider', () => {
       mockFetch.mockRejectedValueOnce(new Error('Clear failed'));
 
       await expect(provider.clearAll()).resolves.not.toThrow();
+    });
+  });
+
+  describe('launch scenario project writes', () => {
+    afterEach(() => {
+      resetScenario();
+    });
+
+    it('names the launch scenario on save, clear, and project sync', async () => {
+      setScenarioLaunchOverride('guide-demo-2', { fromLaunchArguments: true });
+      await provider.initialize();
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, files: [] }),
+        text: async () => '',
+      });
+
+      const mockData: MockData = {
+        request: {
+          method: 'GET',
+          url: 'https://api.example.com/weather',
+          headers: {},
+          queryParams: {},
+        },
+        response: {
+          status: 200,
+          data: { temperature_2m: 99 },
+          headers: {},
+        },
+        timestamp: new Date().toISOString(),
+      };
+
+      await provider.save(mockData);
+      await provider.clearAll();
+      await provider.reload(true);
+
+      const urls = mockFetch.mock.calls
+        .map((call) => call[0])
+        .filter((url): url is string => typeof url === 'string');
+
+      expect(urls).toContain(`${mockMetroUrl}/mockifyer-save?scenario=guide-demo-2`);
+      expect(urls).toContain(`${mockMetroUrl}/mockifyer-clear?scenario=guide-demo-2`);
+      expect(urls).toContain(
+        `${mockMetroUrl}/mockifyer-sync-to-device-manifest?scenario=guide-demo-2`
+      );
     });
   });
 });

@@ -180,7 +180,11 @@ export class HybridProvider implements DatabaseProvider {
     
     // CRITICAL: Use originalFetch directly - this returns a native Response object
     // Native Response objects do NOT go through axios interceptors, so they're completely bypassed
-    const response = await fetchFn(`${this.metroUrl}/mockifyer-save`, {
+    const scenarioQuery = this.launchScenarioQuery();
+    const saveUrl = scenarioQuery
+      ? `${this.metroUrl}/mockifyer-save?${scenarioQuery}`
+      : `${this.metroUrl}/mockifyer-save`;
+    const response = await fetchFn(saveUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -275,7 +279,11 @@ export class HybridProvider implements DatabaseProvider {
         return;
       }
       
-      const response = await originalFetch(`${this.metroUrl}/mockifyer-clear`, {
+      const scenarioQuery = this.launchScenarioQuery();
+      const clearUrl = scenarioQuery
+        ? `${this.metroUrl}/mockifyer-clear?${scenarioQuery}`
+        : `${this.metroUrl}/mockifyer-clear`;
+      const response = await originalFetch(clearUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -316,23 +324,28 @@ export class HybridProvider implements DatabaseProvider {
   }
 
   /**
-   * Scenario the device is replaying. Launch args / override win over Metro's
-   * scenario-config.json, so project→device sync must request that folder.
+   * Launch-argument / override scenario, when one is active.
+   * Metro's scenario-config.json does not see native launch args, so every
+   * project read and write must name this folder explicitly. Do not fall back
+   * to the device scenario: that field defaults to `default` before Metro is
+   * read, and sending it would override the project scenario.
    */
-  private getActiveScenarioForSync(): string | undefined {
+  private getLaunchScenarioName(): string | undefined {
     const fromOverride = getScenarioLaunchOverride();
-    if (fromOverride) {
-      return fromOverride;
+    if (typeof fromOverride === 'string' && fromOverride.trim() !== '') {
+      return fromOverride.trim();
     }
     const fromLaunch = tryGetScenarioFromLaunchArguments();
-    if (fromLaunch) {
-      return fromLaunch;
-    }
-    const fromDevice = this.deviceProvider.getActiveScenario();
-    if (typeof fromDevice === 'string' && fromDevice.trim() !== '') {
-      return fromDevice.trim();
+    if (typeof fromLaunch === 'string' && fromLaunch.trim() !== '') {
+      return fromLaunch.trim();
     }
     return undefined;
+  }
+
+  /** `scenario=` query, or '' when Metro should use scenario-config.json. */
+  private launchScenarioQuery(): string {
+    const scenario = this.getLaunchScenarioName();
+    return scenario ? `scenario=${encodeURIComponent(scenario)}` : '';
   }
 
   /**
@@ -341,8 +354,7 @@ export class HybridProvider implements DatabaseProvider {
   private async syncFromProjectFolder(): Promise<void> {
     try {
       const originalFetch = (global as any).__mockifyer_original_fetch || fetch;
-      const scenario = this.getActiveScenarioForSync();
-      const scenarioQuery = scenario ? `scenario=${encodeURIComponent(scenario)}` : '';
+      const scenarioQuery = this.launchScenarioQuery();
 
       // 1) Manifest only — one giant JSON with every mock often fails (memory / parse / timeout).
       const manifestUrl = scenarioQuery

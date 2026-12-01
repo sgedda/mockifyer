@@ -155,4 +155,79 @@ describe('Metro save paths stay inside mock-data', () => {
       fs.existsSync(path.join(mockDataPath, 'checkout', 'domain-path-rules.json'))
     ).toBe(true);
   });
+
+  it('writes a launch-arg save into that scenario, not scenario-config', async () => {
+    fs.writeFileSync(
+      path.join(mockDataPath, 'scenario-config.json'),
+      JSON.stringify({ currentScenario: 'default' })
+    );
+
+    const result = await invokeMiddleware(
+      middleware,
+      'POST',
+      '/mockifyer-save?scenario=guide-demo-2',
+      safeMock
+    );
+
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ success: true, scenario: 'guide-demo-2' });
+    expect(fs.existsSync(path.join(mockDataPath, 'default'))).toBe(false);
+    const saved = fs.readdirSync(path.join(mockDataPath, 'guide-demo-2'), { recursive: true });
+    expect(saved.some((name) => String(name).endsWith('.json'))).toBe(true);
+  });
+
+  it('rejects a save scenario that escapes mock-data', async () => {
+    const result = await invokeMiddleware(
+      middleware,
+      'POST',
+      '/mockifyer-save?scenario=../outside',
+      safeMock
+    );
+
+    expect(result.status).toBe(400);
+    expect(result.body).toMatchObject({ success: false, error: 'Invalid scenario name' });
+    expect(fs.existsSync(path.join(projectRoot, 'outside'))).toBe(false);
+    expect(fs.existsSync(path.join(mockDataPath, 'default'))).toBe(false);
+  });
+
+  it('clears only the named scenario', async () => {
+    const keep = path.join(mockDataPath, 'default', 'keep.json');
+    const drop = path.join(mockDataPath, 'guide-demo-2', 'drop.json');
+    fs.mkdirSync(path.dirname(keep), { recursive: true });
+    fs.mkdirSync(path.dirname(drop), { recursive: true });
+    fs.writeFileSync(keep, '{}');
+    fs.writeFileSync(drop, '{}');
+
+    const result = await invokeMiddleware(
+      middleware,
+      'POST',
+      '/mockifyer-clear?scenario=guide-demo-2'
+    );
+
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({
+      success: true,
+      scenario: 'guide-demo-2',
+      filesDeleted: 1,
+    });
+    expect(fs.existsSync(drop)).toBe(false);
+    expect(fs.existsSync(keep)).toBe(true);
+  });
+
+  it('rejects a clear scenario that escapes mock-data', async () => {
+    const keep = path.join(mockDataPath, 'default', 'keep.json');
+    fs.mkdirSync(path.dirname(keep), { recursive: true });
+    fs.writeFileSync(keep, '{}');
+
+    const result = await invokeMiddleware(
+      middleware,
+      'POST',
+      '/mockifyer-clear?scenario=../outside'
+    );
+
+    expect(result.status).toBe(400);
+    expect(result.body).toMatchObject({ success: false, error: 'Invalid scenario name' });
+    expect(fs.existsSync(keep)).toBe(true);
+    expect(fs.existsSync(path.join(projectRoot, 'outside'))).toBe(false);
+  });
 });
