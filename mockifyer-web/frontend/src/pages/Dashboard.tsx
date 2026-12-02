@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { ArrowLeft } from 'lucide-react'
 import CodeBlock from '@/components/CodeBlock'
 import { MCP_TOOLS } from '@/lib/product-docs'
+import { ImageLightbox } from '@/components/ImageLightbox'
 
 const MCP_DEMO_VIDEO = '/videos/mcp-demo/cursor-agent-discover-weather.mp4'
 const MCP_DEMO_POSTER = '/videos/mcp-demo/prompt2-full-weather-body.png'
@@ -269,15 +270,22 @@ npx @sgedda/mockifyer-dashboard --path ./mock-data`}
             <div className="grid sm:grid-cols-2 gap-4">
               {MCP_DEMO_SHOTS.map((shot) => (
                 <figure key={shot.src} className="space-y-2">
-                  <img
+                  <ImageLightbox
                     src={shot.src}
                     alt={shot.alt}
-                    width={1280}
-                    height={800}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full rounded border"
-                  />
+                    caption={shot.caption}
+                    thumbnailClassName="block w-full"
+                  >
+                    <img
+                      src={shot.src}
+                      alt={shot.alt}
+                      width={1280}
+                      height={800}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full rounded border"
+                    />
+                  </ImageLightbox>
                   <figcaption className="text-xs text-muted-foreground">{shot.caption}</figcaption>
                 </figure>
               ))}
