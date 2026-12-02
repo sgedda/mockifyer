@@ -63,21 +63,15 @@ export function ImageLightbox({
           )}
         />
         <DialogPrimitive.Content
-          className="fixed left-[50%] top-[50%] z-50 translate-x-[-50%] translate-y-[-50%] p-4 focus:outline-none"
-          onOpenAutoFocus={(e) => e.preventDefault()}
+          className={cn(
+            'fixed left-[50%] top-[50%] z-50 translate-x-[-50%] translate-y-[-50%] p-4 focus:outline-none',
+            'relative max-w-[95vw] max-h-[95vh] flex flex-col bg-background rounded-lg shadow-2xl',
+            prefersReducedMotion
+              ? 'scale-100 opacity-100'
+              : 'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95'
+          )}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="lightbox-title"
-            aria-describedby={caption ? 'lightbox-description' : undefined}
-            className={cn(
-              'relative max-w-[95vw] max-h-[95vh] flex flex-col bg-background rounded-lg shadow-2xl',
-              prefersReducedMotion
-                ? 'scale-100 opacity-100'
-                : 'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95'
-            )}
-          >
+          <div className="contents">
             <DialogPrimitive.Close
               className="absolute -top-12 right-0 rounded-full p-2 text-white hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-black transition-colors z-10"
               aria-label="Close lightbox"
@@ -85,7 +79,7 @@ export function ImageLightbox({
               <X className="h-6 w-6" />
             </DialogPrimitive.Close>
 
-            <DialogPrimitive.Title id="lightbox-title" className="sr-only">
+            <DialogPrimitive.Title className="sr-only">
               {alt}
             </DialogPrimitive.Title>
 
@@ -99,10 +93,7 @@ export function ImageLightbox({
             </div>
 
             {caption && (
-              <DialogPrimitive.Description
-                id="lightbox-description"
-                className="p-4 text-sm text-muted-foreground bg-muted/50 rounded-b-lg border-t border-border"
-              >
+              <DialogPrimitive.Description className="p-4 text-sm text-muted-foreground bg-muted/50 rounded-b-lg border-t border-border">
                 {caption}
               </DialogPrimitive.Description>
             )}

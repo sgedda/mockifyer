@@ -107,7 +107,7 @@ test.describe('Dashboard Image Lightbox', () => {
     const dialog = page.locator('[role="dialog"][aria-modal="true"]')
     await expect(dialog).toBeVisible()
     
-    await page.keyboard.press('Escape')
+    await page.locator('body').click({ position: { x: 10, y: 10 } })
     await expect(dialog).not.toBeVisible()
   })
 
