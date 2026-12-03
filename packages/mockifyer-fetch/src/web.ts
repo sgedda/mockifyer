@@ -121,11 +121,31 @@ function normalizeLoadedJson(data: unknown): WebMockFixtures {
   throw new Error('[Mockifyer Web] mocksUrl JSON must be MockData, MockData[], or scenario map');
 }
 
+const ORIGINAL_FETCH_KEY = '__mockifyer_original_fetch';
+
+/**
+ * Resolve the real network `fetch`, never a Mockifyer wrapper.
+ * Native browser fetch must keep a Window/`globalThis` receiver.
+ */
+function getOriginalFetch(): typeof fetch {
+  const stored = (globalThis as { [ORIGINAL_FETCH_KEY]?: typeof fetch })[ORIGINAL_FETCH_KEY];
+  if (typeof stored === 'function') {
+    return stored;
+  }
+  return globalThis.fetch.bind(globalThis);
+}
+
+function rememberOriginalFetch(): typeof fetch {
+  const g = globalThis as { [ORIGINAL_FETCH_KEY]?: typeof fetch };
+  if (typeof g[ORIGINAL_FETCH_KEY] !== 'function') {
+    g[ORIGINAL_FETCH_KEY] = globalThis.fetch.bind(globalThis);
+  }
+  return g[ORIGINAL_FETCH_KEY]!;
+}
+
 async function loadFixturesFromUrls(urls: string[]): Promise<WebMockFixtures[]> {
   const results: WebMockFixtures[] = [];
-  const currentFetch = globalThis.fetch;
-  const alreadyPatched = (currentFetch as { _originalFetch?: typeof fetch })._originalFetch;
-  const fetchToUse = alreadyPatched ?? currentFetch;
+  const fetchToUse = getOriginalFetch();
   for (const url of urls) {
     const response = await fetchToUse(url);
     if (!response.ok) {
@@ -181,9 +201,7 @@ function patchGlobalFetch(
   httpClient: HTTPClient,
   config: MockifyerConfig
 ): void {
-  const currentFetch = globalThis.fetch;
-  const alreadyPatched = (currentFetch as { _originalFetch?: typeof fetch })._originalFetch;
-  const originalFetch = alreadyPatched ?? currentFetch.bind(globalThis);
+  const originalFetch = rememberOriginalFetch();
   (httpClient as { _originalFetch?: typeof fetch })._originalFetch = originalFetch;
 
   globalThis.fetch = async function mockifyerWebFetch(
@@ -268,6 +286,11 @@ export async function setupMockifyerForWeb(
     return { status: 'not_activated', instance: null };
   }
 
+  // Capture the real network fetch once (before any patch / mocksUrl load) for HMR re-init.
+  if (useGlobalFetch || mocksUrl) {
+    rememberOriginalFetch();
+  }
+
   const envScenario =
     typeof process !== 'undefined' && process.env?.MOCKIFYER_SCENARIO
       ? String(process.env.MOCKIFYER_SCENARIO).trim()
@@ -302,17 +325,19 @@ export async function setupMockifyerForWeb(
     }
   }
 
+  const effectiveRecordMode = recordMode || userConfig.recordMode === true;
   const resolvedProxy =
     proxy ??
     (proxyBaseUrl
       ? {
           baseUrl: proxyBaseUrl,
           scenario: proxyScenario ?? activeScenario,
-          recordOnMiss: recordMode,
+          recordOnMiss: effectiveRecordMode,
         }
-      : undefined);
+      : undefined) ??
+    userConfig.proxy;
 
-  if (recordMode && !resolvedProxy) {
+  if (effectiveRecordMode && !resolvedProxy) {
     console.warn(
       '[Mockifyer Web] recordMode=true without proxy: browser cannot persist to disk. ' +
         'Use proxyBaseUrl (dashboard) to record, or preload fixtures for replay.'
@@ -325,10 +350,9 @@ export async function setupMockifyerForWeb(
     useGlobalFetch,
     ...userConfig,
     // Keep memory provider + scenario wiring from web setup (userConfig must not wipe them)
-    recordMode: Boolean(recordMode && resolvedProxy),
+    recordMode: Boolean(effectiveRecordMode && resolvedProxy),
     startDisabled: startDisabled || resolvedMode === 'manual',
     defaultScenario: activeScenario,
-    proxy: resolvedProxy,
     runtimeMode: resolvedMode,
     databaseProvider: {
       type: 'memory',
@@ -346,6 +370,11 @@ export async function setupMockifyerForWeb(
         `Browser/Expo web · memory · scenario "${activeScenario}" · ${provider.size()} mock(s)`,
     },
   };
+
+  // Only set proxy when we have one — do not wipe `config.proxy` from userConfig with undefined.
+  if (resolvedProxy) {
+    config.proxy = resolvedProxy;
+  }
 
   initializeScenario(config);
 
