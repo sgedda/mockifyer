@@ -29,6 +29,18 @@ export interface NodeCapabilities {
   ensureScenarioFolder(mockDataPath: string, scenario: string): void;
 
   /**
+   * Lazy access to Node `fs`. Browser/web entries must return `null`
+   * without importing `fs` so bundlers (esbuild platform=browser) succeed.
+   */
+  getFs(): typeof import('fs') | null;
+
+  /**
+   * Lazy access to Node `path`. Browser/web entries must return `null`
+   * without importing `path`.
+   */
+  getPath(): typeof import('path') | null;
+
+  /**
    * Mirror proxy recording to client filesystem.
    * Node: writes to disk. Browser: no-op or error.
    */
