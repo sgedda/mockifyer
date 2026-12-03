@@ -1,9 +1,15 @@
 /**
  * Browser implementation of NodeCapabilities.
  * Uses Web Crypto API and provides no-ops for fs-based features.
+ * Must not import Node built-ins (`fs` / `path`) — see web entry esbuild check.
  */
 
 import { NodeCapabilities } from './node-capabilities';
+import {
+  getCurrentScenario as getBrowserScenario,
+  getScenarioFolderPath as getBrowserScenarioFolderPath,
+  ensureScenarioFolder as ensureBrowserScenarioFolder,
+} from '@sgedda/mockifyer-core';
 
 // Pure-JS SHA-256 implementation (from crypto-digest.ts)
 function pureSha256Hex(input: string): string {
@@ -97,18 +103,32 @@ const browserCapabilities: NodeCapabilities = {
     return pureSha256Hex(input);
   },
 
-  getCurrentScenario(_mockDataPath: string, _clientId?: string): string {
-    // Browser: use env var only, or default
+  getCurrentScenario(mockDataPath: string, clientId?: string): string {
+    if (typeof getBrowserScenario === 'function') {
+      return getBrowserScenario(mockDataPath, clientId);
+    }
     return (typeof process !== 'undefined' && process.env?.MOCKIFYER_SCENARIO) || 'default';
   },
 
-  getScenarioFolderPath(mockDataPath: string, _scenario: string): string {
-    // Browser: return mock path as-is (no filesystem resolution)
+  getScenarioFolderPath(mockDataPath: string, scenario: string): string {
+    if (typeof getBrowserScenarioFolderPath === 'function') {
+      return getBrowserScenarioFolderPath(mockDataPath, scenario);
+    }
     return mockDataPath;
   },
 
-  ensureScenarioFolder(_mockDataPath: string, _scenario: string): void {
-    // Browser: no-op (no filesystem)
+  ensureScenarioFolder(mockDataPath: string, scenario: string): void {
+    if (typeof ensureBrowserScenarioFolder === 'function') {
+      ensureBrowserScenarioFolder(mockDataPath, scenario);
+    }
+  },
+
+  getFs(): null {
+    return null;
+  },
+
+  getPath(): null {
+    return null;
   },
 
   // Optional features not supported in browser

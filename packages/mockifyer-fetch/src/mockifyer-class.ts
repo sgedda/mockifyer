@@ -49,7 +49,6 @@ import {
   resolveActivationMode,
   shouldApplyMockifyer,
   isScenarioLaunchFromNativeArguments,
-  getCurrentScenario,
   tryGetClientIdFromLaunchArguments,
   MOCKIFYER_LAUNCH_ARGUMENT_CLIENT_ID_KEY,
   checkRequestLimit,
@@ -103,31 +102,6 @@ import { mirrorProxyRecordingToClient } from './core-proxy';
 
 // Local imports
 import { FetchHTTPClient } from './clients/fetch-client';
-
-// Lazy-load Node.js built-ins (static literal requires, bundler-safe)
-function getFs(): typeof import('fs') | null {
-  // Only works in Node.js
-  if (typeof process === 'undefined' || !process.versions?.node) {
-    return null;
-  }
-  try {
-    // Static require with literal path - bundlers can stub this
-    return require('fs');
-  } catch {
-    return null;
-  }
-}
-
-function getPath(): typeof import('path') | null {
-  if (typeof process === 'undefined' || !process.versions?.node) {
-    return null;
-  }
-  try {
-    return require('path');
-  } catch {
-    return null;
-  }
-}
 
 export class MockifyerClass {
   private config: MockifyerConfig;
@@ -319,8 +293,8 @@ export class MockifyerClass {
    * missing or Metro-stubbed — so `$pool` refs resolve via disk and/or {@link poolResponseCache}.
    */
   private prepareStoredResponseBody(mockData: MockData, filename?: string, scenarioPath?: string): unknown {
-    const fs = getFs();
-    const path = getPath();
+    const fs = this.capabilities.getFs();
+    const path = this.capabilities.getPath();
     const joinPath =
       path && typeof path.join === 'function' ? path.join.bind(path) : null;
     return prepareMockResponseBody(mockData, createServeTimeClock(this.config), {
@@ -343,7 +317,7 @@ export class MockifyerClass {
     if (!arePoolRefsEnabled() || !containsPoolRefs(mockData.response?.data)) {
       return;
     }
-    const fs = getFs();
+    const fs = this.capabilities.getFs();
     if (isUsableNodeLikePoolFs(fs)) {
       return;
     }
@@ -635,7 +609,7 @@ export class MockifyerClass {
   }
 
   private ensureMockDataDirectory(): void {
-    const fs = getFs();
+    const fs = this.capabilities.getFs();
     // Only use fs if available (Node.js environment) and no database provider is set
     if (!fs || this.databaseProvider) {
       return;
@@ -720,8 +694,8 @@ export class MockifyerClass {
   }
 
   private getAllJsonFiles(dir: string): string[] {
-    const fs = getFs();
-    const path = getPath();
+    const fs = this.capabilities.getFs();
+    const path = this.capabilities.getPath();
     if (!fs || !path || !fs.existsSync(dir)) return [];
     const results: string[] = [];
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -742,8 +716,8 @@ export class MockifyerClass {
     request: StoredRequest,
     options?: { includePassthroughMocks?: boolean }
   ): CachedMockData | undefined {
-    const fs = getFs();
-    const path = getPath();
+    const fs = this.capabilities.getFs();
+    const path = this.capabilities.getPath();
     const includePassthroughMocks = options?.includePassthroughMocks === true;
     // Only use fs if available (Node.js environment)
     // This method should never be called when using a database provider
@@ -889,7 +863,7 @@ export class MockifyerClass {
   }
 
   private loadMockData(): void {
-    const fs = getFs();
+    const fs = this.capabilities.getFs();
     // Skip if using database provider or fs not available
     if (this.databaseProvider || !fs) {
       return;
@@ -988,7 +962,7 @@ export class MockifyerClass {
             `[Mockifyer-Fetch] Mock hit: ${request.method} ${request.url} → ${filename}` +
               (filePath ? ` (${filePath})` : '')
           );
-          const path = getPath();
+          const path = this.capabilities.getPath();
           const hitScenarioPath = path
             ? this.capabilities.getScenarioFolderPath(
                 path.resolve(this.config.mockDataPath),
@@ -1236,7 +1210,7 @@ export class MockifyerClass {
             );
           }
 
-          const path = getPath();
+          const path = this.capabilities.getPath();
           const liveScenarioPath = path
             ? this.capabilities.getScenarioFolderPath(
                 path.resolve(this.config.mockDataPath),
@@ -1343,7 +1317,7 @@ export class MockifyerClass {
       logPrefix: 'Mockifyer-Fetch',
     });
 
-    const fs = getFs();
+    const fs = this.capabilities.getFs();
     if (providerType === 'hybrid' && hash && scenarioName && mockData) {
       await this.tryMirrorProxyRecordingViaMetro(mockData, scenarioName, hash);
     } else if (!fs && hash && scenarioName && mockData) {
@@ -1580,8 +1554,8 @@ export class MockifyerClass {
           throw error;
         }
       } else {
-        const fs = getFs();
-        const path = getPath();
+        const fs = this.capabilities.getFs();
+        const path = this.capabilities.getPath();
         if (fs && path) {
           const currentScenario = this.capabilities.getCurrentScenario(this.config.mockDataPath, this.config.clientId);
           const scenarioPath = this.capabilities.getScenarioFolderPath(this.config.mockDataPath, currentScenario);
@@ -1702,7 +1676,7 @@ export class MockifyerClass {
       return;
     }
 
-    const fs = getFs();
+    const fs = this.capabilities.getFs();
     if (fs && cachedMock.filePath) {
       fs.writeFileSync(cachedMock.filePath, JSON.stringify(updated, null, 2));
       logger.info(`[Mockifyer-Fetch] Refreshed mock from live API: ${cachedMock.filename}`);

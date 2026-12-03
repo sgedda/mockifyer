@@ -4,46 +4,127 @@ import { mockShouldBeIncludedInRequestMatch } from '../utils/mock-replay-mode';
 import { CachedMockData, generateRequestKey } from '../utils/mock-matcher';
 import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './types';
 
+/** Default scenario bucket when none is specified for in-memory fixtures. */
+export const MEMORY_PROVIDER_DEFAULT_SCENARIO = 'default';
+
 /**
- * In-memory provider for React Native/Expo and other environments without filesystem access.
- * Stores mock data in memory - data is lost when the app restarts.
- * Perfect for development, testing, and browser scenarios.
- * 
+ * Options accepted under `databaseProvider.options` for {@link MemoryProvider}.
+ */
+export interface MemoryProviderOptions {
+  /**
+   * Fixtures for the active / default scenario.
+   * Equivalent to seeding `scenarioFixtures[defaultScenario]`.
+   */
+  fixtures?: MockData[];
+  /**
+   * Scenario-keyed fixture sets (e.g. `{ default: [...], error: [...] }`).
+   * Used by browser / Expo web preload and production RN bundles.
+   */
+  scenarioFixtures?: Record<string, MockData[]>;
+  /**
+   * Initial active scenario for lookups and bare {@link MemoryProvider.seed} calls.
+   * Defaults to {@link MEMORY_PROVIDER_DEFAULT_SCENARIO}.
+   */
+  defaultScenario?: string;
+}
+
+/**
+ * In-memory provider for React Native/Expo, browser, and other environments without filesystem access.
+ * Stores mock data in memory — data is lost when the app restarts.
+ *
  * Supports preloading fixtures via:
- * - `config.options.fixtures` array (loaded in constructor)
- * - `seed(fixtures)` method (load after construction)
+ * - `config.options.fixtures` array (loaded into the default/active scenario)
+ * - `config.options.scenarioFixtures` map of scenario → fixtures
+ * - `seed(fixtures, scenario?)` / `seedScenario(scenario, fixtures)` after construction
  */
 export class MemoryProvider implements DatabaseProvider {
-  private mocks: Map<string, MockData> = new Map();
+  /** scenario → (requestKey → mock) */
+  private readonly scenarioStores: Map<string, Map<string, MockData>> = new Map();
+  private activeScenario: string = MEMORY_PROVIDER_DEFAULT_SCENARIO;
   private mockCounter: number = 0;
 
   constructor(config: DatabaseProviderConfig) {
-    // Load fixtures if provided
-    const fixtures = (config.options as { fixtures?: MockData[] })?.fixtures;
-    if (Array.isArray(fixtures) && fixtures.length > 0) {
-      this.seed(fixtures);
-      console.log(`[Mockifyer] MemoryProvider preloaded ${fixtures.length} fixtures`);
+    const options = (config.options ?? {}) as MemoryProviderOptions;
+    const defaultScenario = options.defaultScenario?.trim();
+    if (defaultScenario) {
+      this.activeScenario = defaultScenario;
+    }
+
+    if (options.scenarioFixtures && typeof options.scenarioFixtures === 'object') {
+      for (const [scenario, fixtures] of Object.entries(options.scenarioFixtures)) {
+        if (!Array.isArray(fixtures)) {
+          continue;
+        }
+        this.seed(fixtures, scenario);
+      }
+    }
+
+    if (Array.isArray(options.fixtures) && options.fixtures.length > 0) {
+      this.seed(options.fixtures, this.activeScenario);
+      console.log(
+        `[Mockifyer] MemoryProvider preloaded ${options.fixtures.length} fixtures into scenario "${this.activeScenario}"`
+      );
     }
   }
 
   initialize(): void {
-    // Nothing to initialize for in-memory storage
-    console.log(`[Mockifyer] MemoryProvider initialized (in-memory storage, ${this.mocks.size} mocks loaded)`);
+    console.log(
+      `[Mockifyer] MemoryProvider initialized (in-memory storage, scenario="${this.activeScenario}", ${this.size()} mocks loaded)`
+    );
+  }
+
+  /**
+   * Set the scenario used for {@link findExactMatch} / {@link save} when no explicit scenario is given.
+   */
+  setActiveScenario(scenario: string): void {
+    const trimmed = String(scenario ?? '').trim();
+    this.activeScenario = trimmed || MEMORY_PROVIDER_DEFAULT_SCENARIO;
+  }
+
+  /** Currently active scenario for lookups and default seeds. */
+  getActiveScenario(): string {
+    return this.activeScenario;
+  }
+
+  /** Scenario names that currently hold at least one fixture (plus the active scenario). */
+  listScenarios(): string[] {
+    const names = new Set<string>([this.activeScenario]);
+    for (const [name, store] of this.scenarioStores.entries()) {
+      if (store.size > 0) {
+        names.add(name);
+      }
+    }
+    return Array.from(names).sort();
+  }
+
+  private storeFor(scenario: string): Map<string, MockData> {
+    const key = scenario.trim() || MEMORY_PROVIDER_DEFAULT_SCENARIO;
+    let store = this.scenarioStores.get(key);
+    if (!store) {
+      store = new Map();
+      this.scenarioStores.set(key, store);
+    }
+    return store;
   }
 
   /**
    * Preload mock fixtures into memory. Accepts the same JSON format as filesystem provider saves.
-   * Call this after construction to seed the provider with recorded mocks.
-   * 
+   *
+   * @param fixtures - Mock payloads to store
+   * @param scenario - Target scenario (defaults to the active scenario)
+   *
    * @example
    * ```ts
    * import rates from './mock-data/default/api.frankfurter.dev/v1/latest.json';
-   * 
+   *
    * const provider = new MemoryProvider({ options: {} });
    * provider.seed([rates]);
+   * provider.seed([errorRates], 'error');
    * ```
    */
-  seed(fixtures: MockData[]): void {
+  seed(fixtures: MockData[], scenario?: string): void {
+    const targetScenario = (scenario?.trim() || this.activeScenario || MEMORY_PROVIDER_DEFAULT_SCENARIO);
+    const store = this.storeFor(targetScenario);
     let loaded = 0;
     for (const mockData of fixtures) {
       if (!mockData || !mockData.request) {
@@ -51,18 +132,44 @@ export class MemoryProvider implements DatabaseProvider {
         continue;
       }
       const requestKey = generateRequestKey(mockData.request);
-      this.mocks.set(requestKey, mockData);
+      store.set(requestKey, mockData);
       loaded++;
     }
     this.mockCounter += loaded;
-    console.log(`[Mockifyer] MemoryProvider seeded ${loaded} fixtures (total: ${this.mocks.size})`);
+    console.log(
+      `[Mockifyer] MemoryProvider seeded ${loaded} fixtures into "${targetScenario}" (scenario total: ${store.size}, all: ${this.size()})`
+    );
   }
 
-  save(mockData: MockData, _options?: SaveMockOptions): void {
+  /**
+   * Seed an entire scenario-keyed map (replaces fixtures for each named scenario; does not clear others).
+   */
+  seedScenarioMap(scenarioFixtures: Record<string, MockData[]>): void {
+    for (const [scenario, fixtures] of Object.entries(scenarioFixtures)) {
+      if (!Array.isArray(fixtures)) {
+        continue;
+      }
+      this.seed(fixtures, scenario);
+    }
+  }
+
+  /**
+   * Convenience alias for `seed(fixtures, scenario)`.
+   */
+  seedScenario(scenario: string, fixtures: MockData[]): void {
+    this.seed(fixtures, scenario);
+  }
+
+  save(mockData: MockData, options?: SaveMockOptions): void {
+    const targetScenario =
+      options?.scenario?.trim() || this.activeScenario || MEMORY_PROVIDER_DEFAULT_SCENARIO;
+    const store = this.storeFor(targetScenario);
     const requestKey = generateRequestKey(mockData.request);
-    this.mocks.set(requestKey, mockData);
+    store.set(requestKey, mockData);
     this.mockCounter++;
-    console.log(`[Mockifyer] Saved mock to memory: ${requestKey.substring(0, 100)}... (Total: ${this.mockCounter})`);
+    console.log(
+      `[Mockifyer] Saved mock to memory [${targetScenario}]: ${requestKey.substring(0, 100)}... (Total: ${this.mockCounter})`
+    );
   }
 
   findExactMatch(
@@ -71,13 +178,14 @@ export class MemoryProvider implements DatabaseProvider {
     options?: { includePassthroughMocks?: boolean }
   ): CachedMockData | undefined {
     const includePassthroughMocks = options?.includePassthroughMocks === true;
-    const mockData = this.mocks.get(requestKey);
-    
+    const store = this.storeFor(this.activeScenario);
+    const mockData = store.get(requestKey);
+
     if (!mockData) {
       return undefined;
     }
 
-    const filename = `memory/${requestKey.substring(0, 64)}.json`;
+    const filename = `memory/${this.activeScenario}/${requestKey.substring(0, 64)}.json`;
     if (!mockShouldBeIncludedInRequestMatch(mockData, { includePassthroughMocks, filename })) {
       return undefined;
     }
@@ -85,44 +193,42 @@ export class MemoryProvider implements DatabaseProvider {
     return {
       mockData,
       filename,
-      filePath: 'memory://' // Virtual path for compatibility
+      filePath: `memory://${this.activeScenario}`,
     };
   }
 
   findAllForSimilarMatch(request: StoredRequest): CachedMockData[] {
     const results: CachedMockData[] = [];
-    
+    const store = this.storeFor(this.activeScenario);
+
     try {
       const requestUrl = new URL(request.url);
       const requestPath = requestUrl.pathname;
       const requestMethod = (request.method || 'GET').toUpperCase();
 
-      for (const [key, mockData] of this.mocks.entries()) {
+      for (const [key, mockData] of store.entries()) {
         try {
           const mockUrl = new URL(mockData.request.url);
           const mockPath = mockUrl.pathname;
           const mockMethod = (mockData.request.method || 'GET').toUpperCase();
-          
+
           if (mockPath === requestPath && mockMethod === requestMethod) {
             if (!mockPassesThroughToRealApi(mockData)) {
               results.push({
                 mockData,
-                filename: `memory/${key.substring(0, 64)}.json`,
-                filePath: 'memory://'
+                filename: `memory/${this.activeScenario}/${key.substring(0, 64)}.json`,
+                filePath: `memory://${this.activeScenario}`,
               });
             }
           }
-        } catch (e) {
-          // Invalid URL, skip
+        } catch {
           continue;
         }
       }
-    } catch (e) {
-      // Invalid request URL, return empty
+    } catch {
       return [];
     }
 
-    // Sort by timestamp descending (most recent first)
     return results.sort((a, b) => {
       const timeA = new Date(a.mockData.timestamp).getTime();
       const timeB = new Date(b.mockData.timestamp).getTime();
@@ -131,39 +237,50 @@ export class MemoryProvider implements DatabaseProvider {
   }
 
   exists(requestKey: string): boolean {
-    return this.mocks.has(requestKey);
+    return this.storeFor(this.activeScenario).has(requestKey);
   }
 
   getAll(): MockData[] {
-    return Array.from(this.mocks.values()).sort((a, b) => {
+    const store = this.storeFor(this.activeScenario);
+    return Array.from(store.values()).sort((a, b) => {
       const timeA = new Date(a.timestamp).getTime();
       const timeB = new Date(b.timestamp).getTime();
-      return timeB - timeA; // Most recent first
+      return timeB - timeA;
     });
   }
 
   /**
-   * Clear all stored mocks (useful for testing)
+   * Clear mocks for the active scenario only.
    */
   clear(): void {
-    this.mocks.clear();
+    const store = this.storeFor(this.activeScenario);
+    this.mockCounter = Math.max(0, this.mockCounter - store.size);
+    store.clear();
+    console.log(`[Mockifyer] MemoryProvider cleared scenario "${this.activeScenario}"`);
+  }
+
+  /**
+   * Clear every scenario store.
+   */
+  clearAll(): void {
+    this.scenarioStores.clear();
     this.mockCounter = 0;
     console.log('[Mockifyer] MemoryProvider cleared all mocks');
   }
 
   /**
-   * Clear all stored mocks (alias for clear() to match DatabaseProvider interface)
-   */
-  clearAll(): void {
-    this.clear();
-  }
-
-  /**
-   * Get the number of stored mocks
+   * Total mocks across all scenarios.
    */
   size(): number {
-    return this.mocks.size;
+    let total = 0;
+    for (const store of this.scenarioStores.values()) {
+      total += store.size;
+    }
+    return total;
+  }
+
+  /** Number of mocks in the active scenario. */
+  sizeActive(): number {
+    return this.storeFor(this.activeScenario).size;
   }
 }
-
-

@@ -49,15 +49,51 @@ Axios `responseType: 'stream'` and `EventSource` patching are not included in th
 
 ## Browser & Expo Web Usage
 
-Mockifyer works in browsers and Expo web builds with the memory provider and preloaded fixtures.
+Use **`setupMockifyerForWeb`** (or the package `browser` entry) so Expo web / Vite never pull Node `fs`/`path`. Fixtures are preloaded into `MemoryProvider` (flat list or scenario-keyed map).
 
 ### Requirements
 
 - Only the `memory` provider is supported (no filesystem/Redis/SQLite in browsers)
-- Fixtures must be preloaded via `databaseProvider.options.fixtures`
-- Uses Web Crypto API for hashing (or pure-JS fallback)
+- Fixtures must be preloaded via `mocks`, `mocksUrl`, or `databaseProvider.options.fixtures` / `scenarioFixtures`
+- Scenario selection matches RN semantics: `scenario` option, `instance.setScenario()`, or `MOCKIFYER_SCENARIO`
+- Status override / delay on fixtures (`statusOverride`, `responseDelayMs`) work on replay
 
-### Browser Example
+### Recommended: `setupMockifyerForWeb`
+
+```typescript
+import { setupMockifyerForWeb } from '@sgedda/mockifyer-fetch/web';
+// Also available from '@sgedda/mockifyer-fetch' under the browser export condition
+import defaultMocks from './fixtures/default.json';
+import errorMocks from './fixtures/error.json';
+
+const { status, instance } = await setupMockifyerForWeb({
+  mocks: {
+    default: defaultMocks, // MockData[]
+    error: errorMocks,
+  },
+  scenario: 'default',       // or process.env.MOCKIFYER_SCENARIO
+  mode: 'on',                // 'on' | 'off' | 'manual'
+  failOnMissingMock: false,  // unmatched → real network
+  useGlobalFetch: true,
+});
+
+if (status === 'active') {
+  instance.setScenario('error'); // switches in-memory fixture set
+}
+
+const response = await fetch('https://api.example.com/users/1');
+```
+
+Load fixtures from a URL (fetched **before** `fetch` is patched):
+
+```typescript
+await setupMockifyerForWeb({
+  mocksUrl: '/mock-data/bundle.json',
+  scenario: 'default',
+});
+```
+
+### Low-level: `setupMockifyer` (browser entry)
 
 ```typescript
 import { setupMockifyer } from '@sgedda/mockifyer-fetch';
@@ -68,51 +104,36 @@ const mockifyer = setupMockifyer({
   databaseProvider: {
     type: 'memory',
     options: {
-      fixtures: [rates]  // Preload your mock data
+      fixtures: [rates],
+      // or scenarioFixtures: { default: [rates], error: [...] }
     }
   },
   recordMode: false,
-  failOnMissingMock: true,  // Recommended for testing
-  useGlobalFetch: true       // Patch global fetch
+  failOnMissingMock: true,
+  useGlobalFetch: true
 });
-
-// Fetch will use the preloaded mock
-const response = await fetch('https://api.frankfurter.dev/v1/latest');
-const data = await response.json();
-console.log(data);  // Returns your mock data
 ```
 
 ### Expo Web Example
 
 ```javascript
-// App.js
-import { setupMockifyer } from '@sgedda/mockifyer-fetch';
+// App.js (Expo SDK 50+/web PWA)
+import { useEffect } from 'react';
+import { setupMockifyerForWeb } from '@sgedda/mockifyer-fetch/web';
 import frankfurterRates from './fixtures/frankfurter-rates.json';
 
 export default function App() {
   useEffect(() => {
-    // Initialize mockifyer on mount
-    setupMockifyer({
-      mockDataPath: './fixtures',
-      databaseProvider: {
-        type: 'memory',
-        options: {
-          fixtures: [frankfurterRates]
-        }
-      },
-      recordMode: false,
+    void setupMockifyerForWeb({
+      mocks: [frankfurterRates],
+      scenario: 'default',
+      mode: 'on',
       failOnMissingMock: true,
-      useGlobalFetch: true
+      useGlobalFetch: true,
     });
   }, []);
 
-  const fetchData = async () => {
-    const response = await fetch('https://api.frankfurter.dev/v1/latest');
-    const data = await response.json();
-    console.log(data);  // Returns your mock data
-  };
-
-  // ... rest of your component
+  // ...
 }
 ```
 

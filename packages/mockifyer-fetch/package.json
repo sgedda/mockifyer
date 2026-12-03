@@ -17,10 +17,12 @@
   },
   "browser": {
     "./dist/index.js": "./dist/index.browser.js",
+    "./dist/web.js": "./dist/web.js",
     "./dist/core-proxy.js": "./dist/core-proxy.browser.js",
     "./dist/node-capabilities.js": "./dist/node-capabilities.browser.js",
     "./dist/node-capabilities.node.js": "./dist/node-capabilities.browser.js",
     "./src/index.ts": "./src/index.browser.ts",
+    "./src/web.ts": "./src/web.ts",
     "./src/node-capabilities.ts": "./src/node-capabilities.browser.ts",
     "./src/node-capabilities.node.ts": "./src/node-capabilities.browser.ts",
     "./src/core-proxy.ts": "./src/core-proxy.browser.ts"
@@ -31,6 +33,11 @@
       "react-native": "./dist/react-native.js",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./web": {
+      "types": "./dist/web.d.ts",
+      "browser": "./dist/web.js",
+      "default": "./dist/web.js"
     },
     "./react-native": {
       "types": "./dist/react-native.d.ts",

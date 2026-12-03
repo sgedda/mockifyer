@@ -147,4 +147,45 @@ describe('MemoryProvider seed()', () => {
     // The actual error is thrown in the request interceptor, not the provider
     expect(true).toBe(true); // Placeholder - real test would use setupMockifyer
   });
+
+  it('should seed scenario-keyed fixtures via constructor options', () => {
+    const provider = new MemoryProvider({
+      options: {
+        defaultScenario: 'default',
+        scenarioFixtures: {
+          default: [
+            {
+              request: { method: 'GET', url: 'https://api.example.com/a', headers: {} },
+              response: { status: 200, data: { s: 'default' }, headers: {} },
+              timestamp: '2024-01-15T10:00:00.000Z',
+            },
+          ],
+          error: [
+            {
+              request: { method: 'GET', url: 'https://api.example.com/a', headers: {} },
+              response: { status: 200, data: { s: 'error' }, headers: {} },
+              timestamp: '2024-01-15T10:00:00.000Z',
+              statusOverride: 503,
+            },
+          ],
+        },
+      },
+    });
+
+    expect(provider.listScenarios()).toEqual(expect.arrayContaining(['default', 'error']));
+    expect(
+      provider.findExactMatch(
+        { method: 'GET', url: 'https://api.example.com/a', headers: {} },
+        'GET:https://api.example.com/a'
+      )?.mockData.response.data
+    ).toEqual({ s: 'default' });
+
+    provider.setActiveScenario('error');
+    expect(
+      provider.findExactMatch(
+        { method: 'GET', url: 'https://api.example.com/a', headers: {} },
+        'GET:https://api.example.com/a'
+      )?.mockData.statusOverride
+    ).toBe(503);
+  });
 });
