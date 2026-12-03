@@ -231,11 +231,52 @@ export function stripMockifyerTraceFromBody(data: any): any {
 }
 
 export function applyOutboundRequestCorrelation(config: any, _options?: any): any {
-  // Browser: minimal correlation
+  // Browser: minimal correlation with proper header replacement
   const requestId = `req-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+  
   if (config && typeof config === 'object' && config.headers) {
-    config.headers['X-Mockifyer-Request-Id'] = requestId;
+    // Read and remove any existing x-mockifyer-request-id (case-insensitive)
+    let existingRequestId: string | undefined;
+    const headers = config.headers as Record<string, any>;
+    const keysToRemove: string[] = [];
+    
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === 'x-mockifyer-request-id') {
+        if (!existingRequestId && headers[key]) {
+          existingRequestId = String(headers[key]).trim();
+        }
+        keysToRemove.push(key);
+      }
+    }
+    
+    // Remove all case variants of x-mockifyer-request-id
+    for (const key of keysToRemove) {
+      delete headers[key];
+    }
+    
+    // Set the new request ID
+    headers['x-mockifyer-request-id'] = requestId;
+    
+    // If there was an existing request ID, make it the parent (unless explicit parent already exists)
+    if (existingRequestId) {
+      let hasExplicitParent = false;
+      for (const key of Object.keys(headers)) {
+        if (key.toLowerCase() === 'x-mockifyer-parent-request-id') {
+          hasExplicitParent = true;
+          break;
+        }
+      }
+      
+      if (!hasExplicitParent) {
+        headers['x-mockifyer-parent-request-id'] = existingRequestId;
+      }
+    }
+    
+    return existingRequestId 
+      ? { requestId, parentRequestId: existingRequestId }
+      : { requestId };
   }
+  
   return { requestId };
 }
 
