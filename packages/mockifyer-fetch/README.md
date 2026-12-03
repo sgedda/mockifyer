@@ -137,6 +137,189 @@ export default function App() {
 }
 ```
 
+## Cloudflare Workers / Pages Functions Usage
+
+Use **`@sgedda/mockifyer-fetch/worker`** for Cloudflare Workers and Pages Functions.
+
+### Requirements
+
+- **`nodejs_compat`** compatibility flag is **required** for AsyncLocalStorage-based correlation (automatic propagation of `x-mockifyer-request-id` and `x-mockifyer-client-id` from inbound requests to outbound fetch calls)
+- Without `nodejs_compat`, the entry still works but logs a warning and correlation headers must be managed manually
+- Uses `MemoryProvider` only (no filesystem access)
+- Fixtures are preloaded into memory at startup
+
+### Workers Handler
+
+```typescript
+import { withMockifyer } from '@sgedda/mockifyer-fetch/worker';
+import defaultMocks from './fixtures/default.json';
+
+export default withMockifyer(
+  async (request, env, ctx) => {
+    // Your Worker handler code
+    const data = await fetch('https://api.example.com/data');
+    return new Response(JSON.stringify(data), {
+      headers: { 'content-type': 'application/json' },
+    });
+  },
+  {
+    mocks: { default: defaultMocks },
+    scenario: 'default',
+    mode: 'on',
+    // Optional: dashboard proxy for recording
+    proxyBaseUrl: env.MOCKIFYER_DASHBOARD_URL,
+  }
+);
+```
+
+### Pages Functions
+
+```typescript
+import { withMockifyerPages } from '@sgedda/mockifyer-fetch/worker';
+import defaultMocks from './fixtures/default.json';
+
+export const onRequest = withMockifyerPages(
+  async (context) => {
+    const data = await fetch('https://api.example.com/data');
+    return new Response(JSON.stringify(data));
+  },
+  {
+    mocks: { default: defaultMocks },
+    scenario: 'default',
+    mode: 'on',
+  }
+);
+```
+
+### Enable nodejs_compat
+
+Add to `wrangler.toml`:
+
+```toml
+compatibility_flags = ["nodejs_compat"]
+```
+
+### Correlation Headers
+
+When `nodejs_compat` is enabled, AsyncLocalStorage automatically propagates correlation headers:
+
+- **Inbound**: Reads `x-mockifyer-request-id` and `x-mockifyer-client-id` from incoming requests
+- **Outbound**: Automatically sets these headers on outbound `fetch()` calls within the handler
+- **Parent-Child**: Inbound request IDs become `x-mockifyer-parent-request-id` on outbound requests
+
+Without `nodejs_compat`, you can still forward headers manually:
+
+```typescript
+export default withMockifyer(
+  async (request, env, ctx) => {
+    const clientId = request.headers.get('x-mockifyer-client-id');
+    const requestId = request.headers.get('x-mockifyer-request-id');
+    
+    await fetch('https://api.example.com/data', {
+      headers: {
+        'x-mockifyer-client-id': clientId,
+        'x-mockifyer-parent-request-id': requestId,
+      },
+    });
+    
+    return new Response('ok');
+  },
+  { mocks: [...], scenario: 'default' }
+);
+```
+
+### Recording Sinks
+
+Mockifyer Workers supports recording mocks to external sinks via `ctx.waitUntil` for background processing.
+
+#### HTTP Sink
+
+POST recorded mocks to an HTTP endpoint (e.g., dashboard ingest or custom collector):
+
+```typescript
+export default withMockifyer(
+  async (request, env, ctx) => {
+    const data = await fetch('https://api.example.com/data');
+    return new Response(JSON.stringify(data));
+  },
+  {
+    mocks: [],
+    scenario: 'default',
+    mode: 'on',
+    recordMode: true,
+    sink: {
+      type: 'http',
+      url: env.MOCKIFYER_INGEST_URL,
+      headers: { 'x-api-key': env.API_KEY },
+    },
+  }
+);
+```
+
+Each recorded mock is POSTed as JSON in the standard `MockData` format:
+
+```json
+{
+  "request": { "method": "GET", "url": "...", "headers": {}, "data": null },
+  "response": { "status": 200, "headers": {}, "data": {...} },
+  "timestamp": "2026-12-03T12:00:00.000Z"
+}
+```
+
+#### KV Sink
+
+Write recorded mocks to Cloudflare KV for replay:
+
+```typescript
+export default withMockifyer(
+  async (request, env, ctx) => {
+    const data = await fetch('https://api.example.com/data');
+    return new Response(JSON.stringify(data));
+  },
+  {
+    mocks: [],
+    scenario: 'default',
+    mode: 'on',
+    recordMode: true,
+    sink: {
+      type: 'kv',
+      binding: env.MOCKIFYER_KV,
+      prefix: 'mockifyer/', // optional, defaults to 'mockifyer/'
+    },
+  }
+);
+```
+
+Add KV binding to `wrangler.toml`:
+
+```toml
+[[kv_namespaces]]
+binding = "MOCKIFYER_KV"
+id = "your-kv-namespace-id"
+```
+
+**KV Key Structure:** `${prefix}${scenario}/${hash}`
+
+Example: `mockifyer/default/abc123`
+
+**Preloading from KV:** On startup, the Worker preloads mocks from KV matching the current scenario into the `MemoryProvider` for replay. This allows recorded mocks to be reused across isolate restarts.
+
+#### Background Processing
+
+All sink writes go through `ctx.waitUntil()` to avoid blocking the response:
+
+```typescript
+// Mockifyer automatically calls:
+ctx.waitUntil(sendToSink(mock));
+```
+
+If `nodejs_compat` is enabled and AsyncLocalStorage is available, the execution context is automatically captured and used. Otherwise, writes happen directly (not recommended for production).
+
+### Limitations
+
+- R2 sink is optional and not yet implemented (use KV or HTTP)
+- KV preloading requires the KV `list()` API (available in production, may need setup for local dev)
+
 ### Fixture Format
 
 Fixtures are JSON files with this structure:
