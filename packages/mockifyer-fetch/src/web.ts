@@ -373,7 +373,10 @@ export async function setupMockifyerForWeb(
 
   // Only set proxy when we have one — do not wipe `config.proxy` from userConfig with undefined.
   if (resolvedProxy) {
-    config.proxy = resolvedProxy;
+    config.proxy = {
+      ...resolvedProxy,
+      recordOnMiss: effectiveRecordMode,
+    };
   }
 
   initializeScenario(config);
