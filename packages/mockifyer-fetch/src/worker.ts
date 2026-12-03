@@ -73,7 +73,7 @@ interface R2Bucket {
   get(key: string): Promise<{ body: ReadableStream } | null>;
 }
 
-let globalMockifyerInstance: MockifyerWebInstance | null = null;
+let globalMockifyerInstance: MockifyerWebInstance | null | undefined = undefined;
 let globalFetchPatched = false;
 let alsAvailable: boolean | null = null;
 let alsStore: ALS<HopContext> | null = null;
@@ -120,8 +120,8 @@ function extractInboundCorrelationHeaders(request: Request): HopContext {
   return { clientId, requestId };
 }
 
-async function setupGlobalMockifyer(options: WithMockifyerOptions): Promise<MockifyerWebInstance> {
-  if (globalMockifyerInstance) {
+async function setupGlobalMockifyer(options: WithMockifyerOptions): Promise<MockifyerWebInstance | null> {
+  if (globalMockifyerInstance !== undefined) {
     return globalMockifyerInstance;
   }
 
@@ -133,7 +133,8 @@ async function setupGlobalMockifyer(options: WithMockifyerOptions): Promise<Mock
   if (result.status === 'active' && result.instance) {
     globalMockifyerInstance = result.instance;
   } else {
-    throw new Error('[Mockifyer Worker] Setup failed: not activated');
+    // Mode is 'off' or setup was skipped - store null to indicate no activation
+    globalMockifyerInstance = null;
   }
 
   return globalMockifyerInstance;
@@ -175,11 +176,10 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
     // Resolve the request (method, url, headers, body)
     const resolved = await resolvePatchedFetchRequest(input as RequestInfo | URL, init);
 
-    // If we have a parent request ID from ALS, add it to headers
-    // applyOutboundRequestCorrelation will handle the proper stamping
-    if (hopContext?.requestId && !resolved.headers['x-mockifyer-request-id']) {
-      // Forward the inbound request ID so applyOutboundRequestCorrelation can treat it as parent
-      resolved.headers['x-mockifyer-request-id'] = hopContext.requestId;
+    // If we have a parent request ID from ALS, add it to headers as the parent
+    // Set parent directly to avoid header duplication when the browser stub is used
+    if (hopContext?.requestId && !resolved.headers['x-mockifyer-parent-request-id']) {
+      resolved.headers['x-mockifyer-parent-request-id'] = hopContext.requestId;
     }
     
     // Propagate client ID if available
@@ -235,7 +235,7 @@ export function withMockifyer<Env = unknown>(
   handler: WorkerHandler<Env>,
   options: WithMockifyerOptions = {}
 ): WorkerHandler<Env> {
-  let instancePromise: Promise<MockifyerWebInstance> | null = null;
+  let instancePromise: Promise<MockifyerWebInstance | null> | null = null;
 
   return async (request: Request, env: Env, ctx: ExecutionContext): Promise<Response> => {
     // Setup Mockifyer on first request
@@ -244,6 +244,11 @@ export function withMockifyer<Env = unknown>(
     }
 
     const instance = await instancePromise;
+
+    // If Mockifyer is not activated (mode: 'off'), run handler without patching
+    if (!instance) {
+      return handler(request, env, ctx);
+    }
 
     // Patch fetch once per isolate
     patchGlobalFetchOnce(instance);
@@ -285,7 +290,7 @@ export function withMockifyerPages<Env = unknown>(
   handler: PagesOnRequest<Env>,
   options: WithMockifyerOptions = {}
 ): PagesOnRequest<Env> {
-  let instancePromise: Promise<MockifyerWebInstance> | null = null;
+  let instancePromise: Promise<MockifyerWebInstance | null> | null = null;
 
   return async (context: PagesFunctionContext<Env>): Promise<Response> => {
     // Setup Mockifyer on first request
@@ -294,6 +299,11 @@ export function withMockifyerPages<Env = unknown>(
     }
 
     const instance = await instancePromise;
+
+    // If Mockifyer is not activated (mode: 'off'), run handler without patching
+    if (!instance) {
+      return handler(context);
+    }
 
     // Patch fetch once per isolate
     patchGlobalFetchOnce(instance);

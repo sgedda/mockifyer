@@ -99,6 +99,32 @@ describe('worker-entry', () => {
       const text = await response.text();
       expect(text).toBe('fallback');
     });
+
+    it('handles mode: "off" without crashing', async () => {
+      const handler = withMockifyer(
+        async () => {
+          return new Response('handler works');
+        },
+        {
+          mocks: [],
+          scenario: 'default',
+          mode: 'off',
+        }
+      );
+
+      const request = new Request('https://worker.example.com/');
+      const env = {};
+      const ctx = {
+        waitUntil: () => {},
+        passThroughOnException: () => {},
+      };
+
+      const response = await handler(request, env, ctx as any);
+      expect(response.status).toBe(200);
+      
+      const text = await response.text();
+      expect(text).toBe('handler works');
+    });
   });
 
   describe('withMockifyerPages', () => {
