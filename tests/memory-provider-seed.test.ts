@@ -148,6 +148,46 @@ describe('MemoryProvider seed()', () => {
     expect(true).toBe(true); // Placeholder - real test would use setupMockifyer
   });
 
+  it('seedScenarioMap replaces fixtures for a named scenario', () => {
+    const provider = new MemoryProvider({ options: { defaultScenario: 'default' } });
+    provider.seed([
+      {
+        request: { method: 'GET', url: 'https://api.example.com/a', headers: {} },
+        response: { status: 200, data: { v: 1 }, headers: {} },
+        timestamp: '2024-01-15T10:00:00.000Z',
+      },
+      {
+        request: { method: 'GET', url: 'https://api.example.com/b', headers: {} },
+        response: { status: 200, data: { v: 2 }, headers: {} },
+        timestamp: '2024-01-15T10:00:00.000Z',
+      },
+    ]);
+
+    provider.seedScenarioMap({
+      default: [
+        {
+          request: { method: 'GET', url: 'https://api.example.com/a', headers: {} },
+          response: { status: 200, data: { v: 'replaced' }, headers: {} },
+          timestamp: '2024-01-15T11:00:00.000Z',
+        },
+      ],
+    });
+
+    expect(provider.sizeActive()).toBe(1);
+    expect(
+      provider.findExactMatch(
+        { method: 'GET', url: 'https://api.example.com/a', headers: {} },
+        'GET:https://api.example.com/a'
+      )?.mockData.response.data
+    ).toEqual({ v: 'replaced' });
+    expect(
+      provider.findExactMatch(
+        { method: 'GET', url: 'https://api.example.com/b', headers: {} },
+        'GET:https://api.example.com/b'
+      )
+    ).toBeUndefined();
+  });
+
   it('should seed scenario-keyed fixtures via constructor options', () => {
     const provider = new MemoryProvider({
       options: {

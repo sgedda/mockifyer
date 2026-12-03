@@ -76,11 +76,13 @@ describe('setupMockifyerForWeb', () => {
   beforeEach(() => {
     resetScenario();
     setScenarioLaunchOverride(null);
+    delete (globalThis as { __mockifyer_original_fetch?: typeof fetch }).__mockifyer_original_fetch;
     originalFetch = globalThis.fetch;
   });
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    delete (globalThis as { __mockifyer_original_fetch?: typeof fetch }).__mockifyer_original_fetch;
     resetScenario();
     setScenarioLaunchOverride(null);
     delete process.env.MOCKIFYER_SCENARIO;
@@ -217,6 +219,65 @@ describe('setupMockifyerForWeb', () => {
     const response = await fetch('https://api.example.com/users/1');
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ id: 1, name: 'Alice' });
+  });
+
+  it('re-init keeps a single original fetch (no nested wrappers for mocksUrl)', async () => {
+    const networkHits: string[] = [];
+    const realFetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      networkHits.push(url);
+      if (url.includes('fixtures.json')) {
+        return new Response(JSON.stringify([FIXTURE_OK]), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ live: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+    globalThis.fetch = realFetch;
+
+    await setupMockifyerForWeb({
+      mocksUrl: 'https://cdn.example.com/fixtures.json',
+      scenario: 'default',
+      useGlobalFetch: true,
+    });
+    const afterFirst = globalThis.fetch;
+    const originalAfterFirst = (globalThis as { __mockifyer_original_fetch?: typeof fetch })
+      .__mockifyer_original_fetch;
+
+    await setupMockifyerForWeb({
+      mocksUrl: 'https://cdn.example.com/fixtures.json',
+      scenario: 'default',
+      useGlobalFetch: true,
+    });
+
+    expect(globalThis.fetch).not.toBe(afterFirst);
+    expect(
+      (globalThis as { __mockifyer_original_fetch?: typeof fetch }).__mockifyer_original_fetch
+    ).toBe(originalAfterFirst);
+    // Both loads should hit the real network fetch, not a previous mock wrapper
+    expect(networkHits.filter((u) => u.includes('fixtures.json'))).toHaveLength(2);
+  });
+
+  it('preserves dashboard proxy from config when top-level proxy is omitted', async () => {
+    const result = await setupMockifyerForWeb({
+      mocks: [FIXTURE_OK],
+      scenario: 'default',
+      useGlobalFetch: true,
+      config: {
+        proxy: { baseUrl: 'http://localhost:3002', scenario: 'default' },
+        recordMode: true,
+      },
+    });
+
+    expect(result.status).toBe('active');
+    if (!isMockifyerWebActive(result)) {
+      return;
+    }
+    expect(result.instance.isRecordMode()).toBe(true);
   });
 });
 
