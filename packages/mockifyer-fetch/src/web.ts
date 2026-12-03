@@ -365,7 +365,7 @@ export async function setupMockifyerForWeb(
     useGlobalFetch,
     ...userConfig,
     // Keep memory provider + scenario wiring from web setup (userConfig must not wipe them)
-    recordMode: Boolean(effectiveRecordMode && resolvedProxy),
+    recordMode: effectiveRecordMode,
     startDisabled: startDisabled || resolvedMode === 'manual',
     defaultScenario: activeScenario,
     runtimeMode: resolvedMode,

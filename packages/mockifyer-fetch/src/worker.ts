@@ -66,6 +66,7 @@ interface ExecutionContext {
 interface KVNamespace {
   get(key: string): Promise<string | null>;
   put(key: string, value: string): Promise<void>;
+  list(options?: { prefix?: string }): Promise<{ keys: Array<{ name: string }> }>;
 }
 
 interface R2Bucket {
@@ -78,6 +79,8 @@ let globalFetchPatched = false;
 let alsAvailable: boolean | null = null;
 let alsStore: ALS<WorkerHopContext> | null = null;
 let globalSinkConfig: WorkerMockifyerSink | null = null;
+let originalFetch: typeof fetch = globalThis.fetch.bind(globalThis);
+let globalExecutionContext: ExecutionContext | { waitUntil: (p: Promise<unknown>) => void } | null = null;
 
 interface WorkerHopContext {
   clientId?: string;
@@ -124,9 +127,23 @@ function extractInboundCorrelationHeaders(request: Request): Omit<WorkerHopConte
 
 /**
  * Generate a hash for a mock (simple implementation for KV key generation).
+ * Includes body for POST/PUT/PATCH to match generateRequestKey behavior.
  */
 function generateMockHash(mock: MockData): string {
-  const key = `${mock.request.method}-${mock.request.url}`;
+  let key = `${mock.request.method}-${mock.request.url}`;
+  
+  const method = (mock.request.method || 'GET').toUpperCase();
+  if (['POST', 'PUT', 'PATCH'].includes(method) && mock.request.data) {
+    try {
+      const bodyStr = typeof mock.request.data === 'string'
+        ? mock.request.data
+        : JSON.stringify(mock.request.data);
+      key += `|body:${bodyStr}`;
+    } catch {
+      key += `|body:${String(mock.request.data)}`;
+    }
+  }
+  
   let hash = 0;
   for (let i = 0; i < key.length; i++) {
     const char = key.charCodeAt(i);
@@ -146,7 +163,7 @@ async function sendToHttpSink(
 ): Promise<void> {
   const promise = (async () => {
     try {
-      const response = await fetch(sink.url, {
+      const response = await originalFetch(sink.url, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -212,19 +229,16 @@ async function preloadMocksFromKv(
   const mocks: MockData[] = [];
   
   try {
-    // KV doesn't have a list method in the basic interface, so we'll use a simple approach
-    // In practice, you'd use KV list() with prefix filtering, but that requires the full KV API
-    // For now, return empty array - in real usage, the KV binding has list()
-    console.log(`[Mockifyer Worker] Would preload from KV: ${prefix}${scenario}/`);
+    const listPrefix = `${prefix}${scenario}/`;
+    console.log(`[Mockifyer Worker] Preloading from KV: ${listPrefix}`);
     
-    // If KV had list():
-    // const list = await binding.list({ prefix: `${prefix}${scenario}/` });
-    // for (const key of list.keys) {
-    //   const value = await binding.get(key.name);
-    //   if (value) {
-    //     mocks.push(JSON.parse(value));
-    //   }
-    // }
+    const list = await binding.list({ prefix: listPrefix });
+    for (const key of list.keys) {
+      const value = await binding.get(key.name);
+      if (value) {
+        mocks.push(JSON.parse(value));
+      }
+    }
   } catch (error) {
     console.error('[Mockifyer Worker] KV preload error:', error);
   }
@@ -277,7 +291,7 @@ async function setupGlobalMockifyer(options: WithMockifyerOptions): Promise<Mock
         originalSave(mock, options);
         
         // Send to sink in background
-        const ctx = getStore()?.getStore()?.executionContext;
+        const ctx = getStore()?.getStore()?.executionContext || globalExecutionContext || undefined;
         const scenario = result.instance!.getScenario();
         
         if (globalSinkConfig!.type === 'http') {
@@ -299,7 +313,7 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
     return;
   }
 
-  const originalFetch = globalThis.fetch.bind(globalThis);
+  originalFetch = globalThis.fetch.bind(globalThis);
   
   // Store original fetch on the HTTP client so it can make real network requests
   const httpClient = instance as unknown as { _originalFetch?: typeof fetch };
@@ -403,6 +417,9 @@ export function withMockifyer<Env = unknown>(
     // Patch fetch once per isolate
     patchGlobalFetchOnce(instance);
 
+    // Store execution context globally as fallback for sinks when ALS is not available
+    globalExecutionContext = ctx;
+
     // Extract inbound correlation headers and add execution context
     const hopContext: WorkerHopContext = {
       ...extractInboundCorrelationHeaders(request),
@@ -460,10 +477,13 @@ export function withMockifyerPages<Env = unknown>(
     // Patch fetch once per isolate
     patchGlobalFetchOnce(instance);
 
+    // Store execution context globally as fallback for sinks when ALS is not available
+    globalExecutionContext = { waitUntil: context.waitUntil.bind(context) };
+
     // Extract inbound correlation headers and add execution context
     const hopContext: WorkerHopContext = {
       ...extractInboundCorrelationHeaders(context.request),
-      executionContext: { waitUntil: context.waitUntil.bind(context) },
+      executionContext: globalExecutionContext,
     };
 
     // Run handler inside ALS context if available
