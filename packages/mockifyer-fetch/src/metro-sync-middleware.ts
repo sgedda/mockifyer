@@ -833,7 +833,36 @@ function saveProxyMirrorMockToProject(
 }
 
 /**
- * Clear all mock files from project folder (current scenario)
+ * Scenario-folder JSON that is not a recorded mock.
+ * Clear must leave these in place (same set the dashboard keeps).
+ */
+const SCENARIO_METADATA_JSON = new Set([
+  "scenario-config.json",
+  "date-config.json",
+  "domain-path-rules.json",
+  "scenario-meta.json",
+]);
+
+/** True when the file is a stored mock (`request` + `response`), not config. */
+function isRecordedMockJsonFile(fullPath: string): boolean {
+  try {
+    const data = JSON.parse(fs.readFileSync(fullPath, "utf-8")) as {
+      request?: unknown;
+      response?: unknown;
+    };
+    return Boolean(
+      data && typeof data === "object" && data.request && data.response,
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Clear recorded mocks from the project scenario folder.
+ * Recordings live in nested host/path files. A top-level `*.json` sweep
+ * deletes date config, domain-path rules, and the scenario lock, and leaves
+ * the mocks that the next project→device sync copies back.
  */
 function clearMockFiles(
   mockDataPath: string,
@@ -853,19 +882,26 @@ function clearMockFiles(
     const scenarioPath = getScenarioPath(currentScenario, mockDataPath);
 
     if (!fs.existsSync(scenarioPath)) {
-      return { success: true, filesDeleted: 0 };
+      return { success: true, filesDeleted: 0, scenario: currentScenario };
     }
 
-    const files = fs.readdirSync(scenarioPath);
     let deleted = 0;
-
-    files.forEach((file) => {
-      if (file.endsWith(".json")) {
-        const filePath = path.join(scenarioPath, file);
-        fs.unlinkSync(filePath);
-        deleted++;
+    for (const { fullPath, relativePath } of listScenarioMockJsonFiles(
+      scenarioPath,
+    )) {
+      const base = path.basename(relativePath);
+      if (
+        SCENARIO_METADATA_JSON.has(base) ||
+        SCENARIO_METADATA_JSON.has(relativePath)
+      ) {
+        continue;
       }
-    });
+      if (!isRecordedMockJsonFile(fullPath)) {
+        continue;
+      }
+      fs.unlinkSync(fullPath);
+      deleted++;
+    }
 
     return { success: true, filesDeleted: deleted, scenario: currentScenario };
   } catch (error) {
