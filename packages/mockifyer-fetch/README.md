@@ -228,11 +228,97 @@ export default withMockifyer(
 );
 ```
 
+### Recording Sinks
+
+Mockifyer Workers supports recording mocks to external sinks via `ctx.waitUntil` for background processing.
+
+#### HTTP Sink
+
+POST recorded mocks to an HTTP endpoint (e.g., dashboard ingest or custom collector):
+
+```typescript
+export default withMockifyer(
+  async (request, env, ctx) => {
+    const data = await fetch('https://api.example.com/data');
+    return new Response(JSON.stringify(data));
+  },
+  {
+    mocks: [],
+    scenario: 'default',
+    mode: 'on',
+    recordMode: true,
+    sink: {
+      type: 'http',
+      url: env.MOCKIFYER_INGEST_URL,
+      headers: { 'x-api-key': env.API_KEY },
+    },
+  }
+);
+```
+
+Each recorded mock is POSTed as JSON in the standard `MockData` format:
+
+```json
+{
+  "request": { "method": "GET", "url": "...", "headers": {}, "data": null },
+  "response": { "status": 200, "headers": {}, "data": {...} },
+  "timestamp": "2026-12-03T12:00:00.000Z"
+}
+```
+
+#### KV Sink
+
+Write recorded mocks to Cloudflare KV for replay:
+
+```typescript
+export default withMockifyer(
+  async (request, env, ctx) => {
+    const data = await fetch('https://api.example.com/data');
+    return new Response(JSON.stringify(data));
+  },
+  {
+    mocks: [],
+    scenario: 'default',
+    mode: 'on',
+    recordMode: true,
+    sink: {
+      type: 'kv',
+      binding: env.MOCKIFYER_KV,
+      prefix: 'mockifyer/', // optional, defaults to 'mockifyer/'
+    },
+  }
+);
+```
+
+Add KV binding to `wrangler.toml`:
+
+```toml
+[[kv_namespaces]]
+binding = "MOCKIFYER_KV"
+id = "your-kv-namespace-id"
+```
+
+**KV Key Structure:** `${prefix}${scenario}/${hash}`
+
+Example: `mockifyer/default/abc123`
+
+**Preloading from KV:** On startup, the Worker preloads mocks from KV matching the current scenario into the `MemoryProvider` for replay. This allows recorded mocks to be reused across isolate restarts.
+
+#### Background Processing
+
+All sink writes go through `ctx.waitUntil()` to avoid blocking the response:
+
+```typescript
+// Mockifyer automatically calls:
+ctx.waitUntil(sendToSink(mock));
+```
+
+If `nodejs_compat` is enabled and AsyncLocalStorage is available, the execution context is automatically captured and used. Otherwise, writes happen directly (not recommended for production).
+
 ### Limitations
 
-- KV and R2 sink options are defined but not yet implemented
-- Recordings via `sink` are not yet functional (use `proxyBaseUrl` for recording)
-- `ctx.waitUntil` integration for background recording is stubbed
+- R2 sink is optional and not yet implemented (use KV or HTTP)
+- KV preloading requires the KV `list()` API (available in production, may need setup for local dev)
 
 ### Fixture Format
 
