@@ -123,8 +123,11 @@ function normalizeLoadedJson(data: unknown): WebMockFixtures {
 
 async function loadFixturesFromUrls(urls: string[]): Promise<WebMockFixtures[]> {
   const results: WebMockFixtures[] = [];
+  const currentFetch = globalThis.fetch;
+  const alreadyPatched = (currentFetch as { _originalFetch?: typeof fetch })._originalFetch;
+  const fetchToUse = alreadyPatched ?? currentFetch;
   for (const url of urls) {
-    const response = await globalThis.fetch(url);
+    const response = await fetchToUse(url);
     if (!response.ok) {
       throw new Error(
         `[Mockifyer Web] Failed to fetch fixtures from ${url}: HTTP ${response.status}`
@@ -164,8 +167,8 @@ function attachInstanceMethods(
   extended.isMockifyerEnabled = () => mockifyer.isMockifyerEnabled();
   extended.setScenario = (scenario: string) => {
     const trimmed = String(scenario ?? '').trim() || 'default';
-    provider.setActiveScenario(trimmed);
     setScenarioLaunchOverride(trimmed);
+    provider.setActiveScenario(trimmed);
   };
   extended.getScenario = () => provider.getActiveScenario();
   extended.getMemoryProvider = () => provider;
@@ -178,7 +181,9 @@ function patchGlobalFetch(
   httpClient: HTTPClient,
   config: MockifyerConfig
 ): void {
-  const originalFetch = globalThis.fetch.bind(globalThis);
+  const currentFetch = globalThis.fetch;
+  const alreadyPatched = (currentFetch as { _originalFetch?: typeof fetch })._originalFetch;
+  const originalFetch = alreadyPatched ?? currentFetch.bind(globalThis);
   (httpClient as { _originalFetch?: typeof fetch })._originalFetch = originalFetch;
 
   globalThis.fetch = async function mockifyerWebFetch(
@@ -316,15 +321,15 @@ export async function setupMockifyerForWeb(
 
   const config: MockifyerConfig = {
     mockDataPath,
-    recordMode: Boolean(recordMode && resolvedProxy),
     failOnMissingMock,
     useGlobalFetch,
+    ...userConfig,
+    // Keep memory provider + scenario wiring from web setup (userConfig must not wipe them)
+    recordMode: Boolean(recordMode && resolvedProxy),
     startDisabled: startDisabled || resolvedMode === 'manual',
     defaultScenario: activeScenario,
     proxy: resolvedProxy,
     runtimeMode: resolvedMode,
-    ...userConfig,
-    // Keep memory provider + scenario from web setup (userConfig must not wipe them)
     databaseProvider: {
       type: 'memory',
       options: {

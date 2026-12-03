@@ -149,6 +149,9 @@ export class MemoryProvider implements DatabaseProvider {
       if (!Array.isArray(fixtures)) {
         continue;
       }
+      const store = this.storeFor(scenario);
+      this.mockCounter = Math.max(0, this.mockCounter - store.size);
+      store.clear();
       this.seed(fixtures, scenario);
     }
   }
