@@ -235,9 +235,13 @@ export function applyOutboundRequestCorrelation(config: any, _options?: any): an
   const requestId = `req-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
   
   if (config && typeof config === 'object' && config.headers) {
+    // Clone headers to prevent shared bag mutations
+    const originalHeaders = config.headers as Record<string, any>;
+    const headers: Record<string, any> = { ...originalHeaders };
+    config.headers = headers;
+    
     // Read and remove any existing x-mockifyer-request-id (case-insensitive)
     let existingRequestId: string | undefined;
-    const headers = config.headers as Record<string, any>;
     const keysToRemove: string[] = [];
     
     for (const key of Object.keys(headers)) {
@@ -343,7 +347,21 @@ export function adoptStoredOutboundRequestId(config: any, storedRequestId?: stri
   if (!storedRequestId) return undefined;
   const requestId = storedRequestId;
   if (config && typeof config === 'object' && config.headers) {
-    config.headers['X-Mockifyer-Request-Id'] = requestId;
+    const headers = config.headers as Record<string, any>;
+    
+    // Remove all case variants of x-mockifyer-request-id to prevent duplicates
+    const keysToRemove: string[] = [];
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === 'x-mockifyer-request-id') {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      delete headers[key];
+    }
+    
+    // Set the lowercase variant to match applyOutboundRequestCorrelation
+    headers['x-mockifyer-request-id'] = requestId;
   }
   return { requestId };
 }
