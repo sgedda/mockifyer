@@ -97,6 +97,80 @@ describe('request-correlation', () => {
     expect(ctx?.atlasMetroStreamBaseUrl).toBeUndefined();
   });
 
+  it('replaces forwarded inbound request-id header (not append) - plain object', () => {
+    // Simulate a Worker that forwards inbound headers to outbound fetch:
+    // inbound request had x-mockifyer-request-id: browser-req-1
+    // Worker copies those headers to an outbound request
+    const config = {
+      method: 'POST',
+      url: 'https://api.example.test/data',
+      headers: {
+        'x-mockifyer-request-id': 'browser-req-1', // forwarded from inbound
+      },
+    };
+    
+    const hop = applyOutboundRequestCorrelation(config);
+    
+    // The old inbound ID should become the parent
+    expect(hop.parentRequestId).toBe('browser-req-1');
+    expect(hop.requestId).toBeDefined();
+    expect(hop.requestId).not.toBe('browser-req-1');
+    
+    // Headers should have:
+    // - fresh request ID (not the forwarded one)
+    // - parent ID set to the forwarded inbound ID
+    const headers = config.headers as Record<string, string>;
+    expect(headers['x-mockifyer-request-id']).toBe(hop.requestId);
+    expect(headers['x-mockifyer-request-id']).not.toContain(','); // NOT comma-joined
+    expect(headers['x-mockifyer-request-id']).not.toContain('browser-req-1');
+    expect(headers['x-mockifyer-parent-request-id']).toBe('browser-req-1');
+  });
+
+  it('replaces forwarded inbound request-id header (not append) - Headers object', () => {
+    if (typeof Headers === 'undefined') {
+      // Skip if Headers API not available
+      return;
+    }
+    
+    // Simulate a Worker forwarding Headers object from inbound request
+    const inboundHeaders = new Headers();
+    inboundHeaders.set('x-mockifyer-request-id', 'browser-req-1');
+    inboundHeaders.set('content-type', 'application/json');
+    
+    const config = {
+      method: 'POST',
+      url: 'https://api.example.test/data',
+      headers: inboundHeaders,
+    };
+    
+    const hop = applyOutboundRequestCorrelation(config);
+    
+    // The old inbound ID should become the parent
+    expect(hop.parentRequestId).toBe('browser-req-1');
+    expect(hop.requestId).toBeDefined();
+    expect(hop.requestId).not.toBe('browser-req-1');
+    
+    // After correlation, config.headers should be modified
+    // Check that it's not comma-joined
+    const headers = config.headers;
+    let requestIdValue: string | undefined;
+    let parentRequestIdValue: string | undefined;
+    
+    if (headers instanceof Headers) {
+      requestIdValue = headers.get('x-mockifyer-request-id') ?? undefined;
+      parentRequestIdValue = headers.get('x-mockifyer-parent-request-id') ?? undefined;
+    } else {
+      const h = headers as Record<string, string>;
+      requestIdValue = h['x-mockifyer-request-id'];
+      parentRequestIdValue = h['x-mockifyer-parent-request-id'];
+    }
+    
+    expect(requestIdValue).toBe(hop.requestId);
+    expect(requestIdValue).not.toContain(','); // NOT comma-joined
+    expect(requestIdValue).not.toContain('browser-req-1');
+    expect(parentRequestIdValue).toBe('browser-req-1');
+  });
+
   it('reads inbound correlation headers', () => {
     const ctx = captureInboundRequestCorrelation({
       get: (name: string) => {
