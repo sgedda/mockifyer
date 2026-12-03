@@ -190,13 +190,29 @@ describe('Metro save paths stay inside mock-data', () => {
     expect(fs.existsSync(path.join(mockDataPath, 'default'))).toBe(false);
   });
 
-  it('clears only the named scenario', async () => {
-    const keep = path.join(mockDataPath, 'default', 'keep.json');
-    const drop = path.join(mockDataPath, 'guide-demo-2', 'drop.json');
-    fs.mkdirSync(path.dirname(keep), { recursive: true });
-    fs.mkdirSync(path.dirname(drop), { recursive: true });
-    fs.writeFileSync(keep, '{}');
-    fs.writeFileSync(drop, '{}');
+  it('clears nested mocks in the named scenario and keeps scenario metadata', async () => {
+    const recorded = JSON.stringify(safeMock);
+    const keep = path.join(mockDataPath, 'default', 'api.example.com', 'health', 'GET.json');
+    const dropRoot = path.join(mockDataPath, 'guide-demo-2', 'drop.json');
+    const dropNested = path.join(
+      mockDataPath,
+      'guide-demo-2',
+      'api.example.com',
+      'health',
+      'GET.json'
+    );
+    const rules = path.join(mockDataPath, 'guide-demo-2', 'domain-path-rules.json');
+    const dates = path.join(mockDataPath, 'guide-demo-2', 'date-config.json');
+    const meta = path.join(mockDataPath, 'guide-demo-2', 'scenario-meta.json');
+    for (const file of [keep, dropRoot, dropNested, rules, dates, meta]) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+    }
+    fs.writeFileSync(keep, recorded);
+    fs.writeFileSync(dropRoot, recorded);
+    fs.writeFileSync(dropNested, recorded);
+    fs.writeFileSync(rules, JSON.stringify({ 'api.example.com': { recordResponses: true } }));
+    fs.writeFileSync(dates, JSON.stringify({ type: 'fixed', date: '2020-01-01' }));
+    fs.writeFileSync(meta, JSON.stringify({ locked: true }));
 
     const result = await invokeMiddleware(
       middleware,
@@ -208,10 +224,18 @@ describe('Metro save paths stay inside mock-data', () => {
     expect(result.body).toMatchObject({
       success: true,
       scenario: 'guide-demo-2',
-      filesDeleted: 1,
+      filesDeleted: 2,
     });
-    expect(fs.existsSync(drop)).toBe(false);
+    expect(fs.existsSync(dropRoot)).toBe(false);
+    expect(fs.existsSync(dropNested)).toBe(false);
     expect(fs.existsSync(keep)).toBe(true);
+    expect(JSON.parse(fs.readFileSync(rules, 'utf-8'))).toMatchObject({
+      'api.example.com': { recordResponses: true },
+    });
+    expect(JSON.parse(fs.readFileSync(dates, 'utf-8'))).toMatchObject({
+      date: '2020-01-01',
+    });
+    expect(JSON.parse(fs.readFileSync(meta, 'utf-8'))).toMatchObject({ locked: true });
   });
 
   it('rejects a clear scenario that escapes mock-data', async () => {
