@@ -137,6 +137,103 @@ export default function App() {
 }
 ```
 
+## Cloudflare Workers / Pages Functions Usage
+
+Use **`@sgedda/mockifyer-fetch/worker`** for Cloudflare Workers and Pages Functions.
+
+### Requirements
+
+- **`nodejs_compat`** compatibility flag is **required** for AsyncLocalStorage-based correlation (automatic propagation of `x-mockifyer-request-id` and `x-mockifyer-client-id` from inbound requests to outbound fetch calls)
+- Without `nodejs_compat`, the entry still works but logs a warning and correlation headers must be managed manually
+- Uses `MemoryProvider` only (no filesystem access)
+- Fixtures are preloaded into memory at startup
+
+### Workers Handler
+
+```typescript
+import { withMockifyer } from '@sgedda/mockifyer-fetch/worker';
+import defaultMocks from './fixtures/default.json';
+
+export default withMockifyer(
+  async (request, env, ctx) => {
+    // Your Worker handler code
+    const data = await fetch('https://api.example.com/data');
+    return new Response(JSON.stringify(data), {
+      headers: { 'content-type': 'application/json' },
+    });
+  },
+  {
+    mocks: { default: defaultMocks },
+    scenario: 'default',
+    mode: 'on',
+    // Optional: dashboard proxy for recording
+    proxyBaseUrl: env.MOCKIFYER_DASHBOARD_URL,
+  }
+);
+```
+
+### Pages Functions
+
+```typescript
+import { withMockifyerPages } from '@sgedda/mockifyer-fetch/worker';
+import defaultMocks from './fixtures/default.json';
+
+export const onRequest = withMockifyerPages(
+  async (context) => {
+    const data = await fetch('https://api.example.com/data');
+    return new Response(JSON.stringify(data));
+  },
+  {
+    mocks: { default: defaultMocks },
+    scenario: 'default',
+    mode: 'on',
+  }
+);
+```
+
+### Enable nodejs_compat
+
+Add to `wrangler.toml`:
+
+```toml
+compatibility_flags = ["nodejs_compat"]
+```
+
+### Correlation Headers
+
+When `nodejs_compat` is enabled, AsyncLocalStorage automatically propagates correlation headers:
+
+- **Inbound**: Reads `x-mockifyer-request-id` and `x-mockifyer-client-id` from incoming requests
+- **Outbound**: Automatically sets these headers on outbound `fetch()` calls within the handler
+- **Parent-Child**: Inbound request IDs become `x-mockifyer-parent-request-id` on outbound requests
+
+Without `nodejs_compat`, you can still forward headers manually:
+
+```typescript
+export default withMockifyer(
+  async (request, env, ctx) => {
+    const clientId = request.headers.get('x-mockifyer-client-id');
+    const requestId = request.headers.get('x-mockifyer-request-id');
+    
+    await fetch('https://api.example.com/data', {
+      headers: {
+        'x-mockifyer-client-id': clientId,
+        'x-mockifyer-parent-request-id': requestId,
+      },
+    });
+    
+    return new Response('ok');
+  },
+  { mocks: [...], scenario: 'default' }
+);
+```
+
+### Limitations
+
+- KV and R2 sink options are defined but not yet implemented
+- Recordings via `sink` are not yet functional (use `proxyBaseUrl` for recording)
+- `ctx.waitUntil` integration for background recording is stubbed
+
 ### Fixture Format
 
 Fixtures are JSON files with this structure:
