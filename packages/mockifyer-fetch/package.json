@@ -39,6 +39,11 @@
       "browser": "./dist/web.js",
       "default": "./dist/web.js"
     },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "workerd": "./dist/worker.js",
+      "default": "./dist/worker.js"
+    },
     "./react-native": {
       "types": "./dist/react-native.d.ts",
       "default": "./dist/react-native.js"
