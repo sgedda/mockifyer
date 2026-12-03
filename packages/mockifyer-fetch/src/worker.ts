@@ -145,6 +145,11 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
   }
 
   const originalFetch = globalThis.fetch.bind(globalThis);
+  
+  // Store original fetch on the HTTP client so it can make real network requests
+  const httpClient = instance as unknown as { _originalFetch?: typeof fetch };
+  httpClient._originalFetch = originalFetch;
+  
   const store = getStore();
 
   if (!store) {
