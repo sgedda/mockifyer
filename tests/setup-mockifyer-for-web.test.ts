@@ -7,6 +7,7 @@ import * as path from 'path';
 import {
   setupMockifyerForWeb,
   isMockifyerWebActive,
+  resolveWebProxyRecordOnMiss,
 } from '../packages/mockifyer-fetch/src/web';
 import {
   resetScenario,
@@ -278,6 +279,20 @@ describe('setupMockifyerForWeb', () => {
       return;
     }
     expect(result.instance.isRecordMode()).toBe(true);
+  });
+
+});
+
+describe('resolveWebProxyRecordOnMiss', () => {
+  it('preserves an explicit boolean and omits the field when recordMode is off', () => {
+    expect(resolveWebProxyRecordOnMiss({ recordOnMiss: false }, true)).toEqual({
+      recordOnMiss: false,
+    });
+    expect(resolveWebProxyRecordOnMiss({ recordOnMiss: true }, false)).toEqual({
+      recordOnMiss: true,
+    });
+    expect(resolveWebProxyRecordOnMiss({}, false)).toEqual({});
+    expect(resolveWebProxyRecordOnMiss({}, true)).toEqual({ recordOnMiss: true });
   });
 });
 

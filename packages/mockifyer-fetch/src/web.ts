@@ -121,6 +121,22 @@ function normalizeLoadedJson(data: unknown): WebMockFixtures {
   throw new Error('[Mockifyer Web] mocksUrl JSON must be MockData, MockData[], or scenario map');
 }
 
+/**
+ * Decide `proxy.recordOnMiss` for web setup.
+ * - Explicit boolean on the proxy object wins.
+ * - Otherwise set `true` when local/web recordMode is on.
+ * - When recordMode is off, omit the field so the dashboard per-scenario toggle applies.
+ */
+export function resolveWebProxyRecordOnMiss(
+  proxy: { recordOnMiss?: boolean },
+  effectiveRecordMode: boolean
+): { recordOnMiss?: boolean } {
+  if (typeof proxy.recordOnMiss === 'boolean') {
+    return { recordOnMiss: proxy.recordOnMiss };
+  }
+  return effectiveRecordMode ? { recordOnMiss: true } : {};
+}
+
 const ORIGINAL_FETCH_KEY = '__mockifyer_original_fetch';
 
 /**
@@ -332,7 +348,6 @@ export async function setupMockifyerForWeb(
       ? {
           baseUrl: proxyBaseUrl,
           scenario: proxyScenario ?? activeScenario,
-          recordOnMiss: effectiveRecordMode,
         }
       : undefined) ??
     userConfig.proxy;
@@ -375,7 +390,7 @@ export async function setupMockifyerForWeb(
   if (resolvedProxy) {
     config.proxy = {
       ...resolvedProxy,
-      recordOnMiss: effectiveRecordMode,
+      ...resolveWebProxyRecordOnMiss(resolvedProxy, effectiveRecordMode),
     };
   }
 
