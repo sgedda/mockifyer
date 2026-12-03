@@ -125,7 +125,7 @@ async function loadFixturesFromUrls(urls: string[]): Promise<WebMockFixtures[]> 
   const results: WebMockFixtures[] = [];
   const currentFetch = globalThis.fetch;
   const alreadyPatched = (currentFetch as { _originalFetch?: typeof fetch })._originalFetch;
-  const fetchToUse = alreadyPatched ?? currentFetch;
+  const fetchToUse = alreadyPatched ?? currentFetch.bind(globalThis);
   for (const url of urls) {
     const response = await fetchToUse(url);
     if (!response.ok) {
@@ -184,9 +184,8 @@ function patchGlobalFetch(
   const currentFetch = globalThis.fetch;
   const alreadyPatched = (currentFetch as { _originalFetch?: typeof fetch })._originalFetch;
   const originalFetch = alreadyPatched ?? currentFetch.bind(globalThis);
-  (httpClient as { _originalFetch?: typeof fetch })._originalFetch = originalFetch;
 
-  globalThis.fetch = async function mockifyerWebFetch(
+  const mockifyerWebFetch = async function mockifyerWebFetch(
     input: RequestInfo | URL,
     init?: RequestInit
   ): Promise<Response> {
@@ -214,6 +213,9 @@ function patchGlobalFetch(
       }
     );
   };
+
+  (mockifyerWebFetch as { _originalFetch?: typeof fetch })._originalFetch = originalFetch;
+  globalThis.fetch = mockifyerWebFetch;
 }
 
 /**
@@ -328,7 +330,7 @@ export async function setupMockifyerForWeb(
     recordMode: Boolean(recordMode && resolvedProxy),
     startDisabled: startDisabled || resolvedMode === 'manual',
     defaultScenario: activeScenario,
-    proxy: resolvedProxy,
+    ...(resolvedProxy !== undefined && { proxy: resolvedProxy }),
     runtimeMode: resolvedMode,
     databaseProvider: {
       type: 'memory',
