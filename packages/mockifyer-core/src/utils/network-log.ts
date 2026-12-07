@@ -273,7 +273,7 @@ export function sanitizeNetworkEvent(
     const u = new URL(input.url);
     host = u.host;
     path = u.pathname;
-    query = sanitizeQueryString(u.search || undefined);
+    query = sanitizeQueryString(u.search || undefined, options.extraRedactQueryParams);
   } catch {
     // keep url as-is
   }
