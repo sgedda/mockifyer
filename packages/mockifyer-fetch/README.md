@@ -81,10 +81,13 @@ setupMockifyer({
 ### Browser-Specific Notes
 
 When running in browsers with in-memory providers or preloaded mock data:
-- Mock hits are reported when `networkLog.dashboardBaseUrl` or `proxy.baseUrl` is configured
-- No dashboard URL = no reporting (by design)
-- Uses `fetch` for POSTs (works in all modern browsers)
+- **Configuration required**: Mock hits are reported ONLY when dashboard URL is configured
+- Set one of: `networkLog.dashboardBaseUrl`, `proxy.baseUrl`, or `MOCKIFYER_DASHBOARD_URL` env var
+- No dashboard URL = no reporting (fully inert, no localhost default)
+- Uses `fetch` for POSTs (works in all modern browsers, full CORS support)
 - Reporting happens asynchronously on `setImmediate` / `setTimeout` to not delay responses
+
+**⚠️ Common mistake:** Forgetting to set dashboard URL in browser setups. Mocks will serve correctly, but no dashboard rows will appear.
 
 ### Example with Dashboard
 
@@ -194,6 +197,10 @@ export default function App() {
       mode: 'on',
       failOnMissingMock: true,
       useGlobalFetch: true,
+      // 🔧 REQUIRED for dashboard network log reporting:
+      networkLog: {
+        dashboardBaseUrl: process.env.EXPO_PUBLIC_DASHBOARD_URL || 'http://localhost:3002',
+      },
     });
   }, []);
 
