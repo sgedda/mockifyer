@@ -228,14 +228,56 @@ function patchGlobalFetch(
       return originalFetch(input as RequestInfo, init);
     }
 
+    // Extract AbortSignal from init or Request object
+    let signal: AbortSignal | undefined;
+    if (init?.signal) {
+      signal = init.signal;
+    } else if (input instanceof Request && input.signal) {
+      signal = input.signal;
+    }
+
+    // Check if already aborted
+    if (signal?.aborted) {
+      return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+    }
+
     const resolved = await resolvePatchedFetchRequest(input as RequestInfo | URL, init);
-    const response = await httpClient.request({
+    
+    // Create a promise that resolves with the response
+    const responsePromise = httpClient.request({
       method: resolved.method,
       url: resolved.url,
       headers: resolved.headers,
       data: resolved.body,
+      signal, // Pass AbortSignal through config
     });
 
+    // If there's a signal, race against abort
+    if (signal) {
+      return Promise.race([
+        responsePromise.then(response => 
+          new Response(
+            bodyInitForFetchResponse(response.status, response.data, {
+              stream: response.mockifyerStoredStream,
+              streamReplay: config.streamReplay,
+            }),
+            {
+              status: response.status,
+              statusText: response.statusText || '',
+              headers: new Headers(response.headers || {}),
+            }
+          )
+        ),
+        new Promise<never>((_, reject) => {
+          signal.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        })
+      ]);
+    }
+
+    // No signal, just await the response
+    const response = await responsePromise;
     return new Response(
       bodyInitForFetchResponse(response.status, response.data, {
         stream: response.mockifyerStoredStream,

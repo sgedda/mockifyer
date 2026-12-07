@@ -218,6 +218,13 @@ export interface MockifyerConfig {
   requestMatching?: {
     headers?: string[];
     ignoreQueryParams?: string[];
+    /**
+     * When true, strip origin (protocol + host + port) from URLs before generating request keys.
+     * Same-origin and relative requests match by path + query regardless of origin.
+     * Useful for browser/web environments where recordings made against one origin should replay on another.
+     * Default false: full URL including origin is used (backward compatible).
+     */
+    originRelative?: boolean;
   };
   // HTTP client configuration
   baseUrl?: string;

@@ -190,6 +190,8 @@ export class SQLiteProvider implements DatabaseProvider {
     
     const rows = stmt.all(requestPath, method) as any[];
 
+    const requestQueryParams = request.queryParams || {};
+    
     return rows
       .map(row => {
         const mockData: MockData = {
@@ -215,7 +217,51 @@ export class SQLiteProvider implements DatabaseProvider {
           filePath: this.dbPath
         };
       })
-      .filter((cached) => !mockPassesThroughToRealApi(cached.mockData));
+      .filter((cached) => {
+        if (mockPassesThroughToRealApi(cached.mockData)) {
+          return false;
+        }
+        
+        const mockQueryParams = cached.mockData.request.queryParams || {};
+        
+        // Check for conflicting params (same key, different value)
+        for (const [key, value] of Object.entries(requestQueryParams)) {
+          if (key in mockQueryParams) {
+            if (String(mockQueryParams[key]) !== String(value)) {
+              return false;
+            }
+          }
+        }
+        
+        return true;
+      })
+      .map(cached => {
+        const mockQueryParams = cached.mockData.request.queryParams || {};
+        let matchingParams = 0;
+        
+        for (const [key, value] of Object.entries(requestQueryParams)) {
+          if (key in mockQueryParams && String(mockQueryParams[key]) === String(value)) {
+            matchingParams++;
+          }
+        }
+        
+        return {
+          ...cached,
+          matchScore: matchingParams,
+        } as CachedMockData & { matchScore: number };
+      })
+      .sort((a, b) => {
+        const scoreA = (a as { matchScore?: number }).matchScore || 0;
+        const scoreB = (b as { matchScore?: number }).matchScore || 0;
+        
+        if (scoreB !== scoreA) {
+          return scoreB - scoreA;
+        }
+        
+        const timeA = new Date(a.mockData.timestamp).getTime();
+        const timeB = new Date(b.mockData.timestamp).getTime();
+        return timeB - timeA;
+      });
   }
 
   exists(requestKey: string): boolean {

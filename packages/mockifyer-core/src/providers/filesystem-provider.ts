@@ -209,7 +209,34 @@ export class FilesystemProvider implements DatabaseProvider {
           if (mockUrl.pathname === requestUrl.pathname &&
               (mockData.request.method || 'GET').toUpperCase() === (request.method || 'GET').toUpperCase()) {
             if (!mockPassesThroughToRealApi(mockData)) {
-              results.push({ mockData, filename: path.relative(scenarioPath, filePath), filePath });
+              const requestQueryParams = request.queryParams || {};
+              const mockQueryParams = mockData.request.queryParams || {};
+              
+              // Calculate query param match score
+              let matchingParams = 0;
+              let conflictingParams = false;
+              
+              // Check for conflicting params (same key, different value)
+              for (const [key, value] of Object.entries(requestQueryParams)) {
+                if (key in mockQueryParams) {
+                  if (String(mockQueryParams[key]) === String(value)) {
+                    matchingParams++;
+                  } else {
+                    conflictingParams = true;
+                    break;
+                  }
+                }
+              }
+              
+              // Skip candidates with conflicting query params
+              if (!conflictingParams) {
+                results.push({ 
+                  mockData, 
+                  filename: path.relative(scenarioPath, filePath), 
+                  filePath,
+                  matchScore: matchingParams,
+                } as CachedMockData & { matchScore: number });
+              }
             }
           }
         } catch (e) {
@@ -220,7 +247,19 @@ export class FilesystemProvider implements DatabaseProvider {
       }
     }
 
-    return results;
+    // Sort by match score (descending), then by timestamp (newest first)
+    return results.sort((a, b) => {
+      const scoreA = (a as CachedMockData & { matchScore?: number }).matchScore || 0;
+      const scoreB = (b as CachedMockData & { matchScore?: number }).matchScore || 0;
+      
+      if (scoreB !== scoreA) {
+        return scoreB - scoreA;
+      }
+      
+      const timeA = new Date(a.mockData.timestamp).getTime();
+      const timeB = new Date(b.mockData.timestamp).getTime();
+      return timeB - timeA;
+    });
   }
 
   exists(requestKey: string): boolean {

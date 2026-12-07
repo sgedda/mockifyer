@@ -178,10 +178,37 @@ export class MemoryProvider implements DatabaseProvider {
   findExactMatch(
     request: StoredRequest,
     requestKey: string,
-    options?: { includePassthroughMocks?: boolean }
+    options?: { 
+      includePassthroughMocks?: boolean;
+      matchingConfig?: { ignoreQueryParams?: string[]; originRelative?: boolean };
+    }
   ): CachedMockData | undefined {
     const includePassthroughMocks = options?.includePassthroughMocks === true;
+    const matchingConfig = options?.matchingConfig;
     const store = this.storeFor(this.activeScenario);
+    
+    // If we have matching config (originRelative or ignoreQueryParams), we need to check all mocks
+    // and regenerate their keys with the same config to see if they match
+    if (matchingConfig && (matchingConfig.originRelative || matchingConfig.ignoreQueryParams)) {
+      for (const [storedKey, mockData] of store.entries()) {
+        // Regenerate the mock's key with the matching config
+        const mockKey = generateRequestKey(mockData.request, matchingConfig);
+        if (mockKey === requestKey) {
+          const filename = `memory/${this.activeScenario}/${storedKey.substring(0, 64)}.json`;
+          if (!mockShouldBeIncludedInRequestMatch(mockData, { includePassthroughMocks, filename })) {
+            continue;
+          }
+          return {
+            mockData,
+            filename,
+            filePath: `memory://${this.activeScenario}`,
+          };
+        }
+      }
+      return undefined;
+    }
+    
+    // No matching config, use direct key lookup (backward compatible)
     const mockData = store.get(requestKey);
 
     if (!mockData) {
@@ -208,6 +235,7 @@ export class MemoryProvider implements DatabaseProvider {
       const requestUrl = new URL(request.url);
       const requestPath = requestUrl.pathname;
       const requestMethod = (request.method || 'GET').toUpperCase();
+      const requestQueryParams = request.queryParams || {};
 
       for (const [key, mockData] of store.entries()) {
         try {
@@ -217,11 +245,36 @@ export class MemoryProvider implements DatabaseProvider {
 
           if (mockPath === requestPath && mockMethod === requestMethod) {
             if (!mockPassesThroughToRealApi(mockData)) {
+              const mockQueryParams = mockData.request.queryParams || {};
+              
+              // Calculate query param match score
+              let matchingParams = 0;
+              let conflictingParams = false;
+              
+              // Check for conflicting params (same key, different value)
+              for (const [key, value] of Object.entries(requestQueryParams)) {
+                if (key in mockQueryParams) {
+                  if (String(mockQueryParams[key]) === String(value)) {
+                    matchingParams++;
+                  } else {
+                    conflictingParams = true;
+                    break;
+                  }
+                }
+              }
+              
+              // Skip candidates with conflicting query params
+              if (conflictingParams) {
+                continue;
+              }
+              
               results.push({
                 mockData,
                 filename: `memory/${this.activeScenario}/${key.substring(0, 64)}.json`,
                 filePath: `memory://${this.activeScenario}`,
-              });
+                // Store match score for sorting
+                matchScore: matchingParams,
+              } as CachedMockData & { matchScore: number });
             }
           }
         } catch {
@@ -232,7 +285,15 @@ export class MemoryProvider implements DatabaseProvider {
       return [];
     }
 
+    // Sort by match score (descending), then by timestamp (newest first)
     return results.sort((a, b) => {
+      const scoreA = (a as CachedMockData & { matchScore?: number }).matchScore || 0;
+      const scoreB = (b as CachedMockData & { matchScore?: number }).matchScore || 0;
+      
+      if (scoreB !== scoreA) {
+        return scoreB - scoreA;
+      }
+      
       const timeA = new Date(a.mockData.timestamp).getTime();
       const timeB = new Date(b.mockData.timestamp).getTime();
       return timeB - timeA;

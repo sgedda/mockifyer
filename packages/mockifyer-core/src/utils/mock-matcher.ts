@@ -17,6 +17,17 @@ export interface MockMatchingConfig {
    * Default false: passthrough mocks are skipped so the real API is used.
    */
   includePassthroughMocks?: boolean;
+  /**
+   * Query parameter names to ignore when generating request keys and matching.
+   * Params in this list are excluded from the matching key.
+   */
+  ignoreQueryParams?: string[];
+  /**
+   * When true, strip origin (protocol + host + port) from URLs before generating keys.
+   * Same-origin and relative requests match by path + query regardless of origin.
+   * Default false: full URL including origin is used (backward compatible).
+   */
+  originRelative?: boolean;
 }
 
 /**
@@ -85,14 +96,29 @@ export function graphQLQueryHashMatches(
 /**
  * Generates a unique key for a request based on method, URL, query parameters, and body data
  */
-export function generateRequestKey(request: StoredRequest): string {
+export function generateRequestKey(
+  request: StoredRequest,
+  config?: { ignoreQueryParams?: string[]; originRelative?: boolean }
+): string {
   if (!request) {
     throw new Error('generateRequestKey: request is undefined or null');
   }
   
   const normalizedMethod = (request.method || 'GET').toUpperCase();
+  
   // Normalize URL: remove trailing ? if params are empty (axios might add it)
   let normalizedUrl = (request.url || '').toLowerCase();
+  
+  // Strip origin if originRelative is enabled
+  if (config?.originRelative) {
+    try {
+      const url = new URL(normalizedUrl);
+      normalizedUrl = url.pathname + url.search + url.hash;
+    } catch {
+      // If URL parsing fails, keep the original (might be a relative URL already)
+    }
+  }
+  
   // Remove trailing ? if there are no actual query params
   if (normalizedUrl.endsWith('?') && (!request.queryParams || Object.keys(request.queryParams).length === 0)) {
     normalizedUrl = normalizedUrl.slice(0, -1);
@@ -105,8 +131,10 @@ export function generateRequestKey(request: StoredRequest): string {
   if (hasParams && request.queryParams) {
     // Convert all values to strings to ensure consistent matching
     const normalizedParams: Record<string, string> = {};
+    const ignoreSet = new Set(config?.ignoreQueryParams || []);
+    
     for (const [key, value] of Object.entries(request.queryParams)) {
-      if (value !== undefined && value !== null) {
+      if (value !== undefined && value !== null && !ignoreSet.has(key)) {
         normalizedParams[key] = String(value);
       }
     }

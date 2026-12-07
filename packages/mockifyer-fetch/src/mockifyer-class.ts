@@ -620,7 +620,10 @@ export class MockifyerClass {
   }
 
   private generateRequestKey(request: StoredRequest): string {
-    return generateRequestKeyUtil(request);
+    return generateRequestKeyUtil(request, {
+      ignoreQueryParams: this.config.requestMatching?.ignoreQueryParams,
+      originRelative: this.config.requestMatching?.originRelative,
+    });
   }
 
   /** When set, mock resolution happens on the dashboard `/api/proxy` (Redis/disk), not local `mock-data`. */
@@ -676,7 +679,13 @@ export class MockifyerClass {
     }
     
     // Try exact match first
-    const exactMatch = await this.databaseProvider.findExactMatch(request, requestKey, options);
+    const exactMatch = await this.databaseProvider.findExactMatch(request, requestKey, {
+      ...options,
+      matchingConfig: {
+        ignoreQueryParams: this.config.requestMatching?.ignoreQueryParams,
+        originRelative: this.config.requestMatching?.originRelative,
+      },
+    });
     if (exactMatch) {
       return exactMatch;
     }
@@ -974,7 +983,20 @@ export class MockifyerClass {
           }
 
           if (mockData.responseDelayMs && mockData.responseDelayMs > 0) {
-            await new Promise(resolve => setTimeout(resolve, mockData.responseDelayMs));
+            const signal = (config as { signal?: AbortSignal }).signal;
+            if (signal?.aborted) {
+              throw new Error('The operation was aborted.');
+            }
+            await new Promise<void>((resolve, reject) => {
+              const timeoutId = setTimeout(resolve, mockData.responseDelayMs);
+              if (signal) {
+                const abortHandler = () => {
+                  clearTimeout(timeoutId);
+                  reject(new Error('The operation was aborted.'));
+                };
+                signal.addEventListener('abort', abortHandler, { once: true });
+              }
+            });
           }
 
           const mockResponseBody = this.prepareStoredResponseBody(mockData, filename, hitScenarioPath);

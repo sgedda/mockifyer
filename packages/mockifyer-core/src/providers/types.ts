@@ -44,7 +44,10 @@ export interface DatabaseProvider {
   findExactMatch(
     request: StoredRequest,
     requestKey: string,
-    options?: { includePassthroughMocks?: boolean }
+    options?: { 
+      includePassthroughMocks?: boolean;
+      matchingConfig?: { ignoreQueryParams?: string[]; originRelative?: boolean };
+    }
   ): Promise<CachedMockData | undefined> | CachedMockData | undefined;
 
   /**

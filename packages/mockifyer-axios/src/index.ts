@@ -652,7 +652,10 @@ class MockifyerClass {
   }
 
   private generateRequestKey(request: StoredRequest): string {
-    return generateRequestKeyUtil(request);
+    return generateRequestKeyUtil(request, {
+      ignoreQueryParams: this.config.requestMatching?.ignoreQueryParams,
+      originRelative: this.config.requestMatching?.originRelative,
+    });
   }
 
   private async findBestMatchingMock(
@@ -1116,7 +1119,20 @@ class MockifyerClass {
         ensureOverrideGroupRuntimeForScenarioPath(hitScenarioPath, { clientId: this.config.clientId });
         
         if (mockData.responseDelayMs && mockData.responseDelayMs > 0) {
-          await new Promise(resolve => setTimeout(resolve, mockData.responseDelayMs));
+          const signal = config?.signal as AbortSignal | undefined;
+          if (signal?.aborted) {
+            throw new Error('The operation was aborted.');
+          }
+          await new Promise<void>((resolve, reject) => {
+            const timeoutId = setTimeout(resolve, mockData.responseDelayMs);
+            if (signal) {
+              const abortHandler = () => {
+                clearTimeout(timeoutId);
+                reject(new Error('The operation was aborted.'));
+              };
+              signal.addEventListener('abort', abortHandler, { once: true });
+            }
+          });
         }
 
         const mockResponseBody = this.prepareStoredResponseBody(mockData, filename, hitScenarioPath);
@@ -1476,7 +1492,20 @@ class MockifyerClass {
           ensureOverrideGroupRuntimeForScenarioPath(hitScenarioPath, { clientId: this.config.clientId });
           
           if (mockData.responseDelayMs && mockData.responseDelayMs > 0) {
-            await new Promise(resolve => setTimeout(resolve, mockData.responseDelayMs));
+            const signal = config?.signal as AbortSignal | undefined;
+            if (signal?.aborted) {
+              throw new Error('The operation was aborted.');
+            }
+            await new Promise<void>((resolve, reject) => {
+              const timeoutId = setTimeout(resolve, mockData.responseDelayMs);
+              if (signal) {
+                const abortHandler = () => {
+                  clearTimeout(timeoutId);
+                  reject(new Error('The operation was aborted.'));
+                };
+                signal.addEventListener('abort', abortHandler, { once: true });
+              }
+            });
           }
           
           const responseHeaders = {
