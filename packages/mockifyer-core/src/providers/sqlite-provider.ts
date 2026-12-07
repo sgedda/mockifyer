@@ -11,12 +11,17 @@ import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './typ
 export class SQLiteProvider implements DatabaseProvider {
   private dbPath: string;
   private db: any; // better-sqlite3 Database instance
+  private activeScenario: string = 'default';
 
   constructor(config: DatabaseProviderConfig) {
     if (!config.path) {
       throw new Error('SQLiteProvider requires a path in config');
     }
     this.dbPath = config.path;
+    const defaultScenario = (config.options as any)?.defaultScenario?.trim();
+    if (defaultScenario) {
+      this.activeScenario = defaultScenario;
+    }
   }
 
   initialize(): void {
@@ -117,6 +122,15 @@ export class SQLiteProvider implements DatabaseProvider {
     console.log(`[Mockifyer] Saved mock to SQLite database: ${requestKey.substring(0, 100)}...`);
   }
 
+  setActiveScenario(scenario: string): void {
+    const trimmed = String(scenario ?? '').trim();
+    this.activeScenario = trimmed || 'default';
+  }
+
+  getActiveScenario(): string {
+    return this.activeScenario;
+  }
+
   findExactMatch(
     request: StoredRequest,
     requestKey: string,
@@ -133,8 +147,10 @@ export class SQLiteProvider implements DatabaseProvider {
 
     // If we have matching config, we need to scan all mocks and regenerate keys
     if (matchingConfig && (matchingConfig.originRelative || matchingConfig.ignoreQueryParams)) {
-      const stmt = this.db.prepare('SELECT * FROM mock_data');
-      const rows = stmt.all() as any[];
+      const stmt = this.db.prepare(
+        'SELECT * FROM mock_data WHERE scenario IS NULL OR scenario = ? ORDER BY timestamp DESC'
+      );
+      const rows = stmt.all(this.activeScenario) as any[];
       
       for (const row of rows) {
         // Reconstruct MockData from database row

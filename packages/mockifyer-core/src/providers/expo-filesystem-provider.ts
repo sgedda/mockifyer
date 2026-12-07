@@ -954,7 +954,12 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
     // Collect all matching files with their modification times
     const matches: Array<{ file: string; filePath: string; mockData: MockData; mtime: number }> = [];
 
-    for (const file of index.filesForRequestKey(requestKey)) {
+    // When we have matching config, scan all files since the index was built without config
+    const filesToCheck = (matchingConfig?.originRelative || matchingConfig?.ignoreQueryParams)
+      ? await this.listMockFiles()
+      : index.filesForRequestKey(requestKey);
+
+    for (const file of filesToCheck) {
       try {
         const filePath = this.joinFsUri(scenarioPath, file);
         const mockData = await this.readMockFile(scenarioPath, file);

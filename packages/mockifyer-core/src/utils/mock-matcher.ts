@@ -126,7 +126,18 @@ export function generateRequestKey(
         normalizedUrl = url.origin + url.pathname + url.hash;
       }
     } catch {
-      // If URL parsing fails, keep the original (might be a relative URL already)
+      // URL parsing failed (likely relative URL) - extract query string manually
+      const questionMarkIndex = normalizedUrl.indexOf('?');
+      if (questionMarkIndex !== -1) {
+        const queryString = normalizedUrl.substring(questionMarkIndex + 1);
+        const hashIndex = queryString.indexOf('#');
+        const actualQueryString = hashIndex !== -1 ? queryString.substring(0, hashIndex) : queryString;
+        urlSearchParams = new URLSearchParams(actualQueryString);
+        
+        // Strip query from URL since we'll reconstruct it
+        const hashPart = hashIndex !== -1 ? queryString.substring(hashIndex) : '';
+        normalizedUrl = normalizedUrl.substring(0, questionMarkIndex) + hashPart;
+      }
     }
   }
   

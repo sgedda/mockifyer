@@ -219,6 +219,8 @@ export class RedisProvider implements DatabaseProvider {
       const client = await this.redis();
       const members = await client.smembers(scenarioIndex);
       
+      const matches: Array<{ mockData: MockData; h: string; dataKey: string }> = [];
+      
       for (const h of members) {
         const dataKey = await this.dataKey(h);
         const raw = await client.get(dataKey);
@@ -234,14 +236,27 @@ export class RedisProvider implements DatabaseProvider {
           if (!mockShouldBeIncludedInRequestMatch(mockData, { includePassthroughMocks, filename })) {
             continue;
           }
-          return {
-            mockData,
-            filename,
-            filePath: `redis://${dataKey}`,
-          };
+          matches.push({ mockData, h, dataKey });
         }
       }
-      return undefined;
+      
+      // Return the newest match by timestamp
+      if (matches.length === 0) {
+        return undefined;
+      }
+      
+      matches.sort((a, b) => {
+        const timeA = new Date(a.mockData.timestamp).getTime();
+        const timeB = new Date(b.mockData.timestamp).getTime();
+        return timeB - timeA; // newest first
+      });
+      
+      const newest = matches[0];
+      return {
+        mockData: newest.mockData,
+        filename: `redis/${newest.h}.json`,
+        filePath: `redis://${newest.dataKey}`,
+      };
     }
     
     // No matching config, use direct hash lookup (backward compatible)
