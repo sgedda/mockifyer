@@ -985,14 +985,18 @@ export class MockifyerClass {
           if (mockData.responseDelayMs && mockData.responseDelayMs > 0) {
             const signal = (config as { signal?: AbortSignal }).signal;
             if (signal?.aborted) {
-              throw new Error('The operation was aborted.');
+              const err = new Error('The operation was aborted.') as Error & { name: string };
+              err.name = 'AbortError';
+              throw err;
             }
             await new Promise<void>((resolve, reject) => {
               const timeoutId = setTimeout(resolve, mockData.responseDelayMs);
               if (signal) {
                 const abortHandler = () => {
                   clearTimeout(timeoutId);
-                  reject(new Error('The operation was aborted.'));
+                  const err = new Error('The operation was aborted.') as Error & { name: string };
+                  err.name = 'AbortError';
+                  reject(err);
                 };
                 signal.addEventListener('abort', abortHandler, { once: true });
               }

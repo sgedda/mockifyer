@@ -271,7 +271,7 @@ function patchGlobalFetch(
         new Promise<never>((_, reject) => {
           signal.addEventListener('abort', () => {
             reject(new DOMException('The operation was aborted.', 'AbortError'));
-          });
+          }, { once: true });
         })
       ]);
     }

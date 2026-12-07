@@ -1121,14 +1121,29 @@ class MockifyerClass {
         if (mockData.responseDelayMs && mockData.responseDelayMs > 0) {
           const signal = config?.signal as AbortSignal | undefined;
           if (signal?.aborted) {
-            throw new Error('The operation was aborted.');
+            // Use axios CanceledError if available, otherwise create a cancel-like error
+            const CanceledError = (axios as any).CanceledError;
+            if (CanceledError) {
+              throw new CanceledError('The operation was aborted.');
+            }
+            const err = new Error('The operation was aborted.') as Error & { code?: string };
+            err.code = 'ERR_CANCELED';
+            throw err;
           }
           await new Promise<void>((resolve, reject) => {
             const timeoutId = setTimeout(resolve, mockData.responseDelayMs);
             if (signal) {
               const abortHandler = () => {
                 clearTimeout(timeoutId);
-                reject(new Error('The operation was aborted.'));
+                // Use axios CanceledError if available, otherwise create a cancel-like error
+                const CanceledError = (axios as any).CanceledError;
+                if (CanceledError) {
+                  reject(new CanceledError('The operation was aborted.'));
+                } else {
+                  const err = new Error('The operation was aborted.') as Error & { code?: string };
+                  err.code = 'ERR_CANCELED';
+                  reject(err);
+                }
               };
               signal.addEventListener('abort', abortHandler, { once: true });
             }
@@ -1494,14 +1509,29 @@ class MockifyerClass {
           if (mockData.responseDelayMs && mockData.responseDelayMs > 0) {
             const signal = config?.signal as AbortSignal | undefined;
             if (signal?.aborted) {
-              throw new Error('The operation was aborted.');
+              // Use axios CanceledError if available, otherwise create a cancel-like error
+              const CanceledError = (axios as any).CanceledError;
+              if (CanceledError) {
+                throw new CanceledError('The operation was aborted.');
+              }
+              const err = new Error('The operation was aborted.') as Error & { code?: string };
+              err.code = 'ERR_CANCELED';
+              throw err;
             }
             await new Promise<void>((resolve, reject) => {
               const timeoutId = setTimeout(resolve, mockData.responseDelayMs);
               if (signal) {
                 const abortHandler = () => {
                   clearTimeout(timeoutId);
-                  reject(new Error('The operation was aborted.'));
+                  // Use axios CanceledError if available, otherwise create a cancel-like error
+                  const CanceledError = (axios as any).CanceledError;
+                  if (CanceledError) {
+                    reject(new CanceledError('The operation was aborted.'));
+                  } else {
+                    const err = new Error('The operation was aborted.') as Error & { code?: string };
+                    err.code = 'ERR_CANCELED';
+                    reject(err);
+                  }
                 };
                 signal.addEventListener('abort', abortHandler, { once: true });
               }

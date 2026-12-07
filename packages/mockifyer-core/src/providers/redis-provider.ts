@@ -205,9 +205,46 @@ export class RedisProvider implements DatabaseProvider {
   async findExactMatch(
     _request: StoredRequest,
     requestKey: string,
-    options?: { includePassthroughMocks?: boolean }
+    options?: { 
+      includePassthroughMocks?: boolean;
+      matchingConfig?: { ignoreQueryParams?: string[]; originRelative?: boolean };
+    }
   ): Promise<CachedMockData | undefined> {
     const includePassthroughMocks = options?.includePassthroughMocks === true;
+    const matchingConfig = options?.matchingConfig;
+    
+    // If we have matching config, we need to scan all mocks and regenerate keys
+    if (matchingConfig && (matchingConfig.originRelative || matchingConfig.ignoreQueryParams)) {
+      const scenarioIndex = await this.indexKey();
+      const client = await this.redis();
+      const members = await client.smembers(scenarioIndex);
+      
+      for (const h of members) {
+        const dataKey = await this.dataKey(h);
+        const raw = await client.get(dataKey);
+        if (!raw) {
+          continue;
+        }
+        
+        const mockData = JSON.parse(raw) as MockData;
+        // Regenerate the mock's key with the matching config
+        const mockKey = generateRequestKey(mockData.request, matchingConfig);
+        if (mockKey === requestKey) {
+          const filename = `redis/${h}.json`;
+          if (!mockShouldBeIncludedInRequestMatch(mockData, { includePassthroughMocks, filename })) {
+            continue;
+          }
+          return {
+            mockData,
+            filename,
+            filePath: `redis://${dataKey}`,
+          };
+        }
+      }
+      return undefined;
+    }
+    
+    // No matching config, use direct hash lookup (backward compatible)
     const h = hashRequestKey(requestKey);
     const dataKey = await this.dataKey(h);
     const raw = await (await this.redis()).get(dataKey);

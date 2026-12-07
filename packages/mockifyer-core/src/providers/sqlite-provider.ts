@@ -120,13 +120,59 @@ export class SQLiteProvider implements DatabaseProvider {
   findExactMatch(
     request: StoredRequest,
     requestKey: string,
-    options?: { includePassthroughMocks?: boolean }
+    options?: { 
+      includePassthroughMocks?: boolean;
+      matchingConfig?: { ignoreQueryParams?: string[]; originRelative?: boolean };
+    }
   ): CachedMockData | undefined {
     const includePassthroughMocks = options?.includePassthroughMocks === true;
+    const matchingConfig = options?.matchingConfig;
     if (!this.db) {
       return undefined;
     }
 
+    // If we have matching config, we need to scan all mocks and regenerate keys
+    if (matchingConfig && (matchingConfig.originRelative || matchingConfig.ignoreQueryParams)) {
+      const stmt = this.db.prepare('SELECT * FROM mock_data WHERE scenario = ?');
+      const rows = stmt.all(this.currentScenario) as any[];
+      
+      for (const row of rows) {
+        // Reconstruct MockData from database row
+        const mockData: MockData = {
+          request: {
+            method: row.request_method,
+            url: row.request_url,
+            headers: JSON.parse(row.request_headers || '{}'),
+            data: row.request_data ? JSON.parse(row.request_data) : undefined,
+            queryParams: JSON.parse(row.request_query_params || '{}')
+          },
+          response: {
+            status: row.response_status,
+            data: JSON.parse(row.response_data),
+            headers: JSON.parse(row.response_headers || '{}')
+          },
+          timestamp: row.timestamp,
+          scenario: row.scenario || undefined
+        };
+        
+        // Regenerate the mock's key with the matching config
+        const mockKey = generateRequestKey(mockData.request, matchingConfig);
+        if (mockKey === requestKey) {
+          const filename = `sqlite/${row.id}.json`;
+          if (!mockShouldBeIncludedInRequestMatch(mockData, { includePassthroughMocks, filename })) {
+            continue;
+          }
+          return {
+            mockData,
+            filename,
+            filePath: this.dbPath
+          };
+        }
+      }
+      return undefined;
+    }
+
+    // No matching config, use direct key lookup (backward compatible)
     const stmt = this.db.prepare('SELECT * FROM mock_data WHERE request_key = ?');
     const row = stmt.get(requestKey) as any;
 
@@ -173,9 +219,10 @@ export class SQLiteProvider implements DatabaseProvider {
 
     // Extract path from URL
     let requestPath: string | null = null;
+    let requestUrl: URL;
     try {
-      const url = new URL(request.url);
-      requestPath = url.pathname;
+      requestUrl = new URL(request.url);
+      requestPath = requestUrl.pathname;
     } catch (e) {
       return [];
     }
@@ -190,7 +237,21 @@ export class SQLiteProvider implements DatabaseProvider {
     
     const rows = stmt.all(requestPath, method) as any[];
 
-    const requestQueryParams = request.queryParams || {};
+    // Merge URL search params with request.queryParams
+    const requestQueryParams: Record<string, string> = {};
+    if (requestUrl.search) {
+      const urlParams = new URLSearchParams(requestUrl.search);
+      for (const [key, value] of urlParams.entries()) {
+        requestQueryParams[key] = value;
+      }
+    }
+    if (request.queryParams) {
+      for (const [key, value] of Object.entries(request.queryParams)) {
+        if (value !== undefined && value !== null) {
+          requestQueryParams[key] = String(value);
+        }
+      }
+    }
     
     return rows
       .map(row => {
@@ -222,7 +283,26 @@ export class SQLiteProvider implements DatabaseProvider {
           return false;
         }
         
-        const mockQueryParams = cached.mockData.request.queryParams || {};
+        // Merge mock URL search params with mock queryParams
+        const mockQueryParams: Record<string, string> = {};
+        try {
+          const mockUrl = new URL(cached.mockData.request.url);
+          if (mockUrl.search) {
+            const urlParams = new URLSearchParams(mockUrl.search);
+            for (const [key, value] of urlParams.entries()) {
+              mockQueryParams[key] = value;
+            }
+          }
+        } catch {
+          // ignore parse errors
+        }
+        if (cached.mockData.request.queryParams) {
+          for (const [key, value] of Object.entries(cached.mockData.request.queryParams)) {
+            if (value !== undefined && value !== null) {
+              mockQueryParams[key] = String(value);
+            }
+          }
+        }
         
         // Check for conflicting params (same key, different value)
         for (const [key, value] of Object.entries(requestQueryParams)) {
@@ -236,7 +316,27 @@ export class SQLiteProvider implements DatabaseProvider {
         return true;
       })
       .map(cached => {
-        const mockQueryParams = cached.mockData.request.queryParams || {};
+        // Merge mock URL search params with mock queryParams (same as in filter)
+        const mockQueryParams: Record<string, string> = {};
+        try {
+          const mockUrl = new URL(cached.mockData.request.url);
+          if (mockUrl.search) {
+            const urlParams = new URLSearchParams(mockUrl.search);
+            for (const [key, value] of urlParams.entries()) {
+              mockQueryParams[key] = value;
+            }
+          }
+        } catch {
+          // ignore parse errors
+        }
+        if (cached.mockData.request.queryParams) {
+          for (const [key, value] of Object.entries(cached.mockData.request.queryParams)) {
+            if (value !== undefined && value !== null) {
+              mockQueryParams[key] = String(value);
+            }
+          }
+        }
+        
         let matchingParams = 0;
         
         for (const [key, value] of Object.entries(requestQueryParams)) {

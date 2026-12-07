@@ -137,9 +137,13 @@ export class FilesystemProvider implements DatabaseProvider {
   findExactMatch(
     request: StoredRequest,
     requestKey: string,
-    options?: { includePassthroughMocks?: boolean }
+    options?: { 
+      includePassthroughMocks?: boolean;
+      matchingConfig?: { ignoreQueryParams?: string[]; originRelative?: boolean };
+    }
   ): CachedMockData | undefined {
     const includePassthroughMocks = options?.includePassthroughMocks === true;
+    const matchingConfig = options?.matchingConfig;
     if (!this.fsAvailable || !fs.existsSync(this.mockDataPath)) {
       return undefined;
     }
@@ -160,7 +164,8 @@ export class FilesystemProvider implements DatabaseProvider {
           continue;
         }
 
-        const mockKey = generateRequestKey(mockData.request);
+        // Regenerate the mock's key with the matching config to compare with the request key
+        const mockKey = generateRequestKey(mockData.request, matchingConfig);
         if (mockKey === requestKey) {
           const filename = path.relative(scenarioPath, filePath);
           if (
@@ -209,8 +214,37 @@ export class FilesystemProvider implements DatabaseProvider {
           if (mockUrl.pathname === requestUrl.pathname &&
               (mockData.request.method || 'GET').toUpperCase() === (request.method || 'GET').toUpperCase()) {
             if (!mockPassesThroughToRealApi(mockData)) {
-              const requestQueryParams = request.queryParams || {};
-              const mockQueryParams = mockData.request.queryParams || {};
+              // Merge URL search params with request.queryParams
+              const requestQueryParams: Record<string, string> = {};
+              if (requestUrl.search) {
+                const urlParams = new URLSearchParams(requestUrl.search);
+                for (const [key, value] of urlParams.entries()) {
+                  requestQueryParams[key] = value;
+                }
+              }
+              if (request.queryParams) {
+                for (const [key, value] of Object.entries(request.queryParams)) {
+                  if (value !== undefined && value !== null) {
+                    requestQueryParams[key] = String(value);
+                  }
+                }
+              }
+              
+              // Merge mock URL search params with mock queryParams
+              const mockQueryParams: Record<string, string> = {};
+              if (mockUrl.search) {
+                const urlParams = new URLSearchParams(mockUrl.search);
+                for (const [key, value] of urlParams.entries()) {
+                  mockQueryParams[key] = value;
+                }
+              }
+              if (mockData.request.queryParams) {
+                for (const [key, value] of Object.entries(mockData.request.queryParams)) {
+                  if (value !== undefined && value !== null) {
+                    mockQueryParams[key] = String(value);
+                  }
+                }
+              }
               
               // Calculate query param match score
               let matchingParams = 0;

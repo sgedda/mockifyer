@@ -884,9 +884,13 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
   async findExactMatch(
     request: StoredRequest,
     requestKey: string,
-    options?: { includePassthroughMocks?: boolean }
+    options?: { 
+      includePassthroughMocks?: boolean;
+      matchingConfig?: { ignoreQueryParams?: string[]; originRelative?: boolean };
+    }
   ): Promise<CachedMockData | undefined> {
     const includePassthroughMocks = options?.includePassthroughMocks === true;
+    const matchingConfig = options?.matchingConfig;
     const scenarioPath = this.getScenarioPath();
     
     // Check for file changes only if enough time has passed and index exists (catches Metro sync, external writes)
@@ -958,8 +962,10 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
           continue;
         }
 
+        // Regenerate the mock's key with the matching config to compare with the request key
+        const mockKey = generateRequestKey(mockData.request, matchingConfig);
         if (
-          generateRequestKey(mockData.request) === requestKey &&
+          mockKey === requestKey &&
           mockShouldBeIncludedInRequestMatch(mockData, {
             includePassthroughMocks,
             filename: file,

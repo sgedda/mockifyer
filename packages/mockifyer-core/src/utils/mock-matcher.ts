@@ -108,40 +108,59 @@ export function generateRequestKey(
   
   // Normalize URL: remove trailing ? if params are empty (axios might add it)
   let normalizedUrl = (request.url || '').toLowerCase();
+  let urlSearchParams: URLSearchParams | undefined;
   
-  // Strip origin if originRelative is enabled
-  if (config?.originRelative) {
+  // Strip origin if originRelative is enabled, and extract search params from URL
+  if (config?.originRelative || config?.ignoreQueryParams) {
     try {
       const url = new URL(normalizedUrl);
-      normalizedUrl = url.pathname + url.search + url.hash;
+      // Parse URL search params to apply filters
+      if (url.search) {
+        urlSearchParams = new URLSearchParams(url.search);
+      }
+      if (config?.originRelative) {
+        // Strip search from URL since we'll reconstruct it from merged params with filters applied
+        normalizedUrl = url.pathname + url.hash;
+      } else {
+        // Keep full URL but we'll still need to merge and filter params below
+        normalizedUrl = url.origin + url.pathname + url.hash;
+      }
     } catch {
       // If URL parsing fails, keep the original (might be a relative URL already)
     }
   }
   
   // Remove trailing ? if there are no actual query params
-  if (normalizedUrl.endsWith('?') && (!request.queryParams || Object.keys(request.queryParams).length === 0)) {
+  if (normalizedUrl.endsWith('?') && (!request.queryParams || Object.keys(request.queryParams).length === 0) && !urlSearchParams) {
     normalizedUrl = normalizedUrl.slice(0, -1);
   }
   
-  // Normalize query params: convert all values to strings and sort keys
-  // CRITICAL: Normalize empty params objects - treat {} the same as undefined
+  // Normalize query params: merge URL search params with request.queryParams, apply filters, convert to strings, and sort
   let queryString = '';
-  const hasParams = request.queryParams && Object.keys(request.queryParams).length > 0;
-  if (hasParams && request.queryParams) {
-    // Convert all values to strings to ensure consistent matching
-    const normalizedParams: Record<string, string> = {};
-    const ignoreSet = new Set(config?.ignoreQueryParams || []);
-    
-    for (const [key, value] of Object.entries(request.queryParams)) {
-      if (value !== undefined && value !== null && !ignoreSet.has(key)) {
-        normalizedParams[key] = String(value);
+  const ignoreSet = new Set(config?.ignoreQueryParams || []);
+  const normalizedParams: Record<string, string> = {};
+  
+  // First, add params from URL search (if any)
+  if (urlSearchParams) {
+    for (const [key, value] of urlSearchParams.entries()) {
+      if (!ignoreSet.has(key)) {
+        normalizedParams[key.toLowerCase()] = String(value);
       }
     }
-    // Only add query string if we have actual params after normalization
-    if (Object.keys(normalizedParams).length > 0) {
-      queryString = new URLSearchParams(normalizedParams).toString();
+  }
+  
+  // Then merge in request.queryParams (which take precedence)
+  if (request.queryParams && Object.keys(request.queryParams).length > 0) {
+    for (const [key, value] of Object.entries(request.queryParams)) {
+      if (value !== undefined && value !== null && !ignoreSet.has(key)) {
+        normalizedParams[key.toLowerCase()] = String(value);
+      }
     }
+  }
+  
+  // Build query string if we have params after filtering
+  if (Object.keys(normalizedParams).length > 0) {
+    queryString = new URLSearchParams(normalizedParams).toString();
   }
   
   let key = `${normalizedMethod}:${normalizedUrl}${queryString ? '?' + queryString : ''}`;
