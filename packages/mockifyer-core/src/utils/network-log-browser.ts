@@ -1,0 +1,126 @@
+/**
+ * Browser-safe network log implementation.
+ * No fs, path, Redis or Node-only imports.
+ */
+
+import { randomEventId } from './crypto-digest';
+import { sanitizeNetworkEvent, type SanitizeNetworkEventOptions } from './network-log';
+import type { NetworkEvent, NetworkEventTransport } from './network-event-types';
+import type { MockifyerConfig } from '../types';
+
+export interface EmitMockifyerNetworkEventParams {
+  config: Pick<MockifyerConfig, 'networkLog' | 'proxy'>;
+  scenario?: string;
+  clientId?: string;
+  sessionId?: string;
+  event: Omit<NetworkEvent, 'id' | 'timestamp' | 'scenario' | 'transport'> & {
+    id?: string;
+    transport?: NetworkEventTransport;
+  };
+  requestBody?: unknown;
+  responseBody?: unknown;
+}
+
+/**
+ * Resolve dashboard URL from config (browser-safe, no process.env dynamic lookups).
+ */
+function resolveNetworkLogDashboardUrl(
+  config: Pick<MockifyerConfig, 'networkLog' | 'proxy'>
+): string | undefined {
+  if (config.networkLog?.enabled === false) return undefined;
+  const fromConfig = config.networkLog?.dashboardBaseUrl?.trim();
+  if (fromConfig) return fromConfig;
+  const fromProxy = config.proxy?.baseUrl?.trim();
+  if (fromProxy) return fromProxy;
+  return undefined;
+}
+
+/**
+ * Build dashboard POST URL.
+ */
+function joinDashboardNetworkEventsUrl(dashboardBaseUrl: string): string {
+  const normalizedBase = dashboardBaseUrl.trim().replace(/\/+$/, '');
+  return `${normalizedBase}/api/network-events`;
+}
+
+/**
+ * Resolve the real network fetch (never Mockifyer wrapper).
+ */
+function getOriginalFetch(): typeof fetch | undefined {
+  const stored = (globalThis as { __mockifyer_original_fetch?: typeof fetch })
+    .__mockifyer_original_fetch;
+  if (typeof stored === 'function') {
+    return stored;
+  }
+  if (typeof globalThis.fetch === 'function') {
+    return globalThis.fetch.bind(globalThis);
+  }
+  return undefined;
+}
+
+/**
+ * Run after the current response turn so body stringify does not delay the caller.
+ */
+function scheduleAfterResponse(task: () => void): void {
+  const immediate = (globalThis as { setImmediate?: (fn: () => void) => void }).setImmediate;
+  if (typeof immediate === 'function') {
+    immediate(task);
+    return;
+  }
+  setTimeout(task, 0);
+}
+
+/**
+ * Browser implementation of emitMockifyerNetworkEvent.
+ * POSTs to dashboard /api/network-events when dashboardBaseUrl is configured.
+ * Fire and forget, swallows errors, inert when no URL.
+ */
+export function emitMockifyerNetworkEvent(params: EmitMockifyerNetworkEventParams): void {
+  scheduleAfterResponse(() => {
+    emitMockifyerNetworkEventNow(params);
+  });
+}
+
+function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): void {
+  const dashboardBaseUrl = resolveNetworkLogDashboardUrl(params.config);
+  if (!dashboardBaseUrl) return;
+
+  const scenario = params.scenario ?? 'default';
+  const captureBodies = params.config.networkLog?.captureBodies === true;
+
+  const event: NetworkEvent = {
+    ...params.event,
+    id: params.event.id?.trim() || randomEventId(),
+    timestamp: new Date().toISOString(),
+    scenario,
+    kind: params.event.kind ?? 'network',
+    transport: params.event.transport ?? 'fetch',
+    sessionId: params.event.sessionId ?? params.sessionId ?? null,
+    clientId: params.event.clientId ?? params.clientId ?? null,
+  };
+
+  const sanitized = sanitizeNetworkEvent(event, {
+    captureBodies,
+    redactSensitiveHeaders: true,
+    extraRedactQueryParams: params.config.networkLog?.extraRedactQueryParams,
+  });
+
+  const url = joinDashboardNetworkEventsUrl(dashboardBaseUrl);
+  const body = JSON.stringify({ event: sanitized });
+
+  const fetchFn = getOriginalFetch();
+  if (!fetchFn) return;
+
+  // Fire and forget
+  void (async (): Promise<void> => {
+    try {
+      await fetchFn(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+      });
+    } catch {
+      // Silently swallow errors - observability must not break app requests
+    }
+  })();
+}

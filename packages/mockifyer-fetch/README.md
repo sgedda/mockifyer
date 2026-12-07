@@ -84,12 +84,14 @@ When running in browsers with in-memory providers or preloaded mock data:
 - **Configuration required**: Mock hits are reported ONLY when dashboard URL is configured
 - Set `networkLog.dashboardBaseUrl` to your dashboard URL **in dev/test environments only**
 - Do NOT hardcode a URL or use fallbacks (`|| 'http://localhost:3002'`) - that bakes URLs into production bundles
-- Alternative: `proxy.baseUrl` or `MOCKIFYER_DASHBOARD_URL` env var
+- Alternative: `proxy.baseUrl` (no env vars - Expo/Metro don't inline `process.env` dynamic lookups)
 - No dashboard URL = no reporting (fully inert, no localhost default in production)
 - Uses `fetch` for POSTs (works in all modern browsers, full CORS support)
 - Reporting happens asynchronously on `setImmediate` / `setTimeout` to not delay responses
 
-**⚠️ Common mistake:** Forgetting to set dashboard URL in browser setups. Mocks will serve correctly, but no dashboard rows will appear.
+**⚠️ Common mistakes:**
+- Forgetting to set dashboard URL in browser setups. Mocks will serve correctly, but no dashboard rows will appear.
+- Using `process.env[varName]` - dynamic env lookups don't get inlined by Expo/Metro. Use config instead.
 
 ### Example with Dashboard
 

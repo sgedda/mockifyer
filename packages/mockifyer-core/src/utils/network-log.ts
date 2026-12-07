@@ -71,6 +71,7 @@ const DEFAULT_REDACT_HEADER_NAMES = [
   'cookie',
   'set-cookie',
   'x-api-key',
+  'x-goog-api-key',
   'x-auth-token',
   'proxy-authorization',
 ];
@@ -84,6 +85,7 @@ const SENSITIVE_QUERY_PARAMS = [
   'password',
   'secret',
   'signature',
+  'marker',
 ];
 
 /** Replacement stored in place of a secret header or query value. */

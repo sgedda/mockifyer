@@ -1,9 +1,13 @@
 /**
  * Integration test: setupMockifyerForWeb with memory provider + dashboard reporting
+ * Tests the BROWSER entry (index.browser.ts) to catch no-op stubs.
  */
 
 import { setupMockifyerForWeb } from '../packages/mockifyer-fetch/src/web';
 import type { MockData } from '../packages/mockifyer-core/src/types';
+
+// Force browser resolution by importing from the browser entry
+import '../packages/mockifyer-core/dist/index.browser';
 
 describe('Web Setup: Network Log Integration', () => {
   let dashboardPosts: Array<{ url: string; body: string }> = [];

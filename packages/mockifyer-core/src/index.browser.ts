@@ -198,9 +198,7 @@ export function resolveNetworkLogIncludeTraceOptions(_config: any): any {
   return { includeTrace: false };
 }
 
-export function emitMockifyerNetworkEvent(_options: any): void {
-  // Browser: no-op (network events require fs/Redis)
-}
+export { emitMockifyerNetworkEvent } from './utils/network-log-browser';
 
 export function networkEventHashFromRequestKey(_key: string): string {
   return '';
