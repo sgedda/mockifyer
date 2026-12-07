@@ -4,7 +4,11 @@
  */
 
 import { randomEventId, utf8ByteLength, truncateUtf8 } from './crypto-digest';
-import { sanitizeNetworkEvent, type SanitizeNetworkEventOptions } from './network-log';
+import {
+  sanitizeNetworkEvent,
+  type SanitizeNetworkEventOptions,
+  NETWORK_LOG_ATLAS_MAX_EVENT_BYTES,
+} from './network-log';
 import type { NetworkEvent, NetworkEventTransport } from './network-event-types';
 import type { MockifyerConfig } from '../types';
 
@@ -129,6 +133,7 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
     captureBodies,
     redactSensitiveHeaders: true,
     extraRedactQueryParams: params.config.networkLog?.extraRedactQueryParams,
+    maxEventBytes: NETWORK_LOG_ATLAS_MAX_EVENT_BYTES,
   });
 
   const url = joinDashboardNetworkEventsUrl(dashboardBaseUrl);
