@@ -75,7 +75,16 @@ const DEFAULT_REDACT_HEADER_NAMES = [
   'proxy-authorization',
 ];
 
-const SENSITIVE_QUERY_PARAMS = ['api_key', 'apikey', 'token', 'access_token', 'password', 'secret'];
+const SENSITIVE_QUERY_PARAMS = [
+  'key',
+  'api_key',
+  'apikey',
+  'token',
+  'access_token',
+  'password',
+  'secret',
+  'signature',
+];
 
 /** Replacement stored in place of a secret header or query value. */
 export const REDACTED_SECRET_PLACEHOLDER = '[REDACTED]';
@@ -132,14 +141,19 @@ export function redactHeaders(
 }
 
 /** Mask common secret query params in the query string. */
-export function sanitizeQueryString(query: string | undefined): string | undefined {
+export function sanitizeQueryString(
+  query: string | undefined,
+  extraSensitiveParams?: string[]
+): string | undefined {
   if (!query || !query.trim()) return query;
   const trimmed = query.startsWith('?') ? query.slice(1) : query;
   try {
     const params = new URLSearchParams(trimmed);
+    const allSensitive = [...SENSITIVE_QUERY_PARAMS, ...(extraSensitiveParams ?? [])];
+    const lowerCaseSensitive = new Set(allSensitive.map((p) => p.toLowerCase()));
     let changed = false;
     for (const key of [...params.keys()]) {
-      if (SENSITIVE_QUERY_PARAMS.includes(key.toLowerCase())) {
+      if (lowerCaseSensitive.has(key.toLowerCase())) {
         params.set(key, REDACTED_SECRET_PLACEHOLDER);
         changed = true;
       }
@@ -153,14 +167,14 @@ export function sanitizeQueryString(query: string | undefined): string | undefin
 }
 
 /** Remove URL credentials and mask common secret query params before storing network events. */
-export function sanitizeUrlString(url: string): string {
+export function sanitizeUrlString(url: string, extraSensitiveParams?: string[]): string {
   if (!url.trim()) return url;
 
   try {
     const parsed = new URL(url);
     parsed.username = '';
     parsed.password = '';
-    const query = sanitizeQueryString(parsed.search || undefined);
+    const query = sanitizeQueryString(parsed.search || undefined, extraSensitiveParams);
     if (query !== undefined) {
       parsed.search = query;
     }
@@ -174,7 +188,7 @@ export function sanitizeUrlString(url: string): string {
 
     const prefix = beforeHash.slice(0, queryIndex);
     const query = beforeHash.slice(queryIndex + 1);
-    return `${prefix}?${sanitizeQueryString(query) ?? query}${hash}`;
+    return `${prefix}?${sanitizeQueryString(query, extraSensitiveParams) ?? query}${hash}`;
   }
 }
 
@@ -231,6 +245,11 @@ export interface SanitizeNetworkEventOptions {
    * stay unredacted too — the live stream enriches from that store.
    */
   redactSensitiveHeaders?: boolean;
+  /**
+   * Additional query param names to redact (case-insensitive).
+   * Combined with defaults: key, api_key, apikey, token, access_token, password, secret, signature.
+   */
+  extraRedactQueryParams?: string[];
 }
 
 /** Apply privacy guardrails before persisting or POSTing an event. */
@@ -263,10 +282,10 @@ export function sanitizeNetworkEvent(
     ...input,
     id: input.id || newEventId(),
     timestamp: input.timestamp || new Date().toISOString(),
-    url: sanitizeUrlString(input.url),
+    url: sanitizeUrlString(input.url, options.extraRedactQueryParams),
     host: input.host ?? host,
     path: input.path ?? path,
-    query: input.query !== undefined ? sanitizeQueryString(input.query) : query,
+    query: input.query !== undefined ? sanitizeQueryString(input.query, options.extraRedactQueryParams) : query,
     requestHeaders: headers(input.requestHeaders),
     responseHeaders: headers(input.responseHeaders),
     requestBodyPreview: captureBodies
@@ -727,6 +746,7 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
     {
       captureBodies,
       redactSensitiveHeaders: !localAtlasCapture,
+      extraRedactQueryParams: params.config.networkLog?.extraRedactQueryParams,
       ...(localAtlasCapture
         ? { maxEventBytes: NETWORK_LOG_ATLAS_MAX_EVENT_BYTES }
         : {}),
