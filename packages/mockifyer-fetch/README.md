@@ -60,7 +60,7 @@ setupMockifyer({
   useGlobalFetch: true,
   networkLog: {
     enabled: true,
-    dashboardBaseUrl: 'http://localhost:3002', // or use proxy.baseUrl
+    dashboardBaseUrl: process.env.MOCKIFYER_DASHBOARD_URL, // Set in dev/test only
     captureBodies: true,
     // Additional query params to redact (case-insensitive)
     // Defaults already include: key, api_key, apikey, token, access_token, password, secret, signature
@@ -82,8 +82,10 @@ setupMockifyer({
 
 When running in browsers with in-memory providers or preloaded mock data:
 - **Configuration required**: Mock hits are reported ONLY when dashboard URL is configured
-- Set one of: `networkLog.dashboardBaseUrl`, `proxy.baseUrl`, or `MOCKIFYER_DASHBOARD_URL` env var
-- No dashboard URL = no reporting (fully inert, no localhost default)
+- Set `networkLog.dashboardBaseUrl` to your dashboard URL **in dev/test environments only**
+- Do NOT hardcode a URL or use fallbacks (`|| 'http://localhost:3002'`) - that bakes URLs into production bundles
+- Alternative: `proxy.baseUrl` or `MOCKIFYER_DASHBOARD_URL` env var
+- No dashboard URL = no reporting (fully inert, no localhost default in production)
 - Uses `fetch` for POSTs (works in all modern browsers, full CORS support)
 - Reporting happens asynchronously on `setImmediate` / `setTimeout` to not delay responses
 
@@ -197,9 +199,9 @@ export default function App() {
       mode: 'on',
       failOnMissingMock: true,
       useGlobalFetch: true,
-      // 🔧 REQUIRED for dashboard network log reporting:
+      // Dashboard reporting (dev/test only - undefined in production is fine):
       networkLog: {
-        dashboardBaseUrl: process.env.EXPO_PUBLIC_DASHBOARD_URL || 'http://localhost:3002',
+        dashboardBaseUrl: process.env.EXPO_PUBLIC_DASHBOARD_URL,
       },
     });
   }, []);
