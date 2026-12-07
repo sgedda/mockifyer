@@ -3,7 +3,7 @@
  * No fs, path, Redis or Node-only imports.
  */
 
-import { randomEventId } from './crypto-digest';
+import { randomEventId, utf8ByteLength, truncateUtf8 } from './crypto-digest';
 import { sanitizeNetworkEvent, type SanitizeNetworkEventOptions } from './network-log';
 import type { NetworkEvent, NetworkEventTransport } from './network-event-types';
 import type { MockifyerConfig } from '../types';
@@ -81,12 +81,32 @@ export function emitMockifyerNetworkEvent(params: EmitMockifyerNetworkEventParam
   });
 }
 
+/**
+ * Convert a raw body value to a preview string (browser-safe, no spill).
+ */
+function bodyToPreview(value: unknown, maxBytes: number): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  let text: string;
+  if (typeof value === 'string') {
+    text = value;
+  } else {
+    try {
+      text = JSON.stringify(value, null, 2);
+    } catch {
+      text = String(value);
+    }
+  }
+  if (utf8ByteLength(text) <= maxBytes) return text;
+  return truncateUtf8(text, maxBytes);
+}
+
 function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): void {
   const dashboardBaseUrl = resolveNetworkLogDashboardUrl(params.config);
   if (!dashboardBaseUrl) return;
 
   const scenario = params.scenario ?? 'default';
   const captureBodies = params.config.networkLog?.captureBodies === true;
+  const inlineBodyBytes = 65536;
 
   const event: NetworkEvent = {
     ...params.event,
@@ -97,6 +117,12 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
     transport: params.event.transport ?? 'fetch',
     sessionId: params.event.sessionId ?? params.sessionId ?? null,
     clientId: params.event.clientId ?? params.clientId ?? null,
+    requestBodyPreview: captureBodies
+      ? bodyToPreview(params.requestBody, inlineBodyBytes) ?? params.event.requestBodyPreview
+      : params.event.requestBodyPreview,
+    responseBodyPreview: captureBodies
+      ? bodyToPreview(params.responseBody, inlineBodyBytes) ?? params.event.responseBodyPreview
+      : params.event.responseBodyPreview,
   };
 
   const sanitized = sanitizeNetworkEvent(event, {
