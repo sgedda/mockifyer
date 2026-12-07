@@ -144,4 +144,136 @@ describe('Browser Entry: emitMockifyerNetworkEvent', () => {
     expect(body.event.url).toContain('marker=%5BREDACTED%5D'); // marker redacted
     expect(body.event.url).toContain('public=ok'); // public not redacted
   });
+
+  it('should include durationMs when __startTime is provided', async () => {
+    jest.resetModules();
+    const { emitMockifyerNetworkEvent } = await import(
+      '../packages/mockifyer-core/dist/index.browser'
+    );
+
+    const startTime = Date.now() - 150; // 150ms ago
+
+    emitMockifyerNetworkEvent({
+      config: {
+        networkLog: {
+          dashboardBaseUrl: 'http://localhost:3002',
+        },
+      },
+      scenario: 'default',
+      event: {
+        method: 'GET',
+        url: 'https://api.example.com/data',
+        source: 'mock-hit' as any,
+        status: 200,
+        __startTime: startTime,
+      } as any,
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    expect(dashboardPosts.length).toBe(1);
+    
+    const body = JSON.parse(dashboardPosts[0].body);
+    expect(body.event.durationMs).toBeGreaterThanOrEqual(140);
+    expect(body.event.durationMs).toBeLessThan(300);
+  });
+
+  it('should use keepalive on dashboard POST', async () => {
+    jest.resetModules();
+    const { emitMockifyerNetworkEvent } = await import(
+      '../packages/mockifyer-core/dist/index.browser'
+    );
+
+    emitMockifyerNetworkEvent({
+      config: {
+        networkLog: {
+          dashboardBaseUrl: 'http://localhost:3002',
+        },
+      },
+      scenario: 'default',
+      event: {
+        method: 'GET',
+        url: 'https://api.example.com/data',
+        source: 'mock-hit' as any,
+        status: 200,
+      },
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    expect(dashboardPosts.length).toBe(1);
+    
+    // Check that keepalive was used (fetch mock captures init options)
+    const fetchMock = global.fetch as jest.Mock;
+    const lastCall = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];
+    expect(lastCall[1]).toHaveProperty('keepalive', true);
+  });
+
+  it('should redact x-goog-api-key as query param', async () => {
+    jest.resetModules();
+    const { emitMockifyerNetworkEvent } = await import(
+      '../packages/mockifyer-core/dist/index.browser'
+    );
+
+    emitMockifyerNetworkEvent({
+      config: {
+        networkLog: {
+          dashboardBaseUrl: 'http://localhost:3002',
+        },
+      },
+      scenario: 'default',
+      event: {
+        method: 'GET',
+        url: 'https://maps.googleapis.com/api?x-goog-api-key=AIza_secret&zoom=10',
+        source: 'mock-hit' as any,
+        status: 200,
+      },
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    expect(dashboardPosts.length).toBe(1);
+    
+    const body = JSON.parse(dashboardPosts[0].body);
+    expect(body.event.url).toContain('x-goog-api-key=%5BREDACTED%5D');
+    expect(body.event.url).toContain('zoom=10'); // public not redacted
+  });
+
+  it('should redact sensitive headers (key, apikey, etc.)', async () => {
+    jest.resetModules();
+    const { emitMockifyerNetworkEvent } = await import(
+      '../packages/mockifyer-core/dist/index.browser'
+    );
+
+    emitMockifyerNetworkEvent({
+      config: {
+        networkLog: {
+          dashboardBaseUrl: 'http://localhost:3002',
+        },
+      },
+      scenario: 'default',
+      event: {
+        method: 'GET',
+        url: 'https://api.example.com/data',
+        source: 'mock-hit' as any,
+        status: 200,
+        requestHeaders: {
+          'x-api-key': 'secret123',
+          'x-goog-api-key': 'AIza_secret',
+          'apikey': 'another_secret',
+          'content-type': 'application/json',
+        },
+      },
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    expect(dashboardPosts.length).toBe(1);
+    
+    const body = JSON.parse(dashboardPosts[0].body);
+    expect(body.event.requestHeaders['x-api-key']).toBe('[REDACTED]');
+    expect(body.event.requestHeaders['x-goog-api-key']).toBe('[REDACTED]');
+    expect(body.event.requestHeaders['apikey']).toBe('[REDACTED]');
+    expect(body.event.requestHeaders['content-type']).toBe('application/json'); // not redacted
+  });
 });

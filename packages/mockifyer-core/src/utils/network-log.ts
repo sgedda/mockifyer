@@ -74,6 +74,15 @@ const DEFAULT_REDACT_HEADER_NAMES = [
   'x-goog-api-key',
   'x-auth-token',
   'proxy-authorization',
+  // Sync with query param list for consistent redaction
+  'key',
+  'apikey',
+  'api_key',
+  'token',
+  'access_token',
+  'secret',
+  'signature',
+  'marker',
 ];
 
 const SENSITIVE_QUERY_PARAMS = [
@@ -86,6 +95,7 @@ const SENSITIVE_QUERY_PARAMS = [
   'secret',
   'signature',
   'marker',
+  'x-goog-api-key', // Also redact as query param
 ];
 
 /** Replacement stored in place of a secret header or query value. */

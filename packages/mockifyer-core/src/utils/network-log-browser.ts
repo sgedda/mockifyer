@@ -20,6 +20,7 @@ export interface EmitMockifyerNetworkEventParams {
   event: Omit<NetworkEvent, 'id' | 'timestamp' | 'scenario' | 'transport'> & {
     id?: string;
     transport?: NetworkEventTransport;
+    __startTime?: number; // For duration calculation
   };
   requestBody?: unknown;
   responseBody?: unknown;
@@ -112,6 +113,10 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
   const captureBodies = params.config.networkLog?.captureBodies === true;
   const inlineBodyBytes = 65536;
 
+  // Calculate duration from stored startTime
+  const startTime = (params.event as any).__startTime;
+  const durationMs = typeof startTime === 'number' ? Date.now() - startTime : params.event.durationMs;
+
   const event: NetworkEvent = {
     ...params.event,
     id: params.event.id?.trim() || randomEventId(),
@@ -121,6 +126,7 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
     transport: params.event.transport ?? 'fetch',
     sessionId: params.event.sessionId ?? params.sessionId ?? null,
     clientId: params.event.clientId ?? params.clientId ?? null,
+    durationMs,
     requestBodyPreview: captureBodies
       ? bodyToPreview(params.requestBody, inlineBodyBytes) ?? params.event.requestBodyPreview
       : params.event.requestBodyPreview,
@@ -128,6 +134,9 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
       ? bodyToPreview(params.responseBody, inlineBodyBytes) ?? params.event.responseBodyPreview
       : params.event.responseBodyPreview,
   };
+
+  // Remove internal tracking field
+  delete (event as any).__startTime;
 
   const sanitized = sanitizeNetworkEvent(event, {
     captureBodies,
@@ -149,6 +158,8 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body,
+        keepalive: true, // Avoid ERR_ABORTED on page unload
+        // No signal - never abort the report POST
       });
     } catch {
       // Silently swallow errors - observability must not break app requests

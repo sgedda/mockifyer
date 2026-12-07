@@ -979,15 +979,19 @@ export class MockifyerClass {
 
           const mockResponseBody = this.prepareStoredResponseBody(mockData, filename, hitScenarioPath);
           const effectiveStatus = mockData.statusOverride ?? mockData.response.status;
+          const startTime = (config as any).__mockifyer_startTime;
+          const durationMs = startTime ? Date.now() - startTime : (mockData.responseDelayMs || undefined);
           this.logNetworkEvent(
             {
               method: (request.method || 'GET').toUpperCase(),
               url: this.resolveLoggedRequestUrl(config, request.url),
               source: 'mock-hit',
               status: effectiveStatus,
+              durationMs,
               requestBody: request.data,
               responseBody: mockResponseBody,
-            },
+              __startTime: startTime, // Pass through for browser duration calc
+            } as any,
             correlation,
             request.headers ?? config.headers
           );
