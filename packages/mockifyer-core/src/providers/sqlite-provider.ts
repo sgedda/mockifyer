@@ -133,8 +133,8 @@ export class SQLiteProvider implements DatabaseProvider {
 
     // If we have matching config, we need to scan all mocks and regenerate keys
     if (matchingConfig && (matchingConfig.originRelative || matchingConfig.ignoreQueryParams)) {
-      const stmt = this.db.prepare('SELECT * FROM mock_data WHERE scenario = ?');
-      const rows = stmt.all(this.currentScenario) as any[];
+      const stmt = this.db.prepare('SELECT * FROM mock_data');
+      const rows = stmt.all() as any[];
       
       for (const row of rows) {
         // Reconstruct MockData from database row
