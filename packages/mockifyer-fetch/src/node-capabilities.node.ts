@@ -31,6 +31,22 @@ export const nodeCapabilities: NodeCapabilities = {
     ensureScenarioFolder(mockDataPath, scenario);
   },
 
+  getFs(): typeof import('fs') | null {
+    try {
+      return require('fs') as typeof import('fs');
+    } catch {
+      return null;
+    }
+  },
+
+  getPath(): typeof import('path') | null {
+    try {
+      return require('path') as typeof import('path');
+    } catch {
+      return null;
+    }
+  },
+
   // Optional capabilities - lazily loaded when needed
   mirrorProxyRecording: undefined, // Loaded on demand
   spillBodyToDisk: undefined,

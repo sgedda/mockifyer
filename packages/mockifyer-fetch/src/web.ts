@@ -1,0 +1,448 @@
+/**
+ * First-class browser / Expo web setup for `@sgedda/mockifyer-fetch`.
+ *
+ * This module must never import Node built-ins (`fs`, `path`, …). Bundlers resolve
+ * `@sgedda/mockifyer-fetch/web` (or the package `browser` condition) here.
+ */
+
+import type {
+  MockData,
+  MockifyerConfig,
+  HTTPClient,
+  MockifyerRuntimeMode,
+} from '@sgedda/mockifyer-core';
+import {
+  MemoryProvider,
+  setScenarioLaunchOverride,
+  resetScenario,
+  initializeScenario,
+  getCurrentScenario,
+  resolveMockifyerRuntimeMode,
+} from '@sgedda/mockifyer-core';
+
+import { MockifyerClass } from './mockifyer-class';
+import { nodeCapabilities } from './node-capabilities.browser';
+import { bodyInitForFetchResponse } from './utils/fetch-response-body';
+import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
+
+export interface MockifyerWebInstance extends HTTPClient {
+  reloadMockData: (syncFromProject?: boolean) => Promise<void>;
+  clearStaleCacheEntries: () => number;
+  clearAllMocks: () => Promise<void>;
+  setClientId: (lane: string) => void;
+  getClientId: () => string | undefined;
+  setRecordMode: (enabled: boolean) => void;
+  isRecordMode: () => boolean;
+  setRecordResponses: (enabled: boolean) => void;
+  isRecordResponses: () => boolean;
+  enableMockifyer: () => void;
+  disableMockifyer: () => void;
+  isMockifyerEnabled: () => boolean;
+  /** Switch the active in-memory scenario (and launch-override used by getCurrentScenario). */
+  setScenario: (scenario: string) => void;
+  getScenario: () => string;
+  getMemoryProvider: () => MemoryProvider;
+}
+
+export type SetupMockifyerForWebStatus = 'not_activated' | 'active';
+
+export type SetupMockifyerForWebResult =
+  | { readonly status: 'not_activated'; readonly instance: null }
+  | { readonly status: 'active'; readonly instance: MockifyerWebInstance };
+
+/**
+ * Flat fixture list, or scenario-keyed sets (`{ default: [...], error: [...] }`).
+ */
+export type WebMockFixtures = MockData[] | Record<string, MockData[]>;
+
+export interface SetupMockifyerForWebOptions {
+  /**
+   * Preloaded fixtures: a flat `MockData[]` for one scenario, or a
+   * `Record<scenarioName, MockData[]>` map.
+   */
+  mocks?: WebMockFixtures;
+  /**
+   * Fetch JSON fixtures before init. Accepts a single MockData, an array, or a
+   * scenario-keyed object. Relative URLs resolve against `globalThis.location`.
+   */
+  mocksUrl?: string | string[];
+  /**
+   * Active scenario (same precedence role as RN `defaultScenario` /
+   * `MOCKIFYER_SCENARIO` via {@link setScenarioLaunchOverride}).
+   */
+  scenario?: string;
+  /**
+   * Runtime mode: `on` (default) patches fetch; `off` skips activation;
+   * `manual` patches but starts disabled.
+   */
+  mode?: MockifyerRuntimeMode | 'on' | 'off' | 'manual';
+  /** Alias for {@link mode}. */
+  runtimeMode?: MockifyerRuntimeMode | 'on' | 'off' | 'manual';
+  /**
+   * Local recording is not persisted in the browser. Prefer dashboard `proxy`
+   * when you need to capture traffic from web. Default: `false`.
+   */
+  recordMode?: boolean;
+  failOnMissingMock?: boolean;
+  /** Patch `globalThis.fetch` / `window.fetch`. Default: `true`. */
+  useGlobalFetch?: boolean;
+  startDisabled?: boolean;
+  mockDataPath?: string;
+  /** Optional dashboard Redis/central proxy (record/replay via `/api/proxy`). */
+  proxy?: MockifyerConfig['proxy'];
+  proxyBaseUrl?: string;
+  proxyScenario?: string;
+  /** Extra Mockifyer config merged last (except provider / scenario wiring). */
+  config?: Partial<MockifyerConfig>;
+}
+
+function isScenarioMap(value: WebMockFixtures): value is Record<string, MockData[]> {
+  return !Array.isArray(value);
+}
+
+function normalizeLoadedJson(data: unknown): WebMockFixtures {
+  if (Array.isArray(data)) {
+    return data as MockData[];
+  }
+  if (data && typeof data === 'object') {
+    const obj = data as Record<string, unknown>;
+    if (Array.isArray(obj.mockData)) {
+      return obj.mockData as MockData[];
+    }
+    if (obj.request && obj.response) {
+      return [obj as unknown as MockData];
+    }
+    // Treat as scenario-keyed map when values look like arrays of mocks
+    const values = Object.values(obj);
+    if (values.length > 0 && values.every((v) => Array.isArray(v))) {
+      return obj as Record<string, MockData[]>;
+    }
+  }
+  throw new Error('[Mockifyer Web] mocksUrl JSON must be MockData, MockData[], or scenario map');
+}
+
+/**
+ * Decide `proxy.recordOnMiss` for web setup.
+ * - Explicit boolean on the proxy object wins.
+ * - Otherwise set `true` when local/web recordMode is on.
+ * - When recordMode is off, omit the field so the dashboard per-scenario toggle applies.
+ */
+export function resolveWebProxyRecordOnMiss(
+  proxy: { recordOnMiss?: boolean },
+  effectiveRecordMode: boolean
+): { recordOnMiss?: boolean } {
+  if (typeof proxy.recordOnMiss === 'boolean') {
+    return { recordOnMiss: proxy.recordOnMiss };
+  }
+  return effectiveRecordMode ? { recordOnMiss: true } : {};
+}
+
+const ORIGINAL_FETCH_KEY = '__mockifyer_original_fetch';
+
+/**
+ * Resolve the real network `fetch`, never a Mockifyer wrapper.
+ * Native browser fetch must keep a Window/`globalThis` receiver.
+ */
+function getOriginalFetch(): typeof fetch {
+  const stored = (globalThis as { [ORIGINAL_FETCH_KEY]?: typeof fetch })[ORIGINAL_FETCH_KEY];
+  if (typeof stored === 'function') {
+    return stored;
+  }
+  return globalThis.fetch.bind(globalThis);
+}
+
+function rememberOriginalFetch(): typeof fetch {
+  const g = globalThis as { [ORIGINAL_FETCH_KEY]?: typeof fetch };
+  if (typeof g[ORIGINAL_FETCH_KEY] !== 'function') {
+    g[ORIGINAL_FETCH_KEY] = globalThis.fetch.bind(globalThis);
+  }
+  return g[ORIGINAL_FETCH_KEY]!;
+}
+
+async function loadFixturesFromUrls(urls: string[]): Promise<WebMockFixtures[]> {
+  const results: WebMockFixtures[] = [];
+  const fetchToUse = getOriginalFetch();
+  for (const url of urls) {
+    const response = await fetchToUse(url);
+    if (!response.ok) {
+      throw new Error(
+        `[Mockifyer Web] Failed to fetch fixtures from ${url}: HTTP ${response.status}`
+      );
+    }
+    results.push(normalizeLoadedJson(await response.json()));
+  }
+  return results;
+}
+
+function applyFixturesToProvider(provider: MemoryProvider, fixtures: WebMockFixtures): void {
+  if (isScenarioMap(fixtures)) {
+    provider.seedScenarioMap(fixtures);
+    return;
+  }
+  provider.seed(fixtures);
+}
+
+function attachInstanceMethods(
+  httpClient: HTTPClient,
+  mockifyer: MockifyerClass,
+  provider: MemoryProvider
+): MockifyerWebInstance {
+  const extended = httpClient as MockifyerWebInstance;
+
+  extended.reloadMockData = (syncFromProject?: boolean) => mockifyer.reloadMockData(syncFromProject);
+  extended.clearStaleCacheEntries = () => mockifyer.clearStaleCacheEntries();
+  extended.clearAllMocks = () => mockifyer.clearAllMocks();
+  extended.setClientId = (lane: string) => mockifyer.setClientId(lane);
+  extended.getClientId = () => mockifyer.getClientId();
+  extended.setRecordMode = (enabled: boolean) => mockifyer.setRecordMode(enabled);
+  extended.isRecordMode = () => mockifyer.isRecordMode();
+  extended.setRecordResponses = (enabled: boolean) => mockifyer.setRecordResponses(enabled);
+  extended.isRecordResponses = () => mockifyer.isRecordResponses();
+  extended.enableMockifyer = () => mockifyer.enableMockifyer();
+  extended.disableMockifyer = () => mockifyer.disableMockifyer();
+  extended.isMockifyerEnabled = () => mockifyer.isMockifyerEnabled();
+  extended.setScenario = (scenario: string) => {
+    const trimmed = String(scenario ?? '').trim() || 'default';
+    setScenarioLaunchOverride(trimmed);
+    provider.setActiveScenario(trimmed);
+  };
+  extended.getScenario = () => provider.getActiveScenario();
+  extended.getMemoryProvider = () => provider;
+
+  return extended;
+}
+
+function patchGlobalFetch(
+  mockifyer: MockifyerClass,
+  httpClient: HTTPClient,
+  config: MockifyerConfig
+): void {
+  const originalFetch = rememberOriginalFetch();
+  (httpClient as { _originalFetch?: typeof fetch })._originalFetch = originalFetch;
+
+  globalThis.fetch = async function mockifyerWebFetch(
+    input: RequestInfo | URL,
+    init?: RequestInit
+  ): Promise<Response> {
+    if (!mockifyer.isMockifyerEnabled()) {
+      return originalFetch(input as RequestInfo, init);
+    }
+
+    const resolved = await resolvePatchedFetchRequest(input as RequestInfo | URL, init);
+    const response = await httpClient.request({
+      method: resolved.method,
+      url: resolved.url,
+      headers: resolved.headers,
+      data: resolved.body,
+    });
+
+    return new Response(
+      bodyInitForFetchResponse(response.status, response.data, {
+        stream: response.mockifyerStoredStream,
+        streamReplay: config.streamReplay,
+      }),
+      {
+        status: response.status,
+        statusText: response.statusText || '',
+        headers: new Headers(response.headers || {}),
+      }
+    );
+  };
+}
+
+/**
+ * Setup Mockifyer for browser and Expo web.
+ *
+ * - Uses {@link MemoryProvider} only (no Node `fs` / `path`)
+ * - Preloads fixtures from `mocks` and/or `mocksUrl`
+ * - Selects scenario via `scenario` / `MOCKIFYER_SCENARIO` (same override semantics as RN)
+ * - Patches `globalThis.fetch` for record/replay (local record needs dashboard proxy)
+ *
+ * @example
+ * ```ts
+ * import { setupMockifyerForWeb } from '@sgedda/mockifyer-fetch/web';
+ * import defaultMocks from './fixtures/default.json';
+ * import errorMocks from './fixtures/error.json';
+ *
+ * const { instance } = await setupMockifyerForWeb({
+ *   mocks: { default: defaultMocks, error: errorMocks },
+ *   scenario: 'default',
+ *   mode: 'on',
+ *   failOnMissingMock: false,
+ * });
+ *
+ * instance?.setScenario('error');
+ * ```
+ */
+export async function setupMockifyerForWeb(
+  options: SetupMockifyerForWebOptions = {}
+): Promise<SetupMockifyerForWebResult> {
+  const {
+    mocks,
+    mocksUrl,
+    scenario: scenarioOption,
+    mode,
+    runtimeMode,
+    recordMode = false,
+    failOnMissingMock = false,
+    useGlobalFetch = true,
+    startDisabled = false,
+    mockDataPath = './mock-data',
+    proxy,
+    proxyBaseUrl,
+    proxyScenario,
+    config: userConfig = {},
+  } = options;
+
+  const resolvedMode = resolveMockifyerRuntimeMode({
+    configMode: (runtimeMode ?? mode ?? userConfig.runtimeMode) as MockifyerRuntimeMode | undefined,
+  });
+
+  if (resolvedMode === 'off') {
+    return { status: 'not_activated', instance: null };
+  }
+
+  // Capture the real network fetch once (before any patch / mocksUrl load) for HMR re-init.
+  if (useGlobalFetch || mocksUrl) {
+    rememberOriginalFetch();
+  }
+
+  const envScenario =
+    typeof process !== 'undefined' && process.env?.MOCKIFYER_SCENARIO
+      ? String(process.env.MOCKIFYER_SCENARIO).trim()
+      : '';
+  const activeScenario =
+    (scenarioOption && String(scenarioOption).trim()) ||
+    envScenario ||
+    userConfig.defaultScenario?.trim() ||
+    'default';
+
+  resetScenario();
+  setScenarioLaunchOverride(activeScenario);
+
+  const provider = new MemoryProvider({
+    options: {
+      defaultScenario: activeScenario,
+    },
+  });
+  provider.initialize();
+  provider.setActiveScenario(activeScenario);
+
+  if (mocks) {
+    applyFixturesToProvider(provider, mocks);
+  }
+
+  if (mocksUrl) {
+    const urls = Array.isArray(mocksUrl) ? mocksUrl : [mocksUrl];
+    // Load fixtures with the real network fetch before we patch globalThis.fetch
+    const loaded = await loadFixturesFromUrls(urls);
+    for (const batch of loaded) {
+      applyFixturesToProvider(provider, batch);
+    }
+  }
+
+  const effectiveRecordMode = recordMode || userConfig.recordMode === true;
+  const resolvedProxy =
+    proxy ??
+    (proxyBaseUrl
+      ? {
+          baseUrl: proxyBaseUrl,
+          scenario: proxyScenario ?? activeScenario,
+        }
+      : undefined) ??
+    userConfig.proxy;
+
+  if (effectiveRecordMode && !resolvedProxy) {
+    console.warn(
+      '[Mockifyer Web] recordMode=true without proxy: browser cannot persist to disk. ' +
+        'Use proxyBaseUrl (dashboard) to record, or preload fixtures for replay.'
+    );
+  }
+
+  const config: MockifyerConfig = {
+    mockDataPath,
+    failOnMissingMock,
+    useGlobalFetch,
+    ...userConfig,
+    // Keep memory provider + scenario wiring from web setup (userConfig must not wipe them)
+    recordMode: Boolean(effectiveRecordMode && resolvedProxy),
+    startDisabled: startDisabled || resolvedMode === 'manual',
+    defaultScenario: activeScenario,
+    runtimeMode: resolvedMode,
+    databaseProvider: {
+      type: 'memory',
+      options: {
+        defaultScenario: activeScenario,
+        ...(userConfig.databaseProvider?.options || {}),
+      },
+    },
+    // Memory fixtures are the source of truth on web — do not gate replay on disk allowlists
+    // unless the caller explicitly opts into domain-path rules.
+    domainPathRulesMode: userConfig.domainPathRulesMode ?? 'off',
+    initLog: {
+      headline:
+        userConfig.initLog?.headline ??
+        `Browser/Expo web · memory · scenario "${activeScenario}" · ${provider.size()} mock(s)`,
+    },
+  };
+
+  // Only set proxy when we have one — do not wipe `config.proxy` from userConfig with undefined.
+  if (resolvedProxy) {
+    config.proxy = {
+      ...resolvedProxy,
+      ...resolveWebProxyRecordOnMiss(resolvedProxy, effectiveRecordMode),
+    };
+  }
+
+  initializeScenario(config);
+
+  // Construct MockifyerClass with browser capabilities (no Node fs/path).
+  // Pass an already-seeded provider by assigning after construct via config fixtures is awkward
+  // because createProvider builds a fresh MemoryProvider — seed again from provider state:
+  const seededFixturesByScenario: Record<string, MockData[]> = {};
+  for (const name of provider.listScenarios()) {
+    provider.setActiveScenario(name);
+    seededFixturesByScenario[name] = provider.getAll();
+  }
+  provider.setActiveScenario(activeScenario);
+
+  config.databaseProvider = {
+    type: 'memory',
+    options: {
+      defaultScenario: activeScenario,
+      scenarioFixtures: seededFixturesByScenario,
+    },
+  };
+
+  const mockifyer = new MockifyerClass(config, nodeCapabilities);
+  const httpClient = mockifyer.getHTTPClient();
+
+  // Re-bind setScenario onto the live provider created inside MockifyerClass
+  const liveProvider = (mockifyer as unknown as { databaseProvider?: MemoryProvider }).databaseProvider;
+  const memoryProvider =
+    liveProvider instanceof MemoryProvider
+      ? liveProvider
+      : provider;
+
+  memoryProvider.setActiveScenario(activeScenario);
+
+  if (useGlobalFetch) {
+    patchGlobalFetch(mockifyer, httpClient, config);
+  }
+
+  const instance = attachInstanceMethods(httpClient, mockifyer, memoryProvider);
+  instance.setScenario(activeScenario);
+
+  return { status: 'active', instance };
+}
+
+/**
+ * Type guard for a successful {@link setupMockifyerForWeb} result.
+ */
+export function isMockifyerWebActive(
+  result: SetupMockifyerForWebResult
+): result is { readonly status: 'active'; readonly instance: MockifyerWebInstance } {
+  return result.status === 'active';
+}
+
+export { MemoryProvider, setScenarioLaunchOverride, getCurrentScenario, resetScenario };

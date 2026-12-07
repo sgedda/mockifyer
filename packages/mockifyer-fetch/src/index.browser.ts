@@ -3,8 +3,6 @@
  * Avoids statically loading Node built-ins by not re-exporting the full main index barrel.
  */
 
-// Re-export only essential types and browser-safe utilities from core
-// DO NOT use `export * from '@sgedda/mockifyer-core'` - it pulls in Node-dependent modules
 import type {
   MockifyerConfig,
   MockData,
@@ -30,9 +28,12 @@ export type {
 export {
   MemoryProvider,
   createProvider,
+  setScenarioLaunchOverride,
+  getCurrentScenario,
+  resetScenario,
+  getScenarioLaunchOverride,
 } from '@sgedda/mockifyer-core';
 
-// Re-export browser-safe fetch utilities
 export { FetchHTTPClient } from './clients/fetch-client';
 import { bodyInitForFetchResponse } from './utils/fetch-response-body';
 export { bodyInitForFetchResponse };
@@ -43,11 +44,19 @@ export {
   canUseDashboardCentralProxy,
 } from './utils/dashboard-redis-health';
 
-// Import MockifyerClass and browser capabilities
 import { MockifyerClass } from './mockifyer-class';
 import { nodeCapabilities } from './node-capabilities.browser';
+import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
 
-// MockifyerInstance interface
+export {
+  setupMockifyerForWeb,
+  isMockifyerWebActive,
+  type SetupMockifyerForWebOptions,
+  type SetupMockifyerForWebResult,
+  type MockifyerWebInstance,
+  type WebMockFixtures,
+} from './web';
+
 export interface MockifyerInstance extends HTTPClient {
   reloadMockData: (syncFromProject?: boolean) => Promise<void>;
   clearStaleCacheEntries: () => number;
@@ -65,16 +74,19 @@ export interface MockifyerInstance extends HTTPClient {
 
 /**
  * Setup Mockifyer for browser/web with in-memory provider.
- * 
+ *
+ * Prefer {@link setupMockifyerForWeb} when you need scenario-keyed fixtures,
+ * `mocksUrl` preload, or an explicit web-oriented API.
+ *
  * **Browser-specific constraints:**
  * - Only `memory` provider is supported (filesystem/redis/sqlite need Node.js)
- * - Preload fixtures via `databaseProvider.options.fixtures: MockData[]`
- * 
+ * - Preload fixtures via `databaseProvider.options.fixtures` or `scenarioFixtures`
+ *
  * @example
  * ```ts
  * import { setupMockifyer } from '@sgedda/mockifyer-fetch';
  * import rates from './mock-data/api.frankfurter.dev/v1/latest.json';
- * 
+ *
  * const mockifyer = setupMockifyer({
  *   mockDataPath: './mock-data',
  *   databaseProvider: {
@@ -90,53 +102,45 @@ export interface MockifyerInstance extends HTTPClient {
  * ```
  */
 export function setupMockifyer(config: MockifyerConfig): MockifyerInstance {
-  // Validate browser-safe config
   if (config.databaseProvider && config.databaseProvider.type && config.databaseProvider.type !== 'memory') {
     throw new Error(
       `[Mockifyer Browser] Provider '${config.databaseProvider.type}' requires Node.js (fs/path/crypto). ` +
-      `Use databaseProvider: { type: 'memory', options: { fixtures: [...] } } in browser builds.`
+        `Use databaseProvider: { type: 'memory', options: { fixtures: [...] } } in browser builds.`
     );
   }
 
   if (!config.databaseProvider) {
     console.warn(
       '[Mockifyer Browser] No databaseProvider configured. Falling back to memory provider. ' +
-      'Preload fixtures via databaseProvider: { type: "memory", options: { fixtures: [...] } }'
+        'Preload fixtures via databaseProvider: { type: "memory", options: { fixtures: [...] } } ' +
+        'or call setupMockifyerForWeb({ mocks: [...] }).'
     );
     config.databaseProvider = { type: 'memory', options: {} };
   }
 
-  // Create with browser capabilities (no Node fs/path/crypto)
   const mockifyer = new MockifyerClass(config, nodeCapabilities);
-  
-  // Get HTTP client
   const httpClient = mockifyer.getHTTPClient();
-  
-  // Patch global fetch if useGlobalFetch is true
+
   if (config.useGlobalFetch) {
-    const originalFetch = globalThis.fetch;
-    const mockifyerInstance = mockifyer;
-    
-    // Store original fetch on the http client so it can be used for unmocked requests
-    (httpClient as any)._originalFetch = originalFetch;
-    
-    globalThis.fetch = async function(input: string | Request | URL, init?: RequestInit): Promise<Response> {
-      if (!mockifyerInstance.isMockifyerEnabled()) {
-        return await originalFetch(input, init);
+    const originalFetch = globalThis.fetch.bind(globalThis);
+    (httpClient as { _originalFetch?: typeof fetch })._originalFetch = originalFetch;
+
+    globalThis.fetch = async function (
+      input: RequestInfo | URL,
+      init?: RequestInit
+    ): Promise<Response> {
+      if (!mockifyer.isMockifyerEnabled()) {
+        return originalFetch(input as RequestInfo, init);
       }
-      
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      const method = (init?.method || 'GET').toUpperCase();
-      
-      // Perform the request through mockifyer
+
+      const resolved = await resolvePatchedFetchRequest(input as RequestInfo | URL, init);
       const response = await httpClient.request({
-        method,
-        url,
-        headers: init?.headers as Record<string, string> || {},
-        data: init?.body,
+        method: resolved.method,
+        url: resolved.url,
+        headers: resolved.headers,
+        data: resolved.body,
       });
-      
-      // Convert mockifyer response to fetch Response (rebuild stream when present)
+
       return new Response(
         bodyInitForFetchResponse(response.status, response.data, {
           stream: response.mockifyerStoredStream,
@@ -145,15 +149,14 @@ export function setupMockifyer(config: MockifyerConfig): MockifyerInstance {
         {
           status: response.status,
           statusText: response.statusText || '',
-          headers: new Headers(response.headers || {})
+          headers: new Headers(response.headers || {}),
         }
       );
     };
   }
-  
-  // Return httpClient extended with mockifyer methods
-  const extendedClient = httpClient as any;
-  
+
+  const extendedClient = httpClient as MockifyerInstance;
+
   extendedClient.reloadMockData = (syncFromProject?: boolean) => mockifyer.reloadMockData(syncFromProject);
   extendedClient.clearStaleCacheEntries = () => mockifyer.clearStaleCacheEntries();
   extendedClient.clearAllMocks = () => mockifyer.clearAllMocks();
@@ -166,6 +169,6 @@ export function setupMockifyer(config: MockifyerConfig): MockifyerInstance {
   extendedClient.enableMockifyer = () => mockifyer.enableMockifyer();
   extendedClient.disableMockifyer = () => mockifyer.disableMockifyer();
   extendedClient.isMockifyerEnabled = () => mockifyer.isMockifyerEnabled();
-  
+
   return extendedClient;
 }

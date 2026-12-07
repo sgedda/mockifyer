@@ -32,7 +32,34 @@ const mockifyer = setupMockifyer({
 await mockifyer.get('https://api.frankfurter.dev/v1/latest');
 ```
 
-### 3. Use Mocks in Browser
+### 3. Use Mocks in Browser (recommended: `setupMockifyerForWeb`)
+
+```ts
+// app.ts (browser / Expo web PWA)
+import { setupMockifyerForWeb } from '@sgedda/mockifyer-fetch/web';
+import ratesFixture from './mock-data/default/api.frankfurter.dev/v1/GET_latest.json';
+import errorFixture from './mock-data/error/api.frankfurter.dev/v1/GET_latest.json';
+
+const { status, instance } = await setupMockifyerForWeb({
+  mocks: {
+    default: [ratesFixture],
+    error: [errorFixture],
+  },
+  scenario: 'default', // or MOCKIFYER_SCENARIO
+  mode: 'on',
+  failOnMissingMock: false, // unmatched → real network
+  useGlobalFetch: true,
+});
+
+if (status === 'active') {
+  instance.setScenario('error'); // switches in-memory fixture set
+}
+
+const response = await fetch('https://api.frankfurter.dev/v1/latest');
+console.log(await response.json());
+```
+
+### 3b. Low-level `setupMockifyer` (browser entry)
 
 Import the recorded JSON fixtures and preload them into the MemoryProvider:
 
@@ -50,6 +77,7 @@ const mockifyer = setupMockifyer({
     type: 'memory',
     options: {
       fixtures: [ratesFixture], // Preload from static JSON import
+      // or scenarioFixtures: { default: [...], error: [...] }
     },
   },
 });

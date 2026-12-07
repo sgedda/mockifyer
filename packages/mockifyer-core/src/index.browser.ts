@@ -122,6 +122,31 @@ export * from './providers/types';
 export * from './providers/memory-provider';
 export { MemoryProvider } from './providers/memory-provider';
 
+// In-memory scenario selection (launch override + MOCKIFYER_SCENARIO) — no fs/path
+export {
+  DEFAULT_SCENARIO,
+  SCRATCH_SCENARIO,
+  SCRATCH_SCENARIO_DEFAULT_TTL_SEC,
+  isValidScenarioName,
+  parseScenarioName,
+  assertNotReservedScenarioName,
+  isScratchScenario,
+  getScratchScenarioTtlSec,
+  scratchScenarioDisplayName,
+  setScenarioLaunchOverride,
+  getScenarioLaunchOverride,
+  isScenarioLaunchFromNativeArguments,
+  getCurrentScenario,
+  getScenarioFolderPath,
+  ensureScenarioFolder,
+  initializeScenario,
+  listScenarios,
+  createScenario,
+  saveScenarioConfig,
+  resetScenario,
+  checkRequestLimit,
+} from './utils/scenario.browser';
+
 import { DatabaseProvider, DatabaseProviderConfig } from './providers/types';
 import { MemoryProvider } from './providers/memory-provider';
 
@@ -145,15 +170,6 @@ export function createProvider(
 // Browser-safe stubs for initialization functions (Node versions are in date.ts/scenario.ts)
 export function initializeDateManipulation(_config?: any): void {
   // Browser: no-op (date manipulation requires fs access to scenario date configs)
-}
-
-export function initializeScenario(_config?: any): void {
-  // Browser: no-op (scenario initialization requires fs)
-}
-
-export function isScenarioLaunchFromNativeArguments(): boolean {
-  // Browser: no launch arguments
-  return false;
 }
 
 export function resolveMockifyerRequestIdForError(_context: any): string | undefined {
@@ -251,8 +267,34 @@ export function ensureOverrideGroupRuntimeForScenarioPath(_path: string, _option
   // Browser: no-op
 }
 
-export function checkRequestLimit(_path: string): { limitReached: boolean; error?: any } {
-  return { limitReached: false };
+/** Browser stub — hop id persistence is Node/Redis oriented. */
+export function resolvePersistedHopIds(_mock: any): { requestId?: string; parentRequestId?: string } {
+  return {};
+}
+
+/** Browser stub — no-op. */
+export function applyPersistedHopIds(_mock: any, _hopIds: any): void {
+  // Browser: no-op
+}
+
+/**
+ * Browser stub for mock file naming (no disk writes). Returns a stable virtual path.
+ */
+export function getMockFilePath(
+  mockData: { request?: { url?: string; method?: string } },
+  dateStr: string
+): { dir: string; filename: string } {
+  const method = (mockData?.request?.method || 'GET').toUpperCase();
+  let host = 'unknown';
+  try {
+    host = new URL(mockData?.request?.url || '').hostname || 'unknown';
+  } catch {
+    host = 'unknown';
+  }
+  return {
+    dir: host,
+    filename: `${method}_${dateStr}.json`,
+  };
 }
 
 // Export adoptStoredOutboundRequestId - used in mockifyer-class
