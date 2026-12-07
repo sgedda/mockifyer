@@ -947,6 +947,13 @@ npm run report        # Playwright HTML report`} language="bash" />
             {' — '}
             Detox / Maestro launch args and frozen dates
           </li>
+          <li>
+            <Link to="/guides/resfeber-e2e" className="text-primary hover:underline">
+              Testing a real travel app
+            </Link>
+            {' — '}
+            See also: a real-world app
+          </li>
         </ul>
       </section>
     </div>

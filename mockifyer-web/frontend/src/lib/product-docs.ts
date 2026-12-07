@@ -281,4 +281,5 @@ export const GUIDE_ITEMS: GuideItem[] = [
   { href: '/guides/react-native-without-msw', label: 'React Native: Handlers vs Recording' },
   { href: '/guides/browser-record-replay', label: 'Record and Replay HTTP in the Browser' },
   { href: '/guides/streaming', label: 'Mocking SSE and Streaming APIs' },
+  { href: '/guides/resfeber-e2e', label: 'Testing a Real Travel App Against Third-Party APIs' },
 ]

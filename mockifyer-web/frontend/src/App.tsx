@@ -33,6 +33,7 @@ const BrowserRecordReplay = lazy(() => import('./pages/guides/BrowserRecordRepla
 const MockifyerAtlas = lazy(() => import('./pages/guides/MockifyerAtlas'))
 const AtlasFromPlaywright = lazy(() => import('./pages/guides/AtlasFromPlaywright'))
 const Streaming = lazy(() => import('./pages/guides/Streaming'))
+const ResfeberE2E = lazy(() => import('./pages/guides/ResfeberE2E'))
 const MockDataGenerator = lazy(() => import('./pages/MockDataGenerator'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
@@ -120,6 +121,7 @@ function App() {
               <Route path="/guides/mockifyer-atlas" element={<MockifyerAtlas />} />
               <Route path="/guides/atlas-from-playwright" element={<AtlasFromPlaywright />} />
               <Route path="/guides/streaming" element={<Streaming />} />
+              <Route path="/guides/resfeber-e2e" element={<ResfeberE2E />} />
               
               {/* Redirects for removed pages */}
               <Route path="/playground" element={<Navigate to="/getting-started" replace />} />

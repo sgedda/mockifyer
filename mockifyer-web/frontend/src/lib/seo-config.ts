@@ -131,6 +131,12 @@ export const PAGE_SEO: Record<string, PageSeoConfig> = {
       'Record and replay SSE and chunked HTTP streams: tee on record, paced ReadableStream replay, drift caps, and dashboard chunk timelines.',
     path: '/guides/streaming',
   },
+  '/guides/resfeber-e2e': {
+    title: 'Testing a Real Travel App Against Third-Party APIs',
+    description:
+      'How Resfeber uses Mockifyer to test against 9 third-party APIs: record once, replay 6 scenarios, verify with Playwright, and keep Mockifyer out of production.',
+    path: '/guides/resfeber-e2e',
+  },
   '/features': {
     title: 'Mockifyer Features: Record, Replay, Scenarios',
     description:
