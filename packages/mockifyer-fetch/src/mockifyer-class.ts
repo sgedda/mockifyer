@@ -96,6 +96,7 @@ import {
   detectStreamKind,
   teeResponseBodyForRecording,
   type CapturedStreamRecording,
+  resolveSimilarMatchQueryBehavior,
 } from '@sgedda/mockifyer-core';
 
 import { mirrorProxyRecordingToClient } from './core-proxy';
@@ -691,8 +692,12 @@ export class MockifyerClass {
     }
 
     // Try similar match if enabled
-    if (this.config.useSimilarMatch) {
-      const similarMatches = await this.databaseProvider.findAllForSimilarMatch(request);
+    const queryBehavior = resolveSimilarMatchQueryBehavior(this.config.useSimilarMatch);
+    if (queryBehavior) {
+      const similarMatches = await this.databaseProvider.findAllForSimilarMatch(request, {
+        ignoreQueryParams: this.config.requestMatching?.ignoreQueryParams as Array<string | RegExp> | undefined,
+        queryParamsBehavior: queryBehavior,
+      });
       if (similarMatches && similarMatches.length > 0) {
         // Return first similar match
         return similarMatches[0];

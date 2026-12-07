@@ -3,7 +3,7 @@ import path from 'path';
 import { MockData, StoredRequest } from '../types';
 import { mockPassesThroughToRealApi } from '../utils/mock-passthrough';
 import { mockShouldBeIncludedInRequestMatch } from '../utils/mock-replay-mode';
-import { CachedMockData, generateRequestKey } from '../utils/mock-matcher';
+import { CachedMockData, generateRequestKey, filterIgnoredQueryParams } from '../utils/mock-matcher';
 import { isMockRecordingSidecarDir } from '../utils/mock-recording-sidecars';
 import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './types';
 import { getCurrentScenario, getScenarioFolderPath, ensureScenarioFolder, checkRequestLimit } from '../utils/scenario';
@@ -187,7 +187,13 @@ export class FilesystemProvider implements DatabaseProvider {
     return undefined;
   }
 
-  findAllForSimilarMatch(request: StoredRequest): CachedMockData[] {
+  findAllForSimilarMatch(
+    request: StoredRequest,
+    options?: { 
+      ignoreQueryParams?: Array<string | RegExp>;
+      queryParamsBehavior?: 'strict' | 'ignore';
+    }
+  ): CachedMockData[] {
     if (!this.fsAvailable || !fs.existsSync(this.mockDataPath)) {
       return [];
     }
@@ -198,6 +204,7 @@ export class FilesystemProvider implements DatabaseProvider {
     }
 
     const results: CachedMockData[] = [];
+    const queryBehavior = options?.queryParamsBehavior || 'strict';
 
     for (const filePath of this.getAllJsonFiles(scenarioPath)) {
       try {
@@ -215,36 +222,46 @@ export class FilesystemProvider implements DatabaseProvider {
               (mockData.request.method || 'GET').toUpperCase() === (request.method || 'GET').toUpperCase()) {
             if (!mockPassesThroughToRealApi(mockData)) {
               // Merge URL search params with request.queryParams
-              const requestQueryParams: Record<string, string> = {};
+              const rawRequestQueryParams: Record<string, string> = {};
               if (requestUrl.search) {
                 const urlParams = new URLSearchParams(requestUrl.search);
                 for (const [key, value] of urlParams.entries()) {
-                  requestQueryParams[key] = value;
+                  rawRequestQueryParams[key] = value;
                 }
               }
               if (request.queryParams) {
                 for (const [key, value] of Object.entries(request.queryParams)) {
                   if (value !== undefined && value !== null) {
-                    requestQueryParams[key] = String(value);
+                    rawRequestQueryParams[key] = String(value);
                   }
                 }
               }
               
+              // Apply ignoreQueryParams filter BEFORE conflict check
+              const requestQueryParams = queryBehavior === 'ignore' 
+                ? {} 
+                : filterIgnoredQueryParams(rawRequestQueryParams, options?.ignoreQueryParams);
+              
               // Merge mock URL search params with mock queryParams
-              const mockQueryParams: Record<string, string> = {};
+              const rawMockQueryParams: Record<string, string> = {};
               if (mockUrl.search) {
                 const urlParams = new URLSearchParams(mockUrl.search);
                 for (const [key, value] of urlParams.entries()) {
-                  mockQueryParams[key] = value;
+                  rawMockQueryParams[key] = value;
                 }
               }
               if (mockData.request.queryParams) {
                 for (const [key, value] of Object.entries(mockData.request.queryParams)) {
                   if (value !== undefined && value !== null) {
-                    mockQueryParams[key] = String(value);
+                    rawMockQueryParams[key] = String(value);
                   }
                 }
               }
+              
+              // Apply ignoreQueryParams filter BEFORE conflict check
+              const mockQueryParams = queryBehavior === 'ignore' 
+                ? {} 
+                : filterIgnoredQueryParams(rawMockQueryParams, options?.ignoreQueryParams);
               
               // Calculate query param match score
               let matchingParams = 0;

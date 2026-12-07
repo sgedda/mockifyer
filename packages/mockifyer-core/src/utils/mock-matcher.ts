@@ -20,8 +20,9 @@ export interface MockMatchingConfig {
   /**
    * Query parameter names to ignore when generating request keys and matching.
    * Params in this list are excluded from the matching key.
+   * Accepts exact names (case-insensitive), RegExp objects, or string regex form "/^utm_/i".
    */
-  ignoreQueryParams?: string[];
+  ignoreQueryParams?: Array<string | RegExp>;
   /**
    * When true, strip origin (protocol + host + port) from URLs before generating keys.
    * Same-origin and relative requests match by path + query regardless of origin.
@@ -94,11 +95,83 @@ export function graphQLQueryHashMatches(
 }
 
 /**
+ * Parse "/pattern/flags" string into RegExp, or return null if invalid format.
+ */
+function parseStringRegex(str: string): RegExp | null {
+  if (typeof str !== 'string') return null;
+  const match = str.match(/^\/(.+)\/([gimsuy]*)$/);
+  if (!match) return null;
+  try {
+    return new RegExp(match[1], match[2]);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Check if a query parameter name should be ignored based on the ignore list.
+ * Supports exact strings (case-insensitive), RegExp objects, and "/pattern/flags" string form.
+ */
+export function shouldIgnoreQueryParam(
+  paramName: string,
+  ignoreList?: Array<string | RegExp>
+): boolean {
+  if (!ignoreList || ignoreList.length === 0) return false;
+  const lowerParamName = paramName.toLowerCase();
+  
+  for (const pattern of ignoreList) {
+    if (typeof pattern === 'string') {
+      const regex = parseStringRegex(pattern);
+      if (regex) {
+        if (regex.test(paramName)) return true;
+      } else {
+        if (pattern.toLowerCase() === lowerParamName) return true;
+      }
+    } else if (pattern instanceof RegExp) {
+      if (pattern.test(paramName)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Resolve the query parameter behavior for similar match from the config.
+ * Returns 'strict' (query-aware), 'ignore' (path-only legacy), or null (similar match disabled).
+ */
+export function resolveSimilarMatchQueryBehavior(
+  useSimilarMatch?: boolean | { queryParams: 'strict' | 'ignore' }
+): 'strict' | 'ignore' | null {
+  if (!useSimilarMatch) return null;
+  if (useSimilarMatch === true) return 'strict';
+  if (typeof useSimilarMatch === 'object' && useSimilarMatch.queryParams) {
+    return useSimilarMatch.queryParams;
+  }
+  return 'strict';
+}
+
+/**
+ * Filter out ignored query parameters from a params object.
+ */
+export function filterIgnoredQueryParams(
+  params: Record<string, string>,
+  ignoreList?: Array<string | RegExp>
+): Record<string, string> {
+  if (!ignoreList || ignoreList.length === 0) return params;
+  const filtered: Record<string, string> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (!shouldIgnoreQueryParam(key, ignoreList)) {
+      filtered[key] = value;
+    }
+  }
+  return filtered;
+}
+
+/**
  * Generates a unique key for a request based on method, URL, query parameters, and body data
  */
 export function generateRequestKey(
   request: StoredRequest,
-  config?: { ignoreQueryParams?: string[]; originRelative?: boolean }
+  config?: { ignoreQueryParams?: Array<string | RegExp>; originRelative?: boolean }
 ): string {
   if (!request) {
     throw new Error('generateRequestKey: request is undefined or null');
@@ -148,13 +221,12 @@ export function generateRequestKey(
   
   // Normalize query params: merge URL search params with request.queryParams, apply filters, convert to strings, and sort
   let queryString = '';
-  const ignoreSet = new Set(config?.ignoreQueryParams || []);
   const normalizedParams: Record<string, string> = {};
   
   // First, add params from URL search (if any)
   if (urlSearchParams) {
     for (const [key, value] of urlSearchParams.entries()) {
-      if (!ignoreSet.has(key)) {
+      if (!shouldIgnoreQueryParam(key, config?.ignoreQueryParams)) {
         normalizedParams[key.toLowerCase()] = String(value);
       }
     }
@@ -163,7 +235,7 @@ export function generateRequestKey(
   // Then merge in request.queryParams (which take precedence)
   if (request.queryParams && Object.keys(request.queryParams).length > 0) {
     for (const [key, value] of Object.entries(request.queryParams)) {
-      if (value !== undefined && value !== null && !ignoreSet.has(key)) {
+      if (value !== undefined && value !== null && !shouldIgnoreQueryParam(key, config?.ignoreQueryParams)) {
         normalizedParams[key.toLowerCase()] = String(value);
       }
     }

@@ -24,7 +24,7 @@ function createFixture(url: string, delay?: number): MockData {
     response: {
       status: 200,
       headers: { 'content-type': 'application/json' },
-      data: { ok: true, url },
+      data: { ok: true, url, ...(delay ? { delay } : {}) },
     },
     timestamp: '2026-01-01T00:00:00.000Z',
     ...(delay ? { responseDelayMs: delay } : {}),
@@ -388,6 +388,208 @@ describe('Request Matching Gaps', () => {
       expect(response.status).toBe(200);
       const data = await response.json();
       expect(data.ok).toBe(true);
+    });
+  });
+
+  describe('Follow-up enhancements', () => {
+    it('should apply ignoreQueryParams BEFORE conflict check in similar match', async () => {
+      const { instance } = await setupMockifyerForWeb({
+        mocks: {
+          default: [
+            createFixture('http://localhost/api/data?id=1&utm_source=test', 100),
+          ],
+        },
+        failOnMissingMock: true,
+        useGlobalFetch: true,
+        config: {
+          useSimilarMatch: true,
+          requestMatching: {
+            ignoreQueryParams: ['utm_source'],
+          },
+        },
+      });
+
+      // Should match even though utm_source differs, because it's ignored
+      const response = await fetch('http://localhost/api/data?id=1&utm_source=different');
+      expect(response.status).toBe(200);
+    });
+
+    it('should match query params with exact string (case-insensitive)', async () => {
+      const { instance } = await setupMockifyerForWeb({
+        mocks: {
+          default: [
+            createFixture('http://localhost/api/test?a=1&Session_ID=xyz', 100),
+          ],
+        },
+        failOnMissingMock: true,
+        useGlobalFetch: true,
+        config: {
+          requestMatching: {
+            ignoreQueryParams: ['session_id'], // lowercase
+          },
+        },
+      });
+
+      // Should match even though Session_ID case differs
+      const response = await fetch('http://localhost/api/test?a=1&SESSION_ID=abc');
+      expect(response.status).toBe(200);
+    });
+
+    it('should match query params with RegExp pattern', async () => {
+      const { instance } = await setupMockifyerForWeb({
+        mocks: {
+          default: [
+            createFixture('http://localhost/api/test?a=1&utm_campaign=x&utm_medium=y', 100),
+          ],
+        },
+        failOnMissingMock: true,
+        useGlobalFetch: true,
+        config: {
+          requestMatching: {
+            ignoreQueryParams: [/^utm_/i],
+          },
+        },
+      });
+
+      // Should ignore all params starting with utm_
+      const response = await fetch('http://localhost/api/test?a=1&utm_campaign=z&utm_medium=w');
+      expect(response.status).toBe(200);
+    });
+
+    it('should match query params with string regex form "/^utm_/i"', async () => {
+      const { instance } = await setupMockifyerForWeb({
+        mocks: {
+          default: [
+            createFixture('http://localhost/api/test?a=1&UTM_SOURCE=x', 100),
+          ],
+        },
+        failOnMissingMock: true,
+        useGlobalFetch: true,
+        config: {
+          requestMatching: {
+            ignoreQueryParams: ['/^utm_/i'], // string form
+          },
+        },
+      });
+
+      // Should ignore UTM_SOURCE
+      const response = await fetch('http://localhost/api/test?a=1&UTM_SOURCE=y');
+      expect(response.status).toBe(200);
+    });
+
+    it('should combine regex patterns with similar match', async () => {
+      const { instance } = await setupMockifyerForWeb({
+        mocks: {
+          default: [
+            createFixture('http://localhost/api/data?id=1&_v=123&_t=456', 100),
+          ],
+        },
+        failOnMissingMock: true,
+        useGlobalFetch: true,
+        config: {
+          useSimilarMatch: true,
+          requestMatching: {
+            ignoreQueryParams: [/^_/], // ignore params starting with underscore
+          },
+        },
+      });
+
+      const response = await fetch('http://localhost/api/data?id=1&_v=789&_t=999');
+      expect(response.status).toBe(200);
+    });
+
+    it('should use query-aware strict matching by default (useSimilarMatch: true)', async () => {
+      const { instance } = await setupMockifyerForWeb({
+        mocks: {
+          default: [
+            createFixture('http://localhost/api/search?q=apple', 101),
+            createFixture('http://localhost/api/search?q=orange', 102),
+          ],
+        },
+        failOnMissingMock: true,
+        useGlobalFetch: true,
+        config: {
+          useSimilarMatch: true,
+        },
+      });
+
+      const response1 = await fetch('http://localhost/api/search?q=apple');
+      const data1 = await response1.json();
+      expect(data1.delay).toBe(101);
+
+      const response2 = await fetch('http://localhost/api/search?q=orange');
+      const data2 = await response2.json();
+      expect(data2.delay).toBe(102);
+    });
+
+    it('should use query-aware strict matching with { queryParams: "strict" }', async () => {
+      const { instance } = await setupMockifyerForWeb({
+        mocks: {
+          default: [
+            createFixture('http://localhost/api/search?q=apple', 101),
+            createFixture('http://localhost/api/search?q=orange', 102),
+          ],
+        },
+        failOnMissingMock: true,
+        useGlobalFetch: true,
+        config: {
+          useSimilarMatch: { queryParams: 'strict' },
+        },
+      });
+
+      const response1 = await fetch('http://localhost/api/search?q=apple');
+      const data1 = await response1.json();
+      expect(data1.delay).toBe(101);
+
+      const response2 = await fetch('http://localhost/api/search?q=orange');
+      const data2 = await response2.json();
+      expect(data2.delay).toBe(102);
+    });
+
+    it('should use path-only matching with { queryParams: "ignore" } (legacy)', async () => {
+      const { instance } = await setupMockifyerForWeb({
+        mocks: {
+          default: [
+            createFixture('http://localhost/api/search?q=apple', 101),
+          ],
+        },
+        failOnMissingMock: true,
+        useGlobalFetch: true,
+        config: {
+          useSimilarMatch: { queryParams: 'ignore' },
+        },
+      });
+
+      // Should match regardless of query params
+      const response = await fetch('http://localhost/api/search?q=orange');
+      expect(response.status).toBe(200);
+      const data = await response.json();
+      expect(data.delay).toBe(101); // Got the apple mock even though we asked for orange
+    });
+
+    it('should disable similar matching with useSimilarMatch: false', async () => {
+      const { instance } = await setupMockifyerForWeb({
+        mocks: {
+          default: [
+            createFixture('http://localhost/api/exact?id=1', 100),
+            createFixture('http://localhost/api/exact?id=2', 200),
+          ],
+        },
+        failOnMissingMock: true,
+        useGlobalFetch: true,
+        config: {
+          useSimilarMatch: false,
+        },
+      });
+
+      // With similar match disabled, we need exact match (including query params)
+      const response1 = await fetch('http://localhost/api/exact?id=1');
+      const data1 = await response1.json();
+      expect(data1.delay).toBe(100); // Got exact match
+
+      const response2 = await fetch('http://localhost/api/exact?id=2');
+      const data2 = await response2.json();
+      expect(data2.delay).toBe(200); // Got exact match
     });
   });
 });
