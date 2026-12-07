@@ -653,7 +653,7 @@ class MockifyerClass {
 
   private generateRequestKey(request: StoredRequest): string {
     return generateRequestKeyUtil(request, {
-      ignoreQueryParams: this.config.requestMatching?.ignoreQueryParams as Array<string | RegExp> | undefined,
+      ignoreQueryParams: this.config.requestMatching?.ignoreQueryParams,
       originRelative: this.config.requestMatching?.originRelative,
     });
   }

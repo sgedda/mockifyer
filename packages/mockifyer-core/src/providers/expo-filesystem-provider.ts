@@ -1,7 +1,7 @@
 import { MockData, StoredRequest, ENV_VARS } from '../types';
 import { mockPassesThroughToRealApi } from '../utils/mock-passthrough';
 import { mockShouldBeIncludedInRequestMatch } from '../utils/mock-replay-mode';
-import { CachedMockData, generateRequestKey } from '../utils/mock-matcher';
+import { CachedMockData, generateRequestKey, filterIgnoredQueryParams } from '../utils/mock-matcher';
 import { shouldExcludeUrl } from '../utils/url-exclusion';
 import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './types';
 import { logger } from '../utils/logger';
@@ -1027,7 +1027,13 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
     return undefined;
   }
 
-  async findAllForSimilarMatch(request: StoredRequest): Promise<CachedMockData[]> {
+  async findAllForSimilarMatch(
+    request: StoredRequest,
+    options?: { 
+      ignoreQueryParams?: Array<string | RegExp>;
+      queryParamsBehavior?: 'strict' | 'ignore';
+    }
+  ): Promise<CachedMockData[]> {
     // CRITICAL: Never try to match sync endpoint requests - they should never be mocked
     const requestUrl = request?.url || '';
     if (includesAnyMarker(requestUrl, SYNC_ENDPOINT_URL_MARKERS)) {
@@ -1039,6 +1045,8 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
     if (!requestPathMethod) {
       return [];
     }
+
+    const queryBehavior = options?.queryParamsBehavior || 'strict';
 
     // Check for file changes only if enough time has passed and index exists (catches Metro sync, external writes)
     const now = Date.now();
@@ -1054,7 +1062,12 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
     await this.loadOverrideGroupsForScenario();
     
     const results: CachedMockData[] = [];
-    const requestQueryParams = request.queryParams || {};
+    
+    // Apply ignoreQueryParams filter BEFORE conflict check
+    const rawRequestQueryParams = request.queryParams || {};
+    const requestQueryParams = queryBehavior === 'ignore' 
+      ? {} 
+      : filterIgnoredQueryParams(rawRequestQueryParams, options?.ignoreQueryParams);
 
     for (const file of index.filesForPathMethod(request)) {
       try {
@@ -1069,7 +1082,11 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
           filename: file,
           scenarioPath,
         })) {
-          const mockQueryParams = mockData.request.queryParams || {};
+          // Apply ignoreQueryParams filter BEFORE conflict check
+          const rawMockQueryParams = mockData.request.queryParams || {};
+          const mockQueryParams = queryBehavior === 'ignore' 
+            ? {} 
+            : filterIgnoredQueryParams(rawMockQueryParams, options?.ignoreQueryParams);
           
           // Calculate query param match score
           let matchingParams = 0;

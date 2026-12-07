@@ -1,7 +1,7 @@
 import { MockData, StoredRequest } from '../types';
 import { mockPassesThroughToRealApi } from '../utils/mock-passthrough';
 import { mockShouldBeIncludedInRequestMatch } from '../utils/mock-replay-mode';
-import { CachedMockData, generateRequestKey } from '../utils/mock-matcher';
+import { CachedMockData, generateRequestKey, filterIgnoredQueryParams } from '../utils/mock-matcher';
 import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './types';
 
 /**
@@ -228,10 +228,18 @@ export class SQLiteProvider implements DatabaseProvider {
     };
   }
 
-  findAllForSimilarMatch(request: StoredRequest): CachedMockData[] {
+  findAllForSimilarMatch(
+    request: StoredRequest,
+    options?: { 
+      ignoreQueryParams?: Array<string | RegExp>;
+      queryParamsBehavior?: 'strict' | 'ignore';
+    }
+  ): CachedMockData[] {
     if (!this.db) {
       return [];
     }
+
+    const queryBehavior = options?.queryParamsBehavior || 'strict';
 
     // Extract path from URL
     let requestPath: string | null = null;
@@ -254,20 +262,25 @@ export class SQLiteProvider implements DatabaseProvider {
     const rows = stmt.all(requestPath, method) as any[];
 
     // Merge URL search params with request.queryParams
-    const requestQueryParams: Record<string, string> = {};
+    const rawRequestQueryParams: Record<string, string> = {};
     if (requestUrl.search) {
       const urlParams = new URLSearchParams(requestUrl.search);
       for (const [key, value] of urlParams.entries()) {
-        requestQueryParams[key] = value;
+        rawRequestQueryParams[key] = value;
       }
     }
     if (request.queryParams) {
       for (const [key, value] of Object.entries(request.queryParams)) {
         if (value !== undefined && value !== null) {
-          requestQueryParams[key] = String(value);
+          rawRequestQueryParams[key] = String(value);
         }
       }
     }
+    
+    // Apply ignoreQueryParams filter BEFORE conflict check
+    const requestQueryParams = queryBehavior === 'ignore' 
+      ? {} 
+      : filterIgnoredQueryParams(rawRequestQueryParams, options?.ignoreQueryParams);
     
     return rows
       .map(row => {
@@ -300,13 +313,13 @@ export class SQLiteProvider implements DatabaseProvider {
         }
         
         // Merge mock URL search params with mock queryParams
-        const mockQueryParams: Record<string, string> = {};
+        const rawMockQueryParams: Record<string, string> = {};
         try {
           const mockUrl = new URL(cached.mockData.request.url);
           if (mockUrl.search) {
             const urlParams = new URLSearchParams(mockUrl.search);
             for (const [key, value] of urlParams.entries()) {
-              mockQueryParams[key] = value;
+              rawMockQueryParams[key] = value;
             }
           }
         } catch {
@@ -315,10 +328,15 @@ export class SQLiteProvider implements DatabaseProvider {
         if (cached.mockData.request.queryParams) {
           for (const [key, value] of Object.entries(cached.mockData.request.queryParams)) {
             if (value !== undefined && value !== null) {
-              mockQueryParams[key] = String(value);
+              rawMockQueryParams[key] = String(value);
             }
           }
         }
+        
+        // Apply ignoreQueryParams filter BEFORE conflict check
+        const mockQueryParams = queryBehavior === 'ignore' 
+          ? {} 
+          : filterIgnoredQueryParams(rawMockQueryParams, options?.ignoreQueryParams);
         
         // Check for conflicting params (same key, different value)
         for (const [key, value] of Object.entries(requestQueryParams)) {
@@ -333,13 +351,13 @@ export class SQLiteProvider implements DatabaseProvider {
       })
       .map(cached => {
         // Merge mock URL search params with mock queryParams (same as in filter)
-        const mockQueryParams: Record<string, string> = {};
+        const rawMockQueryParams: Record<string, string> = {};
         try {
           const mockUrl = new URL(cached.mockData.request.url);
           if (mockUrl.search) {
             const urlParams = new URLSearchParams(mockUrl.search);
             for (const [key, value] of urlParams.entries()) {
-              mockQueryParams[key] = value;
+              rawMockQueryParams[key] = value;
             }
           }
         } catch {
@@ -348,10 +366,15 @@ export class SQLiteProvider implements DatabaseProvider {
         if (cached.mockData.request.queryParams) {
           for (const [key, value] of Object.entries(cached.mockData.request.queryParams)) {
             if (value !== undefined && value !== null) {
-              mockQueryParams[key] = String(value);
+              rawMockQueryParams[key] = String(value);
             }
           }
         }
+        
+        // Apply same filter for scoring
+        const mockQueryParams = queryBehavior === 'ignore' 
+          ? {} 
+          : filterIgnoredQueryParams(rawMockQueryParams, options?.ignoreQueryParams);
         
         let matchingParams = 0;
         

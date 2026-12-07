@@ -227,8 +227,14 @@ export class HybridProvider implements DatabaseProvider {
   /**
    * Find all for similar match - delegate to device provider
    */
-  async findAllForSimilarMatch(request: StoredRequest): Promise<CachedMockData[]> {
-    return this.deviceProvider.findAllForSimilarMatch(request);
+  async findAllForSimilarMatch(
+    request: StoredRequest,
+    options?: { 
+      ignoreQueryParams?: Array<string | RegExp>;
+      queryParamsBehavior?: 'strict' | 'ignore';
+    }
+  ): Promise<CachedMockData[]> {
+    return this.deviceProvider.findAllForSimilarMatch(request, options);
   }
 
   /**
