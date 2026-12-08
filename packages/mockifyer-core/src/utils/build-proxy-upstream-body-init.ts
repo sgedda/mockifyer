@@ -6,6 +6,34 @@ export interface ProxyUpstreamBodyInit {
   headers: Record<string, string>;
 }
 
+// Lazy-load buffer module to avoid bundling issues
+let bufferModule: { Buffer: typeof Buffer } | null = null;
+let bufferLoadAttempted = false;
+
+function getBufferModule(): { Buffer: typeof Buffer } | null {
+  if (bufferLoadAttempted) {
+    return bufferModule;
+  }
+  bufferLoadAttempted = true;
+  
+  try {
+    // Try global Buffer first (Node.js / test environment)
+    if (typeof (globalThis as any).Buffer?.from === 'function') {
+      bufferModule = { Buffer: (globalThis as any).Buffer };
+      return bufferModule;
+    }
+    
+    // Fall back to require (for older Node or when global is unavailable)
+    // Use Function constructor to avoid esbuild treating this as a require in bundles
+    const tryRequire = new Function('moduleName', 'return require(moduleName);');
+    bufferModule = tryRequire('buffer') as { Buffer: typeof Buffer };
+    return bufferModule;
+  } catch {
+    // Buffer module not available (e.g. browser bundle without polyfill)
+    return null;
+  }
+}
+
 /**
  * Build the upstream fetch body and headers from a proxy envelope body value.
  * Dashboard / Node only — uses the `buffer` package, not the global `Buffer` binding.
@@ -28,9 +56,11 @@ export function buildProxyUpstreamBodyInit(
       return { body: body.data, headers: upstreamHeaders };
     }
     upstreamHeaders['content-type'] = body.contentType || 'application/octet-stream';
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { Buffer: BufferCtor } = require('buffer') as { Buffer: typeof Buffer };
-    return { body: BufferCtor.from(body.data, 'base64'), headers: upstreamHeaders };
+    const bufMod = getBufferModule();
+    if (!bufMod) {
+      throw new Error('[Mockifyer] Buffer module required for binary body but not available');
+    }
+    return { body: bufMod.Buffer.from(body.data, 'base64'), headers: upstreamHeaders };
   }
 
   if (typeof body === 'string') {

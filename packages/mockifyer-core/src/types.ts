@@ -254,6 +254,14 @@ export interface MockifyerConfig {
    * Set to empty array to disable all exclusions. */
   excludedUrls?: string[];
   /**
+   * URLs or URL patterns that bypass mocking/recording but still receive correlation headers
+   * (X-Mockifyer-Request-Id, X-Mockifyer-Client-Id) for parent-child trace linking.
+   * Useful for browser-to-function-to-API hops where the middle function should passthrough
+   * but still appear in the trace.
+   * Supports partial matches like excludedUrls.
+   */
+  passthroughUrls?: string[];
+  /**
    * Host-based (optional path-prefix) rules that turn off **recording** only.
    *
    * Requests still replay from existing mocks where applicable and still hit the real API on miss; responses are simply not persisted when they match any rule ({@link shouldExcludeRecording}).

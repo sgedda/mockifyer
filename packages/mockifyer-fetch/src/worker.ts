@@ -1,9 +1,8 @@
 /**
  * Cloudflare Workers / Pages Functions entry for `@sgedda/mockifyer-fetch`.
  *
- * This module must never import Node built-ins statically. It uses
- * `node:async_hooks` AsyncLocalStorage when `nodejs_compat` is available,
- * degrading gracefully with a warning when not.
+ * Static import of node:async_hooks works in bundled workerd (esbuild --conditions=workerd)
+ * when nodejs_compat is enabled. Gracefully degrades with a warning when not available.
  */
 
 import type { MockData } from '@sgedda/mockifyer-core';
@@ -11,6 +10,28 @@ import { MemoryProvider } from '@sgedda/mockifyer-core';
 import { setupMockifyerForWeb, type SetupMockifyerForWebOptions, type MockifyerWebInstance } from './web';
 import { bodyInitForFetchResponse } from './utils/fetch-response-body';
 import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
+
+// Lazy-load async_hooks to handle both bundled and unbundled scenarios
+let asyncHooksModule: typeof import('node:async_hooks') | null = null;
+let asyncHooksLoadAttempted = false;
+
+function loadAsyncHooks(): typeof import('node:async_hooks') | null {
+  if (asyncHooksLoadAttempted) {
+    return asyncHooksModule;
+  }
+  asyncHooksLoadAttempted = true;
+  
+  try {
+    // Use Function constructor to avoid esbuild treating this as a dynamic require
+    // in the bundle. At runtime, if nodejs_compat is enabled, this will work.
+    const tryRequire = new Function('moduleName', 'return require(moduleName);');
+    asyncHooksModule = tryRequire('node:async_hooks') as typeof import('node:async_hooks');
+    return asyncHooksModule;
+  } catch {
+    // nodejs_compat not enabled or module not available
+    return null;
+  }
+}
 
 /**
  * Sink destination for recorded mocks in a Worker/Pages Function.
@@ -95,10 +116,9 @@ function isNodejsCompatAvailable(): boolean {
     return alsAvailable;
   }
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const asyncHooks = require('node:async_hooks') as typeof import('node:async_hooks');
-    if (asyncHooks && typeof asyncHooks.AsyncLocalStorage === 'function') {
-      alsStore = new asyncHooks.AsyncLocalStorage<WorkerHopContext>() as ALS<WorkerHopContext>;
+    const ah = loadAsyncHooks();
+    if (ah && typeof ah.AsyncLocalStorage === 'function') {
+      alsStore = new ah.AsyncLocalStorage<WorkerHopContext>() as ALS<WorkerHopContext>;
       alsAvailable = true;
       return true;
     }
@@ -203,33 +223,38 @@ async function writeToKvSink(
 
 /**
  * Preload mocks from KV into MemoryProvider.
+ * 
+ * NOTE: This is currently a stub and NOT IMPLEMENTED.
+ * KV list() requires the full KV namespace binding with list capabilities.
+ * To use KV-backed mocks:
+ * 1. Store mocks via the sink mechanism (they're written on recording)
+ * 2. For preloading, implement your own KV list() iteration before setup
+ * 3. Pass the loaded mocks array to setupMockifyerForWeb options.mocks
+ * 
+ * @returns Empty array (preloading not implemented)
  */
 async function preloadMocksFromKv(
   binding: KVNamespace,
   scenario: string,
   prefix: string = 'mockifyer/'
 ): Promise<MockData[]> {
-  const mocks: MockData[] = [];
+  console.warn(
+    '[Mockifyer Worker] preloadMocksFromKv is not implemented. ' +
+    'To use KV mocks, load them before setup and pass to options.mocks.'
+  );
   
-  try {
-    // KV doesn't have a list method in the basic interface, so we'll use a simple approach
-    // In practice, you'd use KV list() with prefix filtering, but that requires the full KV API
-    // For now, return empty array - in real usage, the KV binding has list()
-    console.log(`[Mockifyer Worker] Would preload from KV: ${prefix}${scenario}/`);
-    
-    // If KV had list():
-    // const list = await binding.list({ prefix: `${prefix}${scenario}/` });
-    // for (const key of list.keys) {
-    //   const value = await binding.get(key.name);
-    //   if (value) {
-    //     mocks.push(JSON.parse(value));
-    //   }
-    // }
-  } catch (error) {
-    console.error('[Mockifyer Worker] KV preload error:', error);
-  }
+  // Stub implementation - would need KV list() API:
+  // const list = await binding.list({ prefix: `${prefix}${scenario}/` });
+  // const mocks: MockData[] = [];
+  // for (const key of list.keys) {
+  //   const value = await binding.get(key.name);
+  //   if (value) {
+  //     mocks.push(JSON.parse(value));
+  //   }
+  // }
+  // return mocks;
   
-  return mocks;
+  return [];
 }
 
 async function setupGlobalMockifyer(options: WithMockifyerOptions): Promise<MockifyerWebInstance> {

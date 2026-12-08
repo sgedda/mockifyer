@@ -91,6 +91,34 @@ function nodeFormDataPackageToSerialized(body: {
   };
 }
 
+// Lazy-load buffer module to avoid bundling issues
+let bufferModule: { Buffer: { isBuffer: (v: unknown) => boolean } } | null = null;
+let bufferLoadAttempted = false;
+
+function getBufferModule(): { Buffer: { isBuffer: (v: unknown) => boolean } } | null {
+  if (bufferLoadAttempted) {
+    return bufferModule;
+  }
+  bufferLoadAttempted = true;
+  
+  try {
+    // Try global Buffer first (Node.js / test environment)
+    if (typeof (globalThis as any).Buffer?.isBuffer === 'function') {
+      bufferModule = { Buffer: (globalThis as any).Buffer };
+      return bufferModule;
+    }
+    
+    // Fall back to require (for older Node or when global is unavailable)
+    // Use Function constructor to avoid esbuild treating this as a require in bundles
+    const tryRequire = new Function('moduleName', 'return require(moduleName);');
+    bufferModule = tryRequire('buffer') as { Buffer: { isBuffer: (v: unknown) => boolean } };
+    return bufferModule;
+  } catch {
+    // Buffer module not available (e.g. browser bundle without polyfill)
+    return null;
+  }
+}
+
 function serializeNodeBufferBody(
   body: unknown,
   headers?: Record<string, string>
@@ -99,11 +127,8 @@ function serializeNodeBufferBody(
     return undefined;
   }
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { Buffer: BufferCtor } = require('buffer') as {
-      Buffer: { isBuffer: (v: unknown) => boolean };
-    };
-    if (!BufferCtor?.isBuffer?.(body)) {
+    const bufMod = getBufferModule();
+    if (!bufMod?.Buffer?.isBuffer?.(body)) {
       return undefined;
     }
     return {

@@ -84,3 +84,30 @@ export function shouldBypassMockifyerForUrl(
   }
   return shouldExcludeUrl(rawUrl, excludedUrls);
 }
+
+/**
+ * When true, the URL should passthrough (no mocking/recording) but still receive
+ * correlation headers for trace linking.
+ * @param rawUrl The URL to check
+ * @param passthroughUrls Array of URL patterns for passthrough with correlation
+ * @param baseUrl Optional base URL for resolution
+ * @returns true if URL matches passthrough patterns
+ */
+export function shouldPassthroughWithCorrelation(
+  rawUrl: string | null | undefined,
+  passthroughUrls?: string[],
+  baseUrl?: string | null
+): boolean {
+  if (!rawUrl || !passthroughUrls || passthroughUrls.length === 0) {
+    return false;
+  }
+
+  const resolved = resolveOutboundUrl(rawUrl, baseUrl);
+  
+  const matchesPattern = (url: string | null | undefined) => {
+    if (!url) return false;
+    return passthroughUrls.some((pattern) => url.includes(pattern));
+  };
+
+  return matchesPattern(resolved) || matchesPattern(rawUrl);
+}

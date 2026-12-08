@@ -31,6 +31,7 @@ import {
   isUsableNodeLikePoolFs,
   type PoolResponseItem,
   shouldBypassMockifyerForUrl,
+  shouldPassthroughWithCorrelation,
   containsMockifyerSyncEndpointMarker,
   isMockifyerDashboardPlumbingApiUrl,
   resolveRecordingExclusions,
@@ -1007,7 +1008,21 @@ export class MockifyerClass {
         return config;
       }
 
+      // Check for passthrough with correlation first
+      const isPassthrough = shouldPassthroughWithCorrelation(url, this.config.passthroughUrls, this.config.baseUrl);
+      
       if (shouldBypassMockifyerForUrl(url, this.config.excludedUrls, this.config.baseUrl)) {
+        // For passthrough URLs, stamp correlation headers before bypassing
+        if (isPassthrough) {
+          await this.applyOutboundCorrelation(config);
+        }
+        (config as any).__mockifyer_bypass = true;
+        return config;
+      }
+      
+      // Also handle passthrough URLs that aren't in excludedUrls
+      if (isPassthrough) {
+        await this.applyOutboundCorrelation(config);
         (config as any).__mockifyer_bypass = true;
         return config;
       }
@@ -1866,11 +1881,18 @@ export class MockifyerClass {
       ? this.config.anonymizeQueryParams
       : defaultParamsToAnonymize;
     
+    // First, filter out ignored params (they shouldn't be in recordings at all)
+    const ignoreList = this.config.requestMatching?.ignoreQueryParams;
+    let processedParams = ignoreList && ignoreList.length > 0
+      ? filterIgnoredQueryParams(params, ignoreList)
+      : params;
+    
+    // Then anonymize sensitive params that remain
     if (paramsToAnonymize.length === 0) {
-      return params;
+      return processedParams;
     }
     
-    const anonymized = { ...params };
+    const anonymized = { ...processedParams };
     const lowerCaseParamsToAnonymize = paramsToAnonymize.map((p: string) => p.toLowerCase());
     
     Object.keys(anonymized).forEach(key => {
