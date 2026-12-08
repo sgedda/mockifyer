@@ -254,6 +254,14 @@ export interface MockifyerConfig {
    * Set to empty array to disable all exclusions. */
   excludedUrls?: string[];
   /**
+   * URLs or URL patterns that bypass mocking/recording but still receive correlation headers
+   * (X-Mockifyer-Request-Id, X-Mockifyer-Client-Id) for parent-child trace linking.
+   * Useful for browser-to-function-to-API hops where the middle function should passthrough
+   * but still appear in the trace.
+   * Supports partial matches like excludedUrls.
+   */
+  passthroughUrls?: string[];
+  /**
    * Host-based (optional path-prefix) rules that turn off **recording** only.
    *
    * Requests still replay from existing mocks where applicable and still hit the real API on miss; responses are simply not persisted when they match any rule ({@link shouldExcludeRecording}).
@@ -351,6 +359,11 @@ export interface MockifyerConfig {
      * Combined with defaults: key, api_key, apikey, token, access_token, password, secret, signature.
      */
     extraRedactQueryParams?: string[];
+    /**
+     * When true, emit verbose `[Mockifyer-NetworkLog]` / `[Worker Fetch]` console diagnostics.
+     * Off by default — no console noise in production.
+     */
+    debug?: boolean;
     /** In-process ring buffer for crash forensics (works without dashboard URL). */
     flightRecorder?: {
       enabled?: boolean;
@@ -502,7 +515,17 @@ export interface StoredResponseStream {
 
 export interface StoredResponse {
   status: number;
-  data: any;
+  /**
+   * Response payload. Prefer `data`; some recorded fixtures use {@link body} instead.
+   * Optional so body-only fixtures type-check. Runtime normalizes `body` → `data` when serving.
+   * Request-only stubs typically set `data: null` with `status: 0`.
+   */
+  data?: any;
+  /**
+   * Alternate recorded payload field (same semantics as {@link data}).
+   * Accepted for fixtures that were recorded with `response.body` instead of `response.data`.
+   */
+  body?: any;
   headers: Record<string, string>;
   /**
    * Optional recorded stream timeline. When present, fetch replay can emit a real

@@ -11,6 +11,7 @@
     "test:axios": "MOCKIFYER_MODE=on MOCKIFYER_RECORD=true npx ts-node tests/axios/axios-auto-mock.ts",
     "test:axios:local": "MOCKIFYER_MODE=on MOCKIFYER_RECORD=true npx ts-node tests/axios/axios-local-mock.ts",
     "test:fetch": "MOCKIFYER_MODE=on MOCKIFYER_RECORD=true npx ts-node tests/fetch/fetch-auto-mock.ts",
+    "test:workerd": "cd tests/workerd-test && node build.mjs && node test.mjs",
     "test:watch": "jest --watch",
     "tag:package": "node scripts/tag-package.mjs",
     "tag:package:dry": "node scripts/tag-package.mjs --dry-run",
@@ -46,7 +47,9 @@
     "playwright": "^1.65.1",
     "supertest": "^7.3.2",
     "ts-jest": "^29.2.6",
-    "typescript": "^5.3.3"
+    "typescript": "^5.3.3",
+    "workerd": "^1.20261207.1",
+    "wrangler": "^4.171.1"
   },
   "repository": {
     "type": "git",

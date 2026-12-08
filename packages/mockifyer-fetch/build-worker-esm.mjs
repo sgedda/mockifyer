@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+/**
+ * Build ESM version of worker.ts for workerd runtime.
+ * Uses esbuild to preserve static ESM imports (import from 'node:async_hooks')
+ * which are required for workerd - require() gets turned into __require shim.
+ */
+import * as esbuild from 'esbuild';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+// Plugin to alias als-loader.cjs to als-loader.esm.ts
+const alsLoaderPlugin = {
+  name: 'als-loader-esm',
+  setup(build) {
+    build.onResolve({ filter: /als-loader\.cjs/ }, (args) => ({
+      path: join(__dirname, 'src', 'als-loader.esm.ts'),
+    }));
+  },
+};
+
+await esbuild.build({
+  entryPoints: ['src/worker.ts'],
+  bundle: true,
+  format: 'esm',
+  platform: 'neutral',
+  external: ['node:*', '@sgedda/mockifyer-core'],
+  packages: 'external',
+  outfile: 'dist/worker.mjs',
+  target: 'es2020',
+  sourcemap: false,
+  plugins: [alsLoaderPlugin],
+});
+
+console.log('✓ Built dist/worker.mjs (ESM with static node:async_hooks import)');

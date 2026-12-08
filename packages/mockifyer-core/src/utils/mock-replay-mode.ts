@@ -182,7 +182,13 @@ export function buildMockDataAfterLiveCapture(
  * Checks the durable response shape instead of `responsePending` flag.
  */
 function mockHasCapturedBody(mockData: MockData): boolean {
-  return mockData.response.status !== 0 || mockData.response.data !== null;
+  const payload =
+    mockData.response.data !== undefined
+      ? mockData.response.data
+      : mockData.response.body !== undefined
+        ? mockData.response.body
+        : null;
+  return mockData.response.status !== 0 || payload !== null;
 }
 
 /**

@@ -92,7 +92,18 @@ export interface SetupMockifyerForWebOptions {
   proxy?: MockifyerConfig['proxy'];
   proxyBaseUrl?: string;
   proxyScenario?: string;
-  /** Extra Mockifyer config merged last (except provider / scenario wiring). */
+  /** Top-level passthrough URLs (also accepted in config.passthroughUrls). */
+  passthroughUrls?: string[];
+  /** Top-level request matching options (also accepted in config.requestMatching). */
+  requestMatching?: MockifyerConfig['requestMatching'];
+  /** Top-level network log options (also accepted in config.networkLog). */
+  networkLog?: MockifyerConfig['networkLog'];
+  /**
+   * Top-level client lane id (also accepted in config.clientId).
+   * When both are set, the top-level value wins.
+   */
+  clientId?: string;
+  /** Extra Mockifyer config merged last (except provider / scenario wiring). Top-level options take precedence over config. */
   config?: Partial<MockifyerConfig>;
 }
 
@@ -401,12 +412,26 @@ export async function setupMockifyerForWeb(
     );
   }
 
+  // Merge top-level options (passthroughUrls, requestMatching, networkLog, clientId) into config
+  // Top-level takes precedence over config (`??` so explicit empty arrays/values win)
+  const mergedUserConfig: Partial<MockifyerConfig> = {
+    ...userConfig,
+    passthroughUrls: options.passthroughUrls ?? userConfig.passthroughUrls,
+    requestMatching: options.requestMatching !== undefined
+      ? { ...(userConfig.requestMatching ?? {}), ...options.requestMatching }
+      : userConfig.requestMatching,
+    networkLog: options.networkLog !== undefined
+      ? { ...(userConfig.networkLog ?? {}), ...options.networkLog }
+      : userConfig.networkLog,
+    clientId: options.clientId ?? userConfig.clientId,
+  };
+
   const config: MockifyerConfig = {
     mockDataPath,
     failOnMissingMock,
     useGlobalFetch,
-    ...userConfig,
-    // Keep memory provider + scenario wiring from web setup (userConfig must not wipe them)
+    ...mergedUserConfig,
+    // Keep memory provider + scenario wiring from web setup (must not be wiped)
     recordMode: Boolean(effectiveRecordMode && resolvedProxy),
     startDisabled: startDisabled || resolvedMode === 'manual',
     defaultScenario: activeScenario,
@@ -415,15 +440,15 @@ export async function setupMockifyerForWeb(
       type: 'memory',
       options: {
         defaultScenario: activeScenario,
-        ...(userConfig.databaseProvider?.options || {}),
+        ...(mergedUserConfig.databaseProvider?.options || {}),
       },
     },
     // Memory fixtures are the source of truth on web — do not gate replay on disk allowlists
     // unless the caller explicitly opts into domain-path rules.
-    domainPathRulesMode: userConfig.domainPathRulesMode ?? 'off',
+    domainPathRulesMode: mergedUserConfig.domainPathRulesMode ?? 'off',
     initLog: {
       headline:
-        userConfig.initLog?.headline ??
+        mergedUserConfig.initLog?.headline ??
         `Browser/Expo web · memory · scenario "${activeScenario}" · ${provider.size()} mock(s)`,
     },
   };

@@ -219,6 +219,7 @@ Use **`@sgedda/mockifyer-fetch/worker`** for Cloudflare Workers and Pages Functi
 ### Requirements
 
 - **`nodejs_compat`** compatibility flag is **required** for AsyncLocalStorage-based correlation (automatic propagation of `x-mockifyer-request-id` and `x-mockifyer-client-id` from inbound requests to outbound fetch calls)
+- **Bundling**: Works with both unbundled (`wrangler dev`) and bundled (`esbuild --conditions=workerd`) Workers — `node:async_hooks` is loaded safely
 - Without `nodejs_compat`, the entry still works but logs a warning and correlation headers must be managed manually
 - Uses `MemoryProvider` only (no filesystem access)
 - Fixtures are preloaded into memory at startup
@@ -266,6 +267,76 @@ export const onRequest = withMockifyerPages(
 );
 ```
 
+#### Minimal Middleware Pattern
+
+For browser → Pages Function → upstream API flows where the function should **passthrough unmocked** but still appear in traces:
+
+```typescript
+// functions/_middleware.ts
+import { withMockifyerPages } from '@sgedda/mockifyer-fetch/worker';
+import mocks from '../fixtures/mocks.json';
+
+export const onRequest = withMockifyerPages(
+  (ctx) => ctx.next(), 
+  { 
+    mocks: { default: mocks }, 
+    scenario: 'default',
+    mode: 'on',
+    // Mark function's /api/* routes as passthrough with correlation
+    passthroughUrls: ['/api/'],
+  }
+);
+```
+
+Your function handlers stay on plain `fetch` — no app-specific glue. All hops (browser → function, function → API) link in the dashboard trace via `x-mockifyer-request-id` / `x-mockifyer-parent-request-id`.
+
+#### Tree-Shaking for Production
+
+To completely remove Mockifyer from production bundles (reduces from ~749 KB to ~49 B):
+
+```typescript
+// functions/_middleware.ts (tree-shaking friendly pattern)
+let h;
+export const onRequest = async (ctx) => {
+  if (__MOCKIFYER_DEV__) {
+    h ??= (await import('@sgedda/mockifyer-fetch/worker')).withMockifyerPages(
+      c => c.next(),
+      { 
+        mocks: { default: (await import('../fixtures/mocks.json')).default },
+        scenario: 'default',
+        passthroughUrls: ['/api/'],
+        requestMatching: { ignoreQueryParams: ['timestamp'] },
+        networkLog: { dashboardBaseUrl: 'https://...' }
+      }
+    );
+    return h(ctx);
+  }
+  return ctx.next();
+};
+```
+
+**Build configuration** (esbuild or wrangler):
+
+```javascript
+// esbuild.config.js
+export default {
+  define: {
+    __MOCKIFYER_DEV__: process.env.NODE_ENV === 'development' ? 'true' : 'false',
+  },
+};
+```
+
+```toml
+# wrangler.toml (for wrangler build/deploy)
+[env.production.define]
+__MOCKIFYER_DEV__ = "false"
+
+[env.development.define]
+__MOCKIFYER_DEV__ = "true"
+```
+
+The dead code eliminates the entire Mockifyer import and setup in production builds.
+
 ### Enable nodejs_compat
 
 Add to `wrangler.toml`:
@@ -273,6 +344,37 @@ Add to `wrangler.toml`:
 ```toml
 compatibility_flags = ["nodejs_compat"]
 ```
+
+### Configuration Options
+
+#### `passthroughUrls`
+
+URLs or URL patterns that bypass mocking/recording but still receive correlation headers for trace linking:
+
+```typescript
+{
+  passthroughUrls: ['/api/', 'example.com/health'],
+  // Browser → /api/users → upstream still links in traces
+}
+```
+
+Useful for browser-to-function-to-API hops where the middle function should passthrough but still appear in the dashboard trace.
+
+#### `requestMatching.ignoreQueryParams`
+
+Query parameters to exclude from request matching and from persisted fixtures (secrets won't leak):
+
+```typescript
+{
+  requestMatching: {
+    ignoreQueryParams: ['apiKey', 'apikey', 'token', /^utm_/i]
+  }
+}
+```
+
+Accepts exact names (case-insensitive), `RegExp` objects, or string regex form `"/^utm_/i"`. Ignored params are:
+- **Stripped before matching**: fixtures with `?city=NY&apiKey=secret` match `?city=NY&apiKey=different`
+- **Not persisted**: recordings save `?city=NY` only (no `apiKey` in the fixture)
 
 ### Correlation Headers
 

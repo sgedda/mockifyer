@@ -1,16 +1,23 @@
 /**
  * Cloudflare Workers / Pages Functions entry for `@sgedda/mockifyer-fetch`.
  *
- * This module must never import Node built-ins statically. It uses
- * `node:async_hooks` AsyncLocalStorage when `nodejs_compat` is available,
- * degrading gracefully with a warning when not.
+ * Static import of node:async_hooks works in bundled workerd (esbuild --conditions=workerd)
+ * when nodejs_compat is enabled. Gracefully degrades with a warning when not available.
  */
 
 import type { MockData } from '@sgedda/mockifyer-core';
-import { MemoryProvider } from '@sgedda/mockifyer-core';
+import { setHopContextProvider } from '@sgedda/mockifyer-core';
 import { setupMockifyerForWeb, type SetupMockifyerForWebOptions, type MockifyerWebInstance } from './web';
 import { bodyInitForFetchResponse } from './utils/fetch-response-body';
 import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
+
+// ALS loader: separate files for ESM (static import) and CJS (guarded require)
+// build-worker-esm.mjs aliases this to als-loader.esm.ts for the ESM build
+// tsc uses als-loader.cjs.ts for the CJS build (via tsconfig paths or default resolution)
+import { getAsyncLocalStorage, type AsyncLocalStorage } from './als-loader.cjs';
+
+let alsStore: AsyncLocalStorage<WorkerHopContext> | null = null;
+let alsAvailable: boolean | null = null;
 
 /**
  * Sink destination for recorded mocks in a Worker/Pages Function.
@@ -20,7 +27,12 @@ export type WorkerMockifyerSink =
   | { type: 'kv'; binding: KVNamespace; prefix?: string }
   | { type: 'r2'; bucket: R2Bucket; prefix?: string };
 
-export interface WithMockifyerOptions extends Omit<SetupMockifyerForWebOptions, 'useGlobalFetch'> {
+export interface WithMockifyerOptions extends Omit<SetupMockifyerForWebOptions, 'useGlobalFetch' | 'mocks'> {
+  /**
+   * Preloaded fixtures: a flat `MockData[]` for one scenario, or a
+   * `Record<scenarioName, MockData[]>` map.
+   */
+  mocks?: MockData[] | Record<string, MockData[]>;
   /**
    * Sink for recording mocks. When set, recorded mocks are sent to this destination
    * via `ctx.waitUntil`. HTTP sinks POST to the given URL (e.g. dashboard `/api/proxy`
@@ -75,41 +87,59 @@ interface R2Bucket {
 
 let globalMockifyerInstance: MockifyerWebInstance | null = null;
 let globalFetchPatched = false;
-let alsAvailable: boolean | null = null;
-let alsStore: ALS<WorkerHopContext> | null = null;
 let globalSinkConfig: WorkerMockifyerSink | null = null;
+/** Options passed to setup — source of truth for worker-side networkLog.debug etc. */
+let globalWorkerOptions: WithMockifyerOptions | null = null;
+
+function isWorkerNetworkLogDebug(): boolean {
+  return globalWorkerOptions?.networkLog?.debug === true;
+}
 
 interface WorkerHopContext {
-  clientId?: string;
+  inboundClientId?: string;
   requestId?: string;
   executionContext?: ExecutionContext | { waitUntil: (p: Promise<unknown>) => void };
 }
-
-type ALS<T> = {
-  getStore(): T | undefined;
-  run<R>(store: T, callback: () => R): R;
-};
 
 function isNodejsCompatAvailable(): boolean {
   if (alsAvailable !== null) {
     return alsAvailable;
   }
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const asyncHooks = require('node:async_hooks') as typeof import('node:async_hooks');
-    if (asyncHooks && typeof asyncHooks.AsyncLocalStorage === 'function') {
-      alsStore = new asyncHooks.AsyncLocalStorage<WorkerHopContext>() as ALS<WorkerHopContext>;
+    const ALS = getAsyncLocalStorage();
+    if (ALS && typeof ALS === 'function') {
+      alsStore = new ALS<WorkerHopContext>();
       alsAvailable = true;
+      
+      // Register hop context provider so network-log-browser can access waitUntil
+      try {
+        setHopContextProvider(() => {
+          const store = alsStore?.getStore();
+          if (!store) return undefined;
+          return {
+            inboundClientId: store.inboundClientId,
+            correlation: store.requestId
+              ? { requestId: store.requestId }
+              : undefined,
+            executionContext: store.executionContext,
+          };
+        });
+      } catch (providerError) {
+        console.error('[Mockifyer Worker] CRITICAL: Failed to register hop context provider:', providerError);
+        throw providerError;
+      }
+      
       return true;
     }
-  } catch {
+  } catch (err) {
+    console.error('[Mockifyer Worker] AsyncLocalStorage unavailable:', err);
     // nodejs_compat not available
   }
   alsAvailable = false;
   return false;
 }
 
-function getStore(): ALS<WorkerHopContext> | null {
+function getStore(): AsyncLocalStorage<WorkerHopContext> | null {
   if (!isNodejsCompatAvailable()) {
     return null;
   }
@@ -117,9 +147,9 @@ function getStore(): ALS<WorkerHopContext> | null {
 }
 
 function extractInboundCorrelationHeaders(request: Request): Omit<WorkerHopContext, 'executionContext'> {
-  const clientId = request.headers.get('x-mockifyer-client-id') ?? undefined;
+  const inboundClientId = request.headers.get('x-mockifyer-client-id') ?? undefined;
   const requestId = request.headers.get('x-mockifyer-request-id') ?? undefined;
-  return { clientId, requestId };
+  return { inboundClientId, requestId };
 }
 
 /**
@@ -203,39 +233,46 @@ async function writeToKvSink(
 
 /**
  * Preload mocks from KV into MemoryProvider.
+ * 
+ * NOTE: This is currently a stub and NOT IMPLEMENTED.
+ * KV list() requires the full KV namespace binding with list capabilities.
+ * To use KV-backed mocks:
+ * 1. Store mocks via the sink mechanism (they're written on recording)
+ * 2. For preloading, implement your own KV list() iteration before setup
+ * 3. Pass the loaded mocks array to setupMockifyerForWeb options.mocks
+ * 
+ * @returns Empty array (preloading not implemented)
  */
 async function preloadMocksFromKv(
   binding: KVNamespace,
   scenario: string,
   prefix: string = 'mockifyer/'
 ): Promise<MockData[]> {
-  const mocks: MockData[] = [];
+  console.warn(
+    '[Mockifyer Worker] preloadMocksFromKv is not implemented. ' +
+    'To use KV mocks, load them before setup and pass to options.mocks.'
+  );
   
-  try {
-    // KV doesn't have a list method in the basic interface, so we'll use a simple approach
-    // In practice, you'd use KV list() with prefix filtering, but that requires the full KV API
-    // For now, return empty array - in real usage, the KV binding has list()
-    console.log(`[Mockifyer Worker] Would preload from KV: ${prefix}${scenario}/`);
-    
-    // If KV had list():
-    // const list = await binding.list({ prefix: `${prefix}${scenario}/` });
-    // for (const key of list.keys) {
-    //   const value = await binding.get(key.name);
-    //   if (value) {
-    //     mocks.push(JSON.parse(value));
-    //   }
-    // }
-  } catch (error) {
-    console.error('[Mockifyer Worker] KV preload error:', error);
-  }
+  // Stub implementation - would need KV list() API:
+  // const list = await binding.list({ prefix: `${prefix}${scenario}/` });
+  // const mocks: MockData[] = [];
+  // for (const key of list.keys) {
+  //   const value = await binding.get(key.name);
+  //   if (value) {
+  //     mocks.push(JSON.parse(value));
+  //   }
+  // }
+  // return mocks;
   
-  return mocks;
+  return [];
 }
 
 async function setupGlobalMockifyer(options: WithMockifyerOptions): Promise<MockifyerWebInstance> {
   if (globalMockifyerInstance) {
     return globalMockifyerInstance;
   }
+
+  globalWorkerOptions = options;
 
   // Store sink config globally for access in recording hooks
   if (options.sink) {
@@ -324,8 +361,13 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
       return originalFetch(input as RequestInfo, init);
     }
 
+    const debug = isWorkerNetworkLogDebug();
+
     // Read correlation context from ALS if available
     const hopContext = store?.getStore();
+    if (debug && hopContext?.requestId && typeof input === 'string' && !input.startsWith('data:')) {
+      console.log('[Worker Fetch] ALS hop context:', JSON.stringify(hopContext));
+    }
 
     // Resolve the request (method, url, headers, body)
     const resolved = await resolvePatchedFetchRequest(input as RequestInfo | URL, init);
@@ -335,11 +377,14 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
     if (hopContext?.requestId && !resolved.headers['x-mockifyer-request-id']) {
       // Forward the inbound request ID so applyOutboundRequestCorrelation can treat it as parent
       resolved.headers['x-mockifyer-request-id'] = hopContext.requestId;
+      if (debug) {
+        console.log('[Worker Fetch] Set x-mockifyer-request-id from ALS:', hopContext.requestId);
+      }
     }
     
     // Propagate client ID if available
-    if (hopContext?.clientId && !resolved.headers['x-mockifyer-client-id']) {
-      resolved.headers['x-mockifyer-client-id'] = hopContext.clientId;
+    if (hopContext?.inboundClientId && !resolved.headers['x-mockifyer-client-id']) {
+      resolved.headers['x-mockifyer-client-id'] = hopContext.inboundClientId;
     }
 
     // Use the wrapped HTTP client (which will call applyOutboundRequestCorrelation)
@@ -411,7 +456,7 @@ export function withMockifyer<Env = unknown>(
 
     // Run handler inside ALS context if available
     const store = getStore();
-    if (store && (hopContext.clientId || hopContext.requestId)) {
+    if (store && (hopContext.inboundClientId || hopContext.requestId)) {
       return store.run(hopContext, () => handler(request, env, ctx));
     }
 
@@ -468,7 +513,7 @@ export function withMockifyerPages<Env = unknown>(
 
     // Run handler inside ALS context if available
     const store = getStore();
-    if (store && (hopContext.clientId || hopContext.requestId)) {
+    if (store && (hopContext.inboundClientId || hopContext.requestId)) {
       return store.run(hopContext, () => handler(context));
     }
 

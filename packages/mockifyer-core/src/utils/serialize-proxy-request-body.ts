@@ -91,6 +91,30 @@ function nodeFormDataPackageToSerialized(body: {
   };
 }
 
+// Lazy-load buffer module to avoid bundling issues
+let bufferModule: { Buffer: { isBuffer: (v: unknown) => boolean } } | null = null;
+let bufferLoadAttempted = false;
+
+function getBufferModule(): { Buffer: { isBuffer: (v: unknown) => boolean } } | null {
+  if (bufferLoadAttempted) {
+    return bufferModule;
+  }
+  bufferLoadAttempted = true;
+  
+  try {
+    // Use global Buffer (Node.js / test environment)
+    // Don't use eval/new Function (blocked in workerd) or dynamic require (not in ESM scope)
+    if (typeof (globalThis as any).Buffer?.isBuffer === 'function') {
+      bufferModule = { Buffer: (globalThis as any).Buffer };
+      return bufferModule;
+    }
+  } catch {
+    // Buffer not available
+  }
+  
+  return null;
+}
+
 function serializeNodeBufferBody(
   body: unknown,
   headers?: Record<string, string>
@@ -99,11 +123,8 @@ function serializeNodeBufferBody(
     return undefined;
   }
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { Buffer: BufferCtor } = require('buffer') as {
-      Buffer: { isBuffer: (v: unknown) => boolean };
-    };
-    if (!BufferCtor?.isBuffer?.(body)) {
+    const bufMod = getBufferModule();
+    if (!bufMod?.Buffer?.isBuffer?.(body)) {
       return undefined;
     }
     return {

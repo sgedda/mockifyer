@@ -6,7 +6,8 @@
  * the hop record so Atlas can rebuild a runnable request (curl).
  */
 export function outboundHeadersToRecord(
-  headers: unknown
+  headers: unknown,
+  stripMockifyerHeaders = false
 ): Record<string, string> | undefined {
   if (!headers || typeof headers !== 'object') {
     return undefined;
@@ -16,11 +17,19 @@ export function outboundHeadersToRecord(
   const put = (key: unknown, value: unknown): void => {
     const name = typeof key === 'string' ? key.trim() : '';
     if (!name || value == null) return;
+    
+    const lowerName = name.toLowerCase();
+    
+    // Strip x-mockifyer-* correlation headers when saving fixtures
+    if (stripMockifyerHeaders && lowerName.startsWith('x-mockifyer-')) {
+      return;
+    }
+    
     const text = Array.isArray(value)
       ? value.filter((v) => v != null).map((v) => String(v)).join(', ')
       : String(value);
     if (text.trim() === '') return;
-    out[name.toLowerCase()] = text;
+    out[lowerName] = text;
   };
 
   const bag = headers as Record<string, unknown> & {

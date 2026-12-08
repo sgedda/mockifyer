@@ -68,6 +68,11 @@ export interface MockifyerHopContext {
    * Downstream services POST correlated hops there so Atlas nests without include-trace.
    */
   atlasMetroStreamBaseUrl?: string;
+  /**
+   * Worker/Pages execution context with waitUntil for background network-log POSTs.
+   * Set by `@sgedda/mockifyer-fetch/worker` via {@link setHopContextProvider}.
+   */
+  executionContext?: { waitUntil: (promise: Promise<unknown>) => void };
 }
 
 /** AsyncLocalStorage scope for inbound HTTP → outbound chains (Node.js services). */
@@ -102,6 +107,28 @@ export function getActiveInboundClientId(): string | undefined {
 
 export function getActiveRequestCorrelation(): RequestCorrelationContext | undefined {
   return getActiveMockifyerHopContext()?.correlation;
+}
+
+/** Provider function for hop context (used by worker ALS, browser globals, etc.) */
+let hopContextProvider: (() => MockifyerHopContext | undefined) | null = null;
+
+/**
+ * Register a hop context provider (e.g. worker ALS store with executionContext.waitUntil).
+ * Called by worker entry to provide ALS context including waitUntil for network events.
+ */
+export function setHopContextProvider(provider: (() => MockifyerHopContext | undefined) | null): void {
+  hopContextProvider = provider;
+}
+
+/**
+ * Get hop context from registered provider (falls back to ALS).
+ * Used by network-log-browser.ts to access executionContext.waitUntil.
+ */
+export function getRegisteredHopContext(): MockifyerHopContext | undefined {
+  if (hopContextProvider) {
+    return hopContextProvider();
+  }
+  return getActiveMockifyerHopContext();
 }
 
 export function runWithMockifyerHopContext<T>(ctx: MockifyerHopContext | undefined, fn: () => T): T {

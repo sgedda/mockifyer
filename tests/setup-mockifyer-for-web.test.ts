@@ -281,6 +281,74 @@ describe('setupMockifyerForWeb', () => {
     expect(result.instance.isRecordMode()).toBe(true);
   });
 
+  it('lets explicit empty top-level passthroughUrls clear config.passthroughUrls', async () => {
+    const passthroughCalls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      passthroughCalls.push(url);
+      return new Response(JSON.stringify({ live: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    const result = await setupMockifyerForWeb({
+      mocks: [FIXTURE_OK],
+      scenario: 'default',
+      mode: 'on',
+      useGlobalFetch: true,
+      failOnMissingMock: true,
+      // Explicit empty must win over config (?? not ||)
+      passthroughUrls: [],
+      config: {
+        passthroughUrls: ['api.example.com'],
+      },
+    });
+
+    expect(result.status).toBe('active');
+    const response = await fetch('https://api.example.com/users/1');
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ id: 1, name: 'Alice' });
+    expect(passthroughCalls).toHaveLength(0);
+  });
+
+  it('promotes top-level clientId over config.clientId', async () => {
+    const result = await setupMockifyerForWeb({
+      mocks: [FIXTURE_OK],
+      scenario: 'default',
+      mode: 'on',
+      useGlobalFetch: true,
+      clientId: 'pages-lane',
+      config: {
+        clientId: 'config-lane',
+      },
+    });
+
+    expect(result.status).toBe('active');
+    if (!isMockifyerWebActive(result)) {
+      return;
+    }
+    expect(result.instance.getClientId()).toBe('pages-lane');
+  });
+
+  it('uses config.clientId when top-level clientId is omitted', async () => {
+    const result = await setupMockifyerForWeb({
+      mocks: [FIXTURE_OK],
+      scenario: 'default',
+      mode: 'on',
+      useGlobalFetch: true,
+      config: {
+        clientId: 'config-only-lane',
+      },
+    });
+
+    expect(result.status).toBe('active');
+    if (!isMockifyerWebActive(result)) {
+      return;
+    }
+    expect(result.instance.getClientId()).toBe('config-only-lane');
+  });
+
 });
 
 describe('resolveWebProxyRecordOnMiss', () => {

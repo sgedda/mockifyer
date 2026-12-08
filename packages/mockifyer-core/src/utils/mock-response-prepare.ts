@@ -65,7 +65,11 @@ export function prepareMockResponseBody(
   getNow: () => Date,
   options?: PrepareMockResponseOptions
 ): unknown {
+  // Normalize response.body to response.data for fixtures that use body field
   let data: unknown = mockData.response.data;
+  if (data === undefined && mockData.response.body !== undefined) {
+    data = mockData.response.body;
+  }
 
   if (arePoolRefsEnabled()) {
     const { root, wasJsonString } = normalizeResponseDataRootForPoolRefs(data);

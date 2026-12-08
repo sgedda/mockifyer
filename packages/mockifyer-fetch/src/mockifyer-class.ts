@@ -31,6 +31,7 @@ import {
   isUsableNodeLikePoolFs,
   type PoolResponseItem,
   shouldBypassMockifyerForUrl,
+  shouldPassthroughWithCorrelation,
   containsMockifyerSyncEndpointMarker,
   isMockifyerDashboardPlumbingApiUrl,
   resolveRecordingExclusions,
@@ -289,6 +290,22 @@ export class MockifyerClass {
     throw error;
   }
 
+  /** Strip x-mockifyer-* correlation headers from recorded fixtures. */
+  private stripMockifyerHeadersFromRecord(headers: unknown): Record<string, string> {
+    if (!headers || typeof headers !== 'object') {
+      return {};
+    }
+    
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(headers)) {
+      const lowerKey = key.toLowerCase();
+      if (!lowerKey.startsWith('x-mockifyer-')) {
+        out[key] = String(value ?? '');
+      }
+    }
+    return out;
+  }
+  
   /**
    * Serve stored mock body with optional `$pool` resolution from the local fixture pool.
    * Always passes `loadPoolResponse` — including React Native where Node `fs`/`path` are
@@ -316,7 +333,11 @@ export class MockifyerClass {
    * cannot load them (React Native). Tries database provider, then Metro.
    */
   private async warmPoolResponseCache(mockData: MockData): Promise<void> {
-    if (!arePoolRefsEnabled() || !containsPoolRefs(mockData.response?.data)) {
+    const responsePayload =
+      mockData.response?.data !== undefined
+        ? mockData.response.data
+        : mockData.response?.body;
+    if (!arePoolRefsEnabled() || !containsPoolRefs(responsePayload)) {
       return;
     }
     const fs = this.capabilities.getFs();
@@ -324,7 +345,7 @@ export class MockifyerClass {
       return;
     }
 
-    const ids = collectPoolRefIds(mockData.response.data);
+    const ids = collectPoolRefIds(responsePayload);
     for (const id of ids) {
       if (this.poolResponseCache.has(id)) {
         continue;
@@ -1007,7 +1028,27 @@ export class MockifyerClass {
         return config;
       }
 
+      // Check for passthrough with correlation first
+      const isPassthrough = shouldPassthroughWithCorrelation(url, this.config.passthroughUrls, this.config.baseUrl);
+      
       if (shouldBypassMockifyerForUrl(url, this.config.excludedUrls, this.config.baseUrl)) {
+        // For passthrough URLs, stamp correlation headers and stash for trace recording
+        if (isPassthrough) {
+          const correlation = await this.applyOutboundCorrelation(config);
+          this.stashRequestCorrelation(config, correlation);
+          (config as any).__mockifyer_passthrough = true;
+          (config as any).__mockifyer_startTime = Date.now();
+        }
+        (config as any).__mockifyer_bypass = true;
+        return config;
+      }
+      
+      // Also handle passthrough URLs that aren't in excludedUrls
+      if (isPassthrough) {
+        const correlation = await this.applyOutboundCorrelation(config);
+        this.stashRequestCorrelation(config, correlation);
+        (config as any).__mockifyer_passthrough = true;
+        (config as any).__mockifyer_startTime = Date.now();
         (config as any).__mockifyer_bypass = true;
         return config;
       }
@@ -1037,8 +1078,9 @@ export class MockifyerClass {
       
       const request: StoredRequest = {
         method: config.method || 'GET',
-        url: config.url || '',
-        headers: config.headers || {},
+        url: this.stripIgnoredQueryParamsFromUrl(config.url || ''),
+        // Strip x-mockifyer-* correlation headers from fixtures
+        headers: this.stripMockifyerHeadersFromRecord(config.headers || {}),
         data: config.data,
         queryParams: normalizedParams
       };
@@ -1224,7 +1266,33 @@ export class MockifyerClass {
     this.httpClient.interceptors.response.use(
       async (response: any) => {
         // CRITICAL: Check for skip flag FIRST
-        if ((response.config as any).__mockifyer_skip_save || (response.config as any).__mockifyer_bypass) {
+        if ((response.config as any).__mockifyer_skip_save) {
+          return response;
+        }
+        
+        // For passthrough requests, log the network event before returning
+        if ((response.config as any).__mockifyer_bypass) {
+          if ((response.config as any).__mockifyer_passthrough) {
+            const url = response.config?.url || (response as any).request?.responseURL || (response as any).url || '';
+            const reqUrl = this.resolveLoggedRequestUrl(response.config, url);
+            const reqMethod = (response.config?.method || 'GET').toUpperCase();
+            const startTime = (response.config as any).__mockifyer_startTime;
+            const durationMs = startTime ? Date.now() - startTime : undefined;
+            this.logNetworkEvent(
+              {
+                method: reqMethod,
+                url: reqUrl,
+                source: 'upstream',
+                status: response.status,
+                durationMs,
+                transport: this.usesDashboardProxy() ? 'proxy' : 'fetch',
+                requestBody: response.config?.data,
+                responseBody: response.data,
+              },
+              this.readRequestCorrelation(response.config),
+              response.config?.headers
+            );
+          }
           return response;
         }
 
@@ -1631,8 +1699,9 @@ export class MockifyerClass {
 
       const storedRequest: StoredRequest = {
         method: response.config?.method?.toUpperCase() || 'GET',
-        url: response.config?.url || '',
-        headers: this.anonymizeHeaders(response.config?.headers || {}),
+        url: this.stripIgnoredQueryParamsFromUrl(response.config?.url || ''),
+        // Strip x-mockifyer-* headers from recorded fixtures
+        headers: this.stripMockifyerHeadersFromRecord(this.anonymizeHeaders(response.config?.headers || {})),
         data: response.config?.data,
         queryParams: normalizedParamsForSave,
       };
@@ -1866,11 +1935,18 @@ export class MockifyerClass {
       ? this.config.anonymizeQueryParams
       : defaultParamsToAnonymize;
     
+    // First, filter out ignored params (they shouldn't be in recordings at all)
+    const ignoreList = this.config.requestMatching?.ignoreQueryParams;
+    let processedParams = ignoreList && ignoreList.length > 0
+      ? filterIgnoredQueryParams(params, ignoreList)
+      : params;
+    
+    // Then anonymize sensitive params that remain
     if (paramsToAnonymize.length === 0) {
-      return params;
+      return processedParams;
     }
     
-    const anonymized = { ...params };
+    const anonymized = { ...processedParams };
     const lowerCaseParamsToAnonymize = paramsToAnonymize.map((p: string) => p.toLowerCase());
     
     Object.keys(anonymized).forEach(key => {
@@ -1880,6 +1956,48 @@ export class MockifyerClass {
     });
     
     return anonymized;
+  }
+
+  private stripIgnoredQueryParamsFromUrl(url: string): string {
+    const ignoreList = this.config.requestMatching?.ignoreQueryParams;
+    if (!ignoreList || ignoreList.length === 0) {
+      return url;
+    }
+
+    const questionMarkIndex = url.indexOf('?');
+    if (questionMarkIndex === -1) {
+      return url;
+    }
+
+    const baseUrl = url.substring(0, questionMarkIndex);
+    const queryAndHash = url.substring(questionMarkIndex + 1);
+    const hashIndex = queryAndHash.indexOf('#');
+    const queryString = hashIndex !== -1 ? queryAndHash.substring(0, hashIndex) : queryAndHash;
+    const hashPart = hashIndex !== -1 ? queryAndHash.substring(hashIndex) : '';
+
+    if (!queryString) {
+      return baseUrl + hashPart;
+    }
+
+    const params = new URLSearchParams(queryString);
+    const paramsObject: Record<string, string> = {};
+    for (const [key, value] of params.entries()) {
+      paramsObject[key] = value;
+    }
+
+    const filteredParams = filterIgnoredQueryParams(paramsObject, ignoreList);
+    const keptEntries = Object.entries(filteredParams);
+    
+    if (keptEntries.length === 0) {
+      return baseUrl + hashPart;
+    }
+
+    const keptParams = new URLSearchParams();
+    for (const [key, value] of keptEntries) {
+      keptParams.append(key, value);
+    }
+
+    return baseUrl + '?' + keptParams.toString() + hashPart;
   }
 
   /**
