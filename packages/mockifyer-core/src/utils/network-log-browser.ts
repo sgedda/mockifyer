@@ -151,6 +151,11 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
   const fetchFn = getOriginalFetch();
   if (!fetchFn) return;
 
+  // Browsers reject keepalive with bodies over ~64 KiB
+  // Check serialized body size and disable keepalive if over 60 KiB threshold
+  const bodySizeBytes = new TextEncoder().encode(body).length;
+  const useKeepalive = bodySizeBytes < 60 * 1024;
+
   // Fire and forget
   void (async (): Promise<void> => {
     try {
@@ -158,7 +163,7 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body,
-        keepalive: true, // Avoid ERR_ABORTED on page unload
+        keepalive: useKeepalive, // Avoid ERR_ABORTED on page unload, but disable for large bodies
         // No signal - never abort the report POST
       });
     } catch {

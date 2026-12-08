@@ -275,8 +275,9 @@ export function setupMockifyer(config: MockifyerConfig): MockifyerInstance {
           method: method as any,
           headers: resolved.headers,
           params: params,
-          data: resolved.body
-        };
+          data: resolved.body,
+          signal: init?.signal || (input instanceof Request ? input.signal : undefined)
+        } as any;
         
         const response = await httpClient.request(requestConfig);
         

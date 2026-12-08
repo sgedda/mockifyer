@@ -113,6 +113,8 @@ import {
   resolveNetworkLogIncludeTraceOptions,
   resolveNetworkLogIncludeTraceOptionsAsync,
   getInlineTraceEnvelopeBusinessBody,
+  resolveSimilarMatchQueryBehavior,
+  filterIgnoredQueryParams,
   configureFlightRecorder,
   resolveFlightRecorderConfig,
   setFlightRecorderRuntimeContext,
@@ -732,7 +734,7 @@ class MockifyerClass {
 
     const requestKey = this.generateRequestKey(request);
     let exactMatch: CachedMockData | undefined;
-    let similarMatch: CachedMockData | undefined;
+    let similarCandidates: Array<CachedMockData & { matchScore: number; timestamp: string }> | undefined;
     
     // Read files one by one and check for matches (no cache structure)
     for (const filePath of files) {
@@ -835,7 +837,12 @@ class MockifyerClass {
         }
         
         // If no exact match yet and similar matching is enabled, check for similar match
-        if (!exactMatch && this.config.useSimilarMatch && !similarMatch) {
+        // No exact match, collect similar match candidates if enabled
+        if (!exactMatch && this.config.useSimilarMatch && !similarCandidates) {
+          similarCandidates = [];
+        }
+        
+        if (!exactMatch && this.config.useSimilarMatch && similarCandidates) {
           // Check if it's a GraphQL request - skip similar matching for GraphQL
           const isGraphQL = ['POST', 'PUT', 'PATCH'].includes((request.method || 'GET').toUpperCase()) &&
                            request.data &&
@@ -852,55 +859,15 @@ class MockifyerClass {
                            })();
           
           if (!isGraphQL) {
-            // Check if path and method match
             try {
               const requestUrl = new URL(request.url);
               const mockUrl = new URL(mockData.request.url);
               const requestPath = requestUrl.pathname;
               const mockPath = mockUrl.pathname;
+              const requestMethod = (request.method || 'GET').toUpperCase();
+              const mockMethod = (mockData.request.method || 'GET').toUpperCase();
               
-              if (mockPath === requestPath && 
-                  (mockData.request.method || 'GET').toUpperCase() === (request.method || 'GET').toUpperCase()) {
-                
-                // If ignoreAllQueryParams is set, skip query param checking entirely
-                if (this.config.similarMatchIgnoreAllQueryParams) {
-                  logger.debug('[Mockifyer] ✅ Ignoring all query params, using similar match (path and method only)');
-                } else if (this.config.similarMatchRequiredParams && this.config.similarMatchRequiredParams.length > 0) {
-                  // Check if required parameters match (if configured)
-                  const requestParams = request.queryParams || {};
-                  const mockParams = mockData.request.queryParams || {};
-                  
-                  logger.debug('[Mockifyer] Checking similarMatchRequiredParams:', {
-                    requiredParams: this.config.similarMatchRequiredParams,
-                    requestParams,
-                    mockParams,
-                    requestUrl: request.url,
-                    mockUrl: mockData.request.url
-                  });
-                  
-                  const allRequiredMatch = this.config.similarMatchRequiredParams.every(paramName => {
-                    const requestValue = requestParams[paramName];
-                    const mockValue = mockParams[paramName];
-                    const matches = requestValue === undefined && mockValue === undefined 
-                      ? true 
-                      : String(requestValue || '') === String(mockValue || '');
-                    
-                    logger.debug(`[Mockifyer] Param "${paramName}": request="${requestValue}" vs mock="${mockValue}" => ${matches ? 'MATCH' : 'NO MATCH'}`);
-                    
-                    return matches;
-                  });
-                  
-                  if (!allRequiredMatch) {
-                    logger.debug('[Mockifyer] ❌ Similar match rejected: required params do not match');
-                    continue; // Required parameter differs, skip this mock
-                  }
-                  
-                  logger.debug('[Mockifyer] ✅ All required params match, using similar match');
-                } else {
-                  // No query param restrictions - match on path and method only (default behavior)
-                  logger.debug('[Mockifyer] ✅ No query param restrictions (default), using similar match (path and method only, all query params ignored)');
-                }
-                
+              if (mockPath === requestPath && mockMethod === requestMethod) {
                 if (
                   mockShouldBeIncludedInRequestMatch(mockData, {
                     includePassthroughMocks,
@@ -908,11 +875,75 @@ class MockifyerClass {
                     scenarioPath,
                   })
                 ) {
-                  similarMatch = {
-                    mockData,
-                    filename,
-                    filePath
-                  };
+                  // Resolve query behavior from config
+                  const queryBehavior = resolveSimilarMatchQueryBehavior(this.config.useSimilarMatch);
+                  
+                  // Parse request query params
+                  const rawRequestQueryParams: Record<string, string> = {};
+                  if (requestUrl.search) {
+                    const urlParams = new URLSearchParams(requestUrl.search);
+                    for (const [key, value] of urlParams.entries()) {
+                      rawRequestQueryParams[key] = value;
+                    }
+                  }
+                  if (request.queryParams) {
+                    for (const [key, value] of Object.entries(request.queryParams)) {
+                      if (value !== undefined && value !== null) {
+                        rawRequestQueryParams[key] = String(value);
+                      }
+                    }
+                  }
+                  
+                  // Parse mock query params
+                  const rawMockQueryParams: Record<string, string> = {};
+                  if (mockUrl.search) {
+                    const urlParams = new URLSearchParams(mockUrl.search);
+                    for (const [key, value] of urlParams.entries()) {
+                      rawMockQueryParams[key] = value;
+                    }
+                  }
+                  if (mockData.request.queryParams) {
+                    for (const [key, value] of Object.entries(mockData.request.queryParams)) {
+                      if (value !== undefined && value !== null) {
+                        rawMockQueryParams[key] = String(value);
+                      }
+                    }
+                  }
+                  
+                  // Apply ignoreQueryParams filter BEFORE conflict check
+                  const requestQueryParams = queryBehavior === 'ignore' 
+                    ? {} 
+                    : filterIgnoredQueryParams(rawRequestQueryParams, this.config.requestMatching?.ignoreQueryParams);
+                  const mockQueryParams = queryBehavior === 'ignore' 
+                    ? {} 
+                    : filterIgnoredQueryParams(rawMockQueryParams, this.config.requestMatching?.ignoreQueryParams);
+                  
+                  // Calculate query param match score
+                  let matchingParams = 0;
+                  let conflictingParams = false;
+                  
+                  // Check for conflicting params (same key, different value)
+                  for (const [key, value] of Object.entries(requestQueryParams)) {
+                    if (key in mockQueryParams) {
+                      if (String(mockQueryParams[key]) === String(value)) {
+                        matchingParams++;
+                      } else {
+                        conflictingParams = true;
+                        break;
+                      }
+                    }
+                  }
+                  
+                  // Skip candidates with conflicting query params
+                  if (!conflictingParams) {
+                    similarCandidates.push({
+                      mockData,
+                      filename,
+                      filePath,
+                      matchScore: matchingParams,
+                      timestamp: mockData.timestamp
+                    });
+                  }
                 }
               }
             } catch (e) {
@@ -926,19 +957,33 @@ class MockifyerClass {
       }
     }
 
-    const result = exactMatch || similarMatch;
-    
-    if (result) {
-      if (exactMatch) {
-        logger.info(`[Mockifyer] Using exact mock match (from file) for ${requestKey}`);
-      } else {
-        logger.info(`[Mockifyer] Using similar mock match (from file) for ${requestKey}`);
-      }
-    } else {
-      logger.debug(`[Mockifyer] No mock found in ${files.length} files for: ${requestKey}`);
+    // If exact match found, return it
+    if (exactMatch) {
+      logger.info(`[Mockifyer] Using exact mock match (from file) for ${requestKey}`);
+      return exactMatch;
     }
-
-    return result;
+    
+    // If no exact match and we have similar candidates, sort and return best
+    if (similarCandidates && similarCandidates.length > 0) {
+      // Sort by match score (descending), then by timestamp (newest first)
+      similarCandidates.sort((a, b) => {
+        if (b.matchScore !== a.matchScore) {
+          return b.matchScore - a.matchScore;
+        }
+        return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+      });
+      
+      const bestMatch = similarCandidates[0];
+      logger.info(`[Mockifyer] Using similar mock match (from file) for ${requestKey} (score: ${bestMatch.matchScore})`);
+      return {
+        mockData: bestMatch.mockData,
+        filename: bestMatch.filename,
+        filePath: bestMatch.filePath
+      };
+    }
+    
+    logger.debug(`[Mockifyer] No mock found in ${files.length} files for: ${requestKey}`);
+    return undefined;
   }
 
   private loadMockData(): void {
