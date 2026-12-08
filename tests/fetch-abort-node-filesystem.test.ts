@@ -65,7 +65,7 @@ describe('Fetch abort signal (Node global patch with responseDelayMs)', () => {
       const files = fs.readdirSync(scratchDir, { recursive: true, withFileTypes: true });
       for (const file of files) {
         if (file.isFile() && file.name.endsWith('.json')) {
-          const fullPath = path.join(file.path || scratchDir, file.name);
+          const fullPath = path.join(file.parentPath, file.name);
           const mockData = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
           mockData.responseDelayMs = 500;
           fs.writeFileSync(fullPath, JSON.stringify(mockData, null, 2));
@@ -131,7 +131,7 @@ describe('Fetch abort signal (Node global patch with responseDelayMs)', () => {
       const files = fs.readdirSync(scratchDir, { recursive: true, withFileTypes: true });
       for (const file of files) {
         if (file.isFile() && file.name.endsWith('.json')) {
-          const fullPath = path.join(file.path || scratchDir, file.name);
+          const fullPath = path.join(file.parentPath, file.name);
           const mockData = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
           mockData.responseDelayMs = 500;
           fs.writeFileSync(fullPath, JSON.stringify(mockData, null, 2));
