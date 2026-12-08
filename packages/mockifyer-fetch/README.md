@@ -47,6 +47,76 @@ setupMockifyer({
 
 Axios `responseType: 'stream'` and `EventSource` patching are not included in this release.
 
+## Network Log & Dashboard Reporting
+
+Mockifyer automatically reports network events to the dashboard for observability. This works in **all environments** including browsers, Node.js, and React Native.
+
+### Configuration
+
+```typescript
+setupMockifyer({
+  mockDataPath: './mock-data',
+  recordMode: false,
+  useGlobalFetch: true,
+  networkLog: {
+    enabled: true,
+    dashboardBaseUrl: process.env.MOCKIFYER_DASHBOARD_URL, // Set in dev/test only
+    captureBodies: true,
+    // Additional query params to redact (case-insensitive)
+    // Defaults already include: key, api_key, apikey, token, access_token, password, secret, signature
+    extraRedactQueryParams: ['customSecret', 'privateKey'],
+  },
+});
+```
+
+### Security & Privacy
+
+- **Headers**: Sensitive headers (authorization, cookie, api keys) are automatically redacted
+- **Query params**: Common secret params (key, api_key, token, access_token, password, secret, signature) are redacted by default
+- **Request/response bodies**: Not sent unless `captureBodies: true`
+- **Custom redaction**: Add extra query param names via `extraRedactQueryParams`
+- **Original fetch**: Dashboard POSTs use the original unpatched fetch to avoid recursion
+- **Error swallowing**: Dashboard POST failures are silently ignored to never break your app
+
+### Browser-Specific Notes
+
+When running in browsers with in-memory providers or preloaded mock data:
+- **Configuration required**: Mock hits are reported ONLY when dashboard URL is configured
+- Set `networkLog.dashboardBaseUrl` to your dashboard URL **in dev/test environments only**
+- Do NOT hardcode a URL or use fallbacks (`|| 'http://localhost:3002'`) - that bakes URLs into production bundles
+- Alternative: `proxy.baseUrl` (no env vars - Expo/Metro don't inline `process.env` dynamic lookups)
+- No dashboard URL = no reporting (fully inert, no localhost default in production)
+- Uses `fetch` for POSTs (works in all modern browsers, full CORS support)
+- Reporting happens asynchronously on `setImmediate` / `setTimeout` to not delay responses
+
+**⚠️ Common mistakes:**
+- Forgetting to set dashboard URL in browser setups. Mocks will serve correctly, but no dashboard rows will appear.
+- Using `process.env[varName]` - dynamic env lookups don't get inlined by Expo/Metro. Use config instead.
+
+### Example with Dashboard
+
+```typescript
+import { setupMockifyerForWeb } from '@sgedda/mockifyer-fetch/web';
+import defaultMocks from './fixtures/default.json';
+
+await setupMockifyerForWeb({
+  mocks: { default: defaultMocks },
+  scenario: 'default',
+  mode: 'on',
+  useGlobalFetch: true,
+  networkLog: {
+    enabled: true,
+    dashboardBaseUrl: 'http://localhost:3002',
+    captureBodies: false, // Don't send bodies for security
+    extraRedactQueryParams: ['appKey', 'sessionToken'],
+  },
+});
+
+// Now all fetch calls (mock hits and misses) are reported to the dashboard
+const response = await fetch('https://api.example.com/data?key=secret123');
+// Dashboard will show this request with key=[REDACTED]
+```
+
 ## Browser & Expo Web Usage
 
 Use **`setupMockifyerForWeb`** (or the package `browser` entry) so Expo web / Vite never pull Node `fs`/`path`. Fixtures are preloaded into `MemoryProvider` (flat list or scenario-keyed map).
@@ -57,6 +127,7 @@ Use **`setupMockifyerForWeb`** (or the package `browser` entry) so Expo web / Vi
 - Fixtures must be preloaded via `mocks`, `mocksUrl`, or `databaseProvider.options.fixtures` / `scenarioFixtures`
 - Scenario selection matches RN semantics: `scenario` option, `instance.setScenario()`, or `MOCKIFYER_SCENARIO`
 - Status override / delay on fixtures (`statusOverride`, `responseDelayMs`) work on replay
+- **Network log reporting to dashboard works in browser** when `networkLog.dashboardBaseUrl` is configured
 
 ### Recommended: `setupMockifyerForWeb`
 
@@ -130,6 +201,10 @@ export default function App() {
       mode: 'on',
       failOnMissingMock: true,
       useGlobalFetch: true,
+      // Dashboard reporting (dev/test only - undefined in production is fine):
+      networkLog: {
+        dashboardBaseUrl: process.env.EXPO_PUBLIC_DASHBOARD_URL,
+      },
     });
   }, []);
 

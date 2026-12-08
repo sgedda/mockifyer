@@ -325,6 +325,11 @@ export interface MockifyerConfig {
      * Request bodies are included whenever include-trace is on (needed to replay the hop).
      */
     includeTraceBodies?: boolean;
+    /**
+     * Additional query param names to redact in network log events (case-insensitive).
+     * Combined with defaults: key, api_key, apikey, token, access_token, password, secret, signature.
+     */
+    extraRedactQueryParams?: string[];
     /** In-process ring buffer for crash forensics (works without dashboard URL). */
     flightRecorder?: {
       enabled?: boolean;
