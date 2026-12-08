@@ -346,8 +346,8 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
     }
     
     // Propagate client ID if available
-    if (hopContext?.clientId && !resolved.headers['x-mockifyer-client-id']) {
-      resolved.headers['x-mockifyer-client-id'] = hopContext.clientId;
+    if (hopContext?.inboundClientId && !resolved.headers['x-mockifyer-client-id']) {
+      resolved.headers['x-mockifyer-client-id'] = hopContext.inboundClientId;
     }
 
     // Use the wrapped HTTP client (which will call applyOutboundRequestCorrelation)
