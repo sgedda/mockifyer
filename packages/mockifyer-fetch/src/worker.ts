@@ -85,7 +85,7 @@ let globalFetchPatched = false;
 let globalSinkConfig: WorkerMockifyerSink | null = null;
 
 interface WorkerHopContext {
-  clientId?: string;
+  inboundClientId?: string;
   requestId?: string;
   executionContext?: ExecutionContext | { waitUntil: (p: Promise<unknown>) => void };
 }
@@ -116,9 +116,9 @@ function getStore(): AsyncLocalStorage<WorkerHopContext> | null {
 }
 
 function extractInboundCorrelationHeaders(request: Request): Omit<WorkerHopContext, 'executionContext'> {
-  const clientId = request.headers.get('x-mockifyer-client-id') ?? undefined;
+  const inboundClientId = request.headers.get('x-mockifyer-client-id') ?? undefined;
   const requestId = request.headers.get('x-mockifyer-request-id') ?? undefined;
-  return { clientId, requestId };
+  return { inboundClientId, requestId };
 }
 
 /**
@@ -419,7 +419,7 @@ export function withMockifyer<Env = unknown>(
 
     // Run handler inside ALS context if available
     const store = getStore();
-    if (store && (hopContext.clientId || hopContext.requestId)) {
+    if (store && (hopContext.inboundClientId || hopContext.requestId)) {
       return store.run(hopContext, () => handler(request, env, ctx));
     }
 
@@ -476,7 +476,7 @@ export function withMockifyerPages<Env = unknown>(
 
     // Run handler inside ALS context if available
     const store = getStore();
-    if (store && (hopContext.clientId || hopContext.requestId)) {
+    if (store && (hopContext.inboundClientId || hopContext.requestId)) {
       return store.run(hopContext, () => handler(context));
     }
 
