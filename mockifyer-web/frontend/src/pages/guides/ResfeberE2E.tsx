@@ -708,6 +708,197 @@ COUNT 'failOnMissingMock': 0`}
         </div>
       </section>
 
+      <section id="see-it-in-the-dashboard" className="mt-12">
+        <h2 className="text-3xl font-semibold tracking-tight mb-4">See it in the dashboard</h2>
+        <p className="text-muted-foreground mb-4">
+          Side-by-side clips of the Resfeber Expo web build (left) and Mockifyer dashboard (right).
+          Upstream values shown here come from recorded fixtures and passthrough mocks — not live
+          keyed APIs in these runs. These continue the record-then-replay workflow above.
+        </p>
+
+        <div className="space-y-8">
+          <Card>
+            <CardHeader>
+              <CardTitle>Tracing and hops</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                With Cloudflare Pages middleware (<a href="https://github.com/sgedda/mockifyer/pull/615" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">PR #615</a>),
+                the Pages Function&apos;s Open-Meteo call shows up as a <strong>child hop</strong> of the
+                browser&apos;s <code className="bg-muted px-1 rounded">/api/weather</code> request. The function
+                hop is mocked while <code className="bg-muted px-1 rounded">/api/weather</code> itself passes
+                through (lower-hop mocking). The clip walks Trace, Waterfall, Gantt, Journey, and Hops.
+              </p>
+              <video
+                controls
+                muted
+                loop
+                playsInline
+                preload="none"
+                poster="/images/guides/resfeber/istanbul-trace-hops-615_8410-poster.png"
+                className="w-full rounded border border-border"
+              >
+                <source src="/images/guides/resfeber/istanbul-trace-hops-615_8410.webm" type="video/webm" />
+                <source src="/images/guides/resfeber/istanbul-trace-hops-615_8410.mp4" type="video/mp4" />
+                Your browser does not support the video tag.
+              </video>
+              <p className="text-xs text-muted-foreground mt-2">
+                Browser <code className="bg-muted px-1 rounded">/api/weather</code> is <strong>Upstream</strong> (hits the Pages Function);
+                the function&apos;s open-meteo call is a linked child hop served as <strong>Mock</strong>. The Hops page
+                stays empty here — it currently lists proxy-recorded chains, not SDK/worker event chains.
+              </p>
+              <div className="mt-3 flex justify-center">
+                <ImageLightbox
+                  src="/images/guides/resfeber/istanbul-trace-hops-615_8410-waterfall.png"
+                  alt="Dashboard Waterfall view with browser /api/weather parent and mocked open-meteo child hop"
+                  className="rounded border border-border max-w-[600px]"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground text-center mt-2 italic">
+                Waterfall / Gantt: the parent browser bar may draw after its child when the browser emitter omits duration
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Flip and edit a mock</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Flip Frankfurter <code className="bg-muted px-1 rounded">/v1/latest</code> from Upstream to Replay,
+                then edit <code className="bg-muted px-1 rounded">rates.TRY</code> so the converter shows{' '}
+                <strong>100 TRY = 50.00 SEK</strong>. Also shows the Mocks tree and Form Editor.
+              </p>
+              <video
+                controls
+                muted
+                loop
+                playsInline
+                preload="none"
+                poster="/images/guides/resfeber/istanbul-flip-edit_ca49-poster.png"
+                className="w-full rounded border border-border"
+              >
+                <source src="/images/guides/resfeber/istanbul-flip-edit_ca49.webm" type="video/webm" />
+                <source src="/images/guides/resfeber/istanbul-flip-edit_ca49.mp4" type="video/mp4" />
+                Your browser does not support the video tag.
+              </video>
+              <p className="text-xs text-muted-foreground mt-2">
+                After the flip, the app still shows the recently recorded live rate until the edit — flipping to Mock
+                replays the stored body, it does not invent a new value. Needs the dashboard proxy (sqlite/redis), not
+                the filesystem provider alone.
+              </p>
+              <div className="mt-3 flex justify-center">
+                <ImageLightbox
+                  src="/images/guides/resfeber/istanbul-flip-edit_ca49-editor.png"
+                  alt="Mocks Form Editor with rates.TRY edited to 2 so 100 TRY equals 50 SEK"
+                  className="rounded border border-border max-w-[600px]"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Override and debug a value</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Override one field on a passthrough weather response (<code className="bg-muted px-1 rounded">current.temperatureC</code> → 34)
+                while the row stays <strong>Upstream</strong>, then walk through <code className="bg-muted px-1 rounded">explain-value</code>.
+              </p>
+              <video
+                controls
+                muted
+                loop
+                playsInline
+                preload="none"
+                poster="/images/guides/resfeber/istanbul-override-debug_284f-poster.png"
+                className="w-full rounded border border-border"
+              >
+                <source src="/images/guides/resfeber/istanbul-override-debug_284f.webm" type="video/webm" />
+                <source src="/images/guides/resfeber/istanbul-override-debug_284f.mp4" type="video/mp4" />
+                Your browser does not support the video tag.
+              </video>
+              <p className="text-xs text-muted-foreground mt-2">
+                The dashboard UI does not call <code className="bg-muted px-1 rounded">explain-value</code> itself — the
+                JSON in the clip is the API response, pretty-printed in a tab for the walkthrough. Lookup by requestId
+                can miss passthrough mocks (&quot;Mock file not found&quot;); lookup by path finds the{' '}
+                <code className="bg-muted px-1 rounded">field_override</code> with <code className="bg-muted px-1 rounded">effectiveValue: 34</code>.
+              </p>
+              <div className="mt-3 flex justify-center">
+                <ImageLightbox
+                  src="/images/guides/resfeber/istanbul-override-debug_284f-override.png"
+                  alt="Overrides page forcing temperatureC to 34 on a Live API / passthrough weather mock"
+                  className="rounded border border-border max-w-[600px]"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Scenarios</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Switch the header Scenario picker across showcase scenarios (with lane global fallback so the app
+                lane follows the picker): rain, weather-down (503), and rates-down (503). Zero live upstream calls
+                in these scenarios (<code className="bg-muted px-1 rounded">allowUpstream: false</code>).
+              </p>
+              <video
+                controls
+                muted
+                loop
+                playsInline
+                preload="none"
+                poster="/images/guides/resfeber/istanbul-scenarios_9a01-poster.png"
+                className="w-full rounded border border-border"
+              >
+                <source src="/images/guides/resfeber/istanbul-scenarios_9a01.webm" type="video/webm" />
+                <source src="/images/guides/resfeber/istanbul-scenarios_9a01.mp4" type="video/mp4" />
+                Your browser does not support the video tag.
+              </video>
+              <p className="text-xs text-muted-foreground mt-2">
+                The app pane is blank for the first few seconds while lane fallback is toggled. The weather-down
+                segment is longer because the app waits on its own retry/timeout. Values are curated showcase fixtures,
+                not a live Istanbul day.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Date control</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Date overrides shift forecast day labels relative to &quot;today&quot;, then Date Config pins a fixed
+                dashboard date (<code className="bg-muted px-1 rounded">2027-01-01</code>) so the forecast week moves again.
+              </p>
+              <video
+                controls
+                muted
+                loop
+                playsInline
+                preload="none"
+                poster="/images/guides/resfeber/istanbul-date_94ae-poster.png"
+                className="w-full rounded border border-border"
+              >
+                <source src="/images/guides/resfeber/istanbul-date_94ae.webm" type="video/webm" />
+                <source src="/images/guides/resfeber/istanbul-date_94ae.mp4" type="video/mp4" />
+                Your browser does not support the video tag.
+              </video>
+              <p className="text-xs text-muted-foreground mt-2">
+                Date Config does not reach the browser&apos;s own <code className="bg-muted px-1 rounded">Date</code> —
+                only date-overridden response fields move through the proxy. Local/home clock UI in the app still
+                shows real time.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
       <section id="recorded-assertions">
         <h2 className="text-3xl font-semibold tracking-tight mb-4">Recorded Assertions</h2>
         <p className="text-muted-foreground mb-4">
@@ -754,6 +945,31 @@ COUNT 'failOnMissingMock': 0`}
         <p className="text-muted-foreground mb-4">
           Resfeber runs 12 Playwright tests (6 scenarios + 6 guide-clip walkthroughs) against the Expo web build. Each test opens the scenario via URL query parameter (<code className="bg-muted px-1 rounded">?scenario=istanbul-rain</code>) and asserts the recorded values:
         </p>
+
+        <div className="mb-6">
+          <div className="mb-2 p-2 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded text-xs">
+            <span className="font-semibold text-sky-900 dark:text-sky-100">📹 12/12 passed — replay only</span>
+            <span className="text-sky-700 dark:text-sky-300 ml-2">— mock-mode web export, no keyed API hosts contacted</span>
+          </div>
+          <video
+            controls
+            muted
+            loop
+            playsInline
+            preload="none"
+            poster="/images/guides/resfeber/playwright-e2e-mocks_79c0-poster.png"
+            className="w-full rounded border border-border"
+          >
+            <source src="/images/guides/resfeber/playwright-e2e-mocks_79c0.webm" type="video/webm" />
+            <source src="/images/guides/resfeber/playwright-e2e-mocks_79c0.mp4" type="video/mp4" />
+            Your browser does not support the video tag.
+          </video>
+          <p className="text-xs text-muted-foreground mt-2">
+            Build + Playwright terminal segments are a real asciinema recording replayed at <strong>10× speed</strong> (labelled in the overlay);
+            the HTML report pan is real time. Suite asserts on the app UI against Mockifyer fixtures — no dashboard in this clip.
+            A deny-by-default proxy blocked Wikimedia image CDNs only; keyed API hosts contacted: none.
+          </p>
+        </div>
 
         <CodeBlock
           language="typescript"
@@ -923,7 +1139,9 @@ COUNT 'failOnMissingMock': 0`}
       <section id="maestro-flows">
         <h2 className="text-3xl font-semibold tracking-tight mb-4">Maestro Flows (Not Yet Verified)</h2>
         <p className="text-muted-foreground mb-4">
-          Resfeber includes 6 Maestro flow files (one per scenario) in <code className="bg-muted px-1 rounded">maestro/flows/</code>:
+          Resfeber includes 6 Maestro flow files (one per scenario) in <code className="bg-muted px-1 rounded">maestro/flows/</code>.
+          They are <strong>source-only for now</strong>: there is no recorded Maestro run on this guide because Resfeber
+          has no Android build yet and no emulator runner wired up. Only the Expo web build has been verified with Playwright.
         </p>
 
         <ul className="list-disc list-inside space-y-2 text-muted-foreground mb-4">
@@ -937,7 +1155,9 @@ COUNT 'failOnMissingMock': 0`}
 
         <div className="p-4 border border-amber-500/50 bg-amber-500/10 rounded-md">
           <p className="text-sm text-amber-900 dark:text-amber-200">
-            <strong>Note:</strong> These flows have not been run on an emulator as of 7 Dec 2026. The repository includes the flow definitions and a <code className="bg-muted px-1 rounded">package.json</code> script (<code className="bg-muted px-1 rounded">npm run e2e:maestro</code>), but there are no native test results to verify. Only the Expo web build has been tested with Playwright.
+            <strong>Note:</strong> Do not treat these YAML files as a passing native suite. A Maestro clip will need a
+            mockifyer-mode APK (or equivalent) plus a host that can run an Android emulator. Until then, the Playwright
+            clip above is the E2E-with-mocks story.
           </p>
         </div>
       </section>
