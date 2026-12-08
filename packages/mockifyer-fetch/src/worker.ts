@@ -7,8 +7,13 @@
  */
 
 import type { MockData } from '@sgedda/mockifyer-core';
-import { MemoryProvider } from '@sgedda/mockifyer-core';
-import { setupMockifyerForWeb, type SetupMockifyerForWebOptions, type MockifyerWebInstance } from './web';
+import { generateRequestKey, MemoryProvider } from '@sgedda/mockifyer-core';
+import {
+  setupMockifyerForWeb,
+  type SetupMockifyerForWebOptions,
+  type MockifyerWebInstance,
+  type WebMockFixtures,
+} from './web';
 import { bodyInitForFetchResponse } from './utils/fetch-response-body';
 import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
 
@@ -63,9 +68,20 @@ interface ExecutionContext {
   passThroughOnException(): void;
 }
 
+interface KVListKey {
+  name: string;
+}
+
+interface KVListResult {
+  keys: KVListKey[];
+  list_complete: boolean;
+  cursor?: string;
+}
+
 interface KVNamespace {
   get(key: string): Promise<string | null>;
   put(key: string, value: string): Promise<void>;
+  list?(options?: { prefix?: string; cursor?: string }): Promise<KVListResult>;
 }
 
 interface R2Bucket {
@@ -74,10 +90,23 @@ interface R2Bucket {
 }
 
 let globalMockifyerInstance: MockifyerWebInstance | null = null;
+let globalSetupPromise: Promise<MockifyerWebInstance | null> | null = null;
 let globalFetchPatched = false;
+let unpatchedFetch: typeof fetch | null = null;
 let alsAvailable: boolean | null = null;
 let alsStore: ALS<WorkerHopContext> | null = null;
 let globalSinkConfig: WorkerMockifyerSink | null = null;
+let warnedUnimplementedR2 = false;
+
+/** In-flight request contexts. Sink writes call `waitUntil` on one of these when ALS is unavailable. */
+const activeExecutionContexts: WaitUntilHost[] = [];
+
+/** Stop a missing or stuck KV cursor from paging forever on startup. */
+const MAX_KV_PRELOAD_PAGES = 50;
+
+interface WaitUntilHost {
+  waitUntil(promise: Promise<unknown>): void;
+}
 
 interface WorkerHopContext {
   clientId?: string;
@@ -123,51 +152,86 @@ function extractInboundCorrelationHeaders(request: Request): Omit<WorkerHopConte
 }
 
 /**
- * Generate a hash for a mock (simple implementation for KV key generation).
+ * KV object key for a recording. Includes the full request key (method, URL, and
+ * POST/PUT/PATCH body) so two GraphQL operations to the same URL do not overwrite.
  */
 function generateMockHash(mock: MockData): string {
-  const key = `${mock.request.method}-${mock.request.url}`;
-  let hash = 0;
+  const key = generateRequestKey(mock.request);
+  // Two independent 32-bit FNV-1a passes. The input is the full request key,
+  // including the body, so same-URL POSTs do not share a KV object.
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5 ^ key.length;
   for (let i = 0; i < key.length; i++) {
-    const char = key.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash;
+    const code = key.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= code;
+    h2 = Math.imul(h2, 0x01000193);
   }
-  return Math.abs(hash).toString(36);
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+
+function networkFetch(): typeof fetch {
+  return unpatchedFetch ?? globalThis.fetch.bind(globalThis);
+}
+
+function requestUrl(input: RequestInfo | URL): string {
+  if (typeof input === 'string') {
+    return input;
+  }
+  if (typeof URL !== 'undefined' && input instanceof URL) {
+    return input.toString();
+  }
+  return (input as Request).url;
+}
+
+function isHttpSinkRequest(url: string): boolean {
+  return globalSinkConfig?.type === 'http' && url === globalSinkConfig.url;
 }
 
 /**
- * Send a recorded mock to HTTP sink via ctx.waitUntil.
+ * Keep the sink write alive after the handler returns a Response.
+ * Workers cancel floating promises that were not passed to `ctx.waitUntil`.
+ * AsyncLocalStorage is not required: the in-flight request context is enough,
+ * and `require('node:async_hooks')` is not defined in the Workers module runtime.
+ */
+function scheduleSinkWork(work: Promise<void>): void {
+  const alsContext = getStore()?.getStore()?.executionContext;
+  const ctx = alsContext ?? activeExecutionContexts[activeExecutionContexts.length - 1];
+  if (ctx) {
+    try {
+      ctx.waitUntil(work);
+      return;
+    } catch (error) {
+      console.error('[Mockifyer Worker] ctx.waitUntil failed; sink write may be cancelled:', error);
+    }
+  }
+  void work;
+}
+
+/**
+ * POST a recorded mock to an HTTP sink. Uses the fetch captured before the
+ * global patch so the ingest call is not recorded again.
  */
 async function sendToHttpSink(
   mock: MockData,
-  sink: { type: 'http'; url: string; headers?: Record<string, string> },
-  ctx?: ExecutionContext | { waitUntil: (p: Promise<unknown>) => void }
+  sink: { type: 'http'; url: string; headers?: Record<string, string> }
 ): Promise<void> {
-  const promise = (async () => {
-    try {
-      const response = await fetch(sink.url, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...sink.headers,
-        },
-        body: JSON.stringify(mock),
-      });
-      
-      if (!response.ok) {
-        console.error(`[Mockifyer Worker] HTTP sink failed: ${response.status}`);
-      }
-    } catch (error) {
-      console.error('[Mockifyer Worker] HTTP sink error:', error);
-    }
-  })();
+  try {
+    const response = await networkFetch()(sink.url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...sink.headers,
+      },
+      body: JSON.stringify(mock),
+    });
 
-  if (ctx?.waitUntil) {
-    ctx.waitUntil(promise);
-  } else {
-    // Fallback: await directly (not recommended in production)
-    await promise;
+    if (!response.ok) {
+      console.error(`[Mockifyer Worker] HTTP sink failed: ${response.status}`);
+    }
+  } catch (error) {
+    console.error('[Mockifyer Worker] HTTP sink error:', error);
   }
 }
 
@@ -177,27 +241,17 @@ async function sendToHttpSink(
 async function writeToKvSink(
   mock: MockData,
   sink: { type: 'kv'; binding: KVNamespace; prefix?: string },
-  scenario: string,
-  ctx?: ExecutionContext | { waitUntil: (p: Promise<unknown>) => void }
+  scenario: string
 ): Promise<void> {
-  const promise = (async () => {
-    try {
-      const hash = generateMockHash(mock);
-      const prefix = sink.prefix || 'mockifyer/';
-      const key = `${prefix}${scenario}/${hash}`;
-      
-      await sink.binding.put(key, JSON.stringify(mock));
-      console.log(`[Mockifyer Worker] Wrote mock to KV: ${key}`);
-    } catch (error) {
-      console.error('[Mockifyer Worker] KV sink error:', error);
-    }
-  })();
+  try {
+    const hash = generateMockHash(mock);
+    const prefix = sink.prefix || 'mockifyer/';
+    const key = `${prefix}${scenario}/${hash}`;
 
-  if (ctx?.waitUntil) {
-    ctx.waitUntil(promise);
-  } else {
-    // Fallback: await directly
-    await promise;
+    await sink.binding.put(key, JSON.stringify(mock));
+    console.log(`[Mockifyer Worker] Wrote mock to KV: ${key}`);
+  } catch (error) {
+    console.error('[Mockifyer Worker] KV sink error:', error);
   }
 }
 
@@ -209,53 +263,146 @@ async function preloadMocksFromKv(
   scenario: string,
   prefix: string = 'mockifyer/'
 ): Promise<MockData[]> {
+  if (typeof binding.list !== 'function') {
+    console.warn(
+      `[Mockifyer Worker] KV binding has no list(); mocks under ${prefix}${scenario}/ will not be preloaded.`
+    );
+    return [];
+  }
+
   const mocks: MockData[] = [];
-  
+  const prefixKey = `${prefix}${scenario}/`;
+  let cursor: string | undefined;
+  let pages = 0;
+
   try {
-    // KV doesn't have a list method in the basic interface, so we'll use a simple approach
-    // In practice, you'd use KV list() with prefix filtering, but that requires the full KV API
-    // For now, return empty array - in real usage, the KV binding has list()
-    console.log(`[Mockifyer Worker] Would preload from KV: ${prefix}${scenario}/`);
-    
-    // If KV had list():
-    // const list = await binding.list({ prefix: `${prefix}${scenario}/` });
-    // for (const key of list.keys) {
-    //   const value = await binding.get(key.name);
-    //   if (value) {
-    //     mocks.push(JSON.parse(value));
-    //   }
-    // }
+    do {
+      const page = await binding.list({ prefix: prefixKey, cursor });
+      pages += 1;
+      for (const key of page.keys ?? []) {
+        if (!key?.name) {
+          continue;
+        }
+        const value = await binding.get(key.name);
+        if (!value) {
+          continue;
+        }
+        try {
+          const parsed = JSON.parse(value) as MockData;
+          if (parsed?.request) {
+            mocks.push(parsed);
+          }
+        } catch (error) {
+          console.error(`[Mockifyer Worker] Skipping unreadable KV mock ${key.name}:`, error);
+        }
+      }
+      if (page.list_complete || !page.cursor || page.cursor === cursor) {
+        break;
+      }
+      cursor = page.cursor;
+    } while (pages < MAX_KV_PRELOAD_PAGES);
   } catch (error) {
     console.error('[Mockifyer Worker] KV preload error:', error);
   }
-  
+
+  if (pages >= MAX_KV_PRELOAD_PAGES) {
+    console.warn(
+      `[Mockifyer Worker] KV preload stopped after ${MAX_KV_PRELOAD_PAGES} pages for ${prefixKey}`
+    );
+  }
+
   return mocks;
 }
 
-async function setupGlobalMockifyer(options: WithMockifyerOptions): Promise<MockifyerWebInstance> {
-  if (globalMockifyerInstance) {
-    return globalMockifyerInstance;
+function proxyBaseUrlFromOptions(options: WithMockifyerOptions): string {
+  return (
+    options.proxy?.baseUrl?.trim() ||
+    options.proxyBaseUrl?.trim() ||
+    options.config?.proxy?.baseUrl?.trim() ||
+    ''
+  );
+}
+
+/**
+ * Web setup turns record mode off unless a dashboard proxy is configured, and the
+ * fetch interceptor skips local saves when a proxy is set. A Worker sink is the
+ * persistence layer, so recording has to stay on and store response bodies.
+ */
+function enableSinkRecording(instance: MockifyerWebInstance, options: WithMockifyerOptions): void {
+  if (!options.sink) {
+    return;
+  }
+  const wantsRecord = options.recordMode === true || options.config?.recordMode === true;
+  if (!wantsRecord || proxyBaseUrlFromOptions(options)) {
+    return;
   }
 
-  // Store sink config globally for access in recording hooks
-  if (options.sink) {
-    globalSinkConfig = options.sink;
-    
-    // Preload from KV if KV sink is configured
-    if (options.sink.type === 'kv') {
-      const kvMocks = await preloadMocksFromKv(
-        options.sink.binding,
-        options.scenario || 'default',
-        options.sink.prefix
-      );
-      
-      if (kvMocks.length > 0) {
-        console.log(`[Mockifyer Worker] Preloaded ${kvMocks.length} mocks from KV`);
-        // Merge with existing mocks
-        options.mocks = Array.isArray(options.mocks)
-          ? [...options.mocks, ...kvMocks]
-          : kvMocks;
+  instance.setRecordMode(true);
+  if (options.config?.recordResponses === undefined) {
+    instance.setRecordResponses(true);
+  }
+}
+
+function attachSink(instance: MockifyerWebInstance): void {
+  if (!globalSinkConfig) {
+    return;
+  }
+
+  const provider = instance.getMemoryProvider();
+  const originalSave = provider.save.bind(provider);
+  provider.save = (mock: MockData, saveOptions?: Parameters<MemoryProvider['save']>[1]): void => {
+    originalSave(mock, saveOptions);
+    const sink = globalSinkConfig;
+    if (!sink || sink.type === 'r2') {
+      if (sink?.type === 'r2' && !warnedUnimplementedR2) {
+        warnedUnimplementedR2 = true;
+        console.error('[Mockifyer Worker] R2 sink is not implemented; the recording stayed in memory only.');
       }
+      return;
+    }
+
+    const scenario = instance.getScenario();
+    const work =
+      sink.type === 'http' ? sendToHttpSink(mock, sink) : writeToKvSink(mock, sink, scenario);
+    scheduleSinkWork(work);
+  };
+}
+
+function mergeKvMocks(
+  existing: WebMockFixtures | undefined,
+  scenario: string,
+  preloaded: MockData[]
+): WebMockFixtures {
+  if (!existing) {
+    return { [scenario]: preloaded };
+  }
+  if (Array.isArray(existing)) {
+    return [...existing, ...preloaded];
+  }
+  const current = Array.isArray(existing[scenario]) ? existing[scenario] : [];
+  return {
+    ...existing,
+    [scenario]: [...current, ...preloaded],
+  };
+}
+
+/**
+ * One-time Worker setup. `mode: 'off'` returns null so the wrapper calls the
+ * handler unchanged instead of failing every request.
+ */
+async function activateWorkerMockifyer(
+  options: WithMockifyerOptions
+): Promise<MockifyerWebInstance | null> {
+  if (options.sink?.type === 'kv') {
+    const scenarioName = options.scenario?.trim() || 'default';
+    const kvMocks = await preloadMocksFromKv(
+      options.sink.binding,
+      scenarioName,
+      options.sink.prefix
+    );
+    if (kvMocks.length > 0) {
+      console.log(`[Mockifyer Worker] Preloaded ${kvMocks.length} mocks from KV`);
+      options.mocks = mergeKvMocks(options.mocks, scenarioName, kvMocks);
     }
   }
 
@@ -264,34 +411,81 @@ async function setupGlobalMockifyer(options: WithMockifyerOptions): Promise<Mock
     useGlobalFetch: false, // We'll patch fetch ourselves with ALS support
   });
 
-  if (result.status === 'active' && result.instance) {
-    globalMockifyerInstance = result.instance;
-    
-    // Hook into the MemoryProvider to intercept saves
-    if (globalSinkConfig) {
-      const provider = result.instance.getMemoryProvider();
-      const originalSave = provider.save.bind(provider);
-      
-      provider.save = function wrappedSave(mock: MockData, options?: any): void {
-        // Save to memory first
-        originalSave(mock, options);
-        
-        // Send to sink in background
-        const ctx = getStore()?.getStore()?.executionContext;
-        const scenario = result.instance!.getScenario();
-        
-        if (globalSinkConfig!.type === 'http') {
-          void sendToHttpSink(mock, globalSinkConfig as any, ctx);
-        } else if (globalSinkConfig!.type === 'kv') {
-          void writeToKvSink(mock, globalSinkConfig as any, scenario, ctx);
-        }
-      };
-    }
-  } else {
-    throw new Error('[Mockifyer Worker] Setup failed: not activated');
+  if (result.status !== 'active' || !result.instance) {
+    return null;
   }
 
-  return globalMockifyerInstance;
+  globalMockifyerInstance = result.instance;
+  if (options.sink) {
+    globalSinkConfig = options.sink;
+    attachSink(result.instance);
+    enableSinkRecording(result.instance, options);
+  }
+  return result.instance;
+}
+
+function setupGlobalMockifyer(options: WithMockifyerOptions): Promise<MockifyerWebInstance | null> {
+  if (globalMockifyerInstance) {
+    return Promise.resolve(globalMockifyerInstance);
+  }
+  if (globalSetupPromise) {
+    return globalSetupPromise;
+  }
+  globalSetupPromise = activateWorkerMockifyer(options).then(
+    (instance) => {
+      globalSetupPromise = null;
+      return instance;
+    },
+    (error) => {
+      globalSetupPromise = null;
+      throw error;
+    }
+  );
+  return globalSetupPromise;
+}
+
+function isPromise(value: unknown): value is Promise<unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === 'function'
+  );
+}
+
+function trackRequest<T>(ctx: WaitUntilHost, run: () => T): T {
+  activeExecutionContexts.push(ctx);
+  const finish = (): void => {
+    const index = activeExecutionContexts.lastIndexOf(ctx);
+    if (index >= 0) {
+      activeExecutionContexts.splice(index, 1);
+    }
+  };
+
+  try {
+    const result = run();
+    if (isPromise(result)) {
+      return result.finally(finish) as unknown as T;
+    }
+    finish();
+    return result;
+  } catch (error) {
+    finish();
+    throw error;
+  }
+}
+
+function runWithCorrelation<T>(request: Request, ctx: WaitUntilHost, run: () => T): T {
+  const hopContext: WorkerHopContext = {
+    ...extractInboundCorrelationHeaders(request),
+    executionContext: ctx,
+  };
+  return trackRequest(ctx, () => {
+    const store = getStore();
+    if (!store) {
+      return run();
+    }
+    return store.run(hopContext, run);
+  });
 }
 
 function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
@@ -300,14 +494,13 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
   }
 
   const originalFetch = globalThis.fetch.bind(globalThis);
-  
+  unpatchedFetch = originalFetch;
+
   // Store original fetch on the HTTP client so it can make real network requests
   const httpClient = instance as unknown as { _originalFetch?: typeof fetch };
   httpClient._originalFetch = originalFetch;
-  
-  const store = getStore();
 
-  if (!store) {
+  if (!getStore()) {
     console.warn(
       '[Mockifyer Worker] AsyncLocalStorage unavailable (nodejs_compat not enabled). ' +
       'Correlation headers will not be automatically propagated. ' +
@@ -319,13 +512,14 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
     input: RequestInfo | URL,
     init?: RequestInit
   ): Promise<Response> {
-    // If Mockifyer is disabled, use original fetch
-    if (!instance.isMockifyerEnabled()) {
+    // Disabled Mockifyer, and the HTTP sink itself, must hit the network directly.
+    // Routing the sink POST back through this patch records it again and loops.
+    if (!instance.isMockifyerEnabled() || isHttpSinkRequest(requestUrl(input))) {
       return originalFetch(input as RequestInfo, init);
     }
 
     // Read correlation context from ALS if available
-    const hopContext = store?.getStore();
+    const hopContext = getStore()?.getStore();
 
     // Resolve the request (method, url, headers, body)
     const resolved = await resolvePatchedFetchRequest(input as RequestInfo | URL, init);
@@ -390,37 +584,23 @@ export function withMockifyer<Env = unknown>(
   handler: WorkerHandler<Env>,
   options: WithMockifyerOptions = {}
 ): WorkerHandler<Env> {
-  let instancePromise: Promise<MockifyerWebInstance> | null = null;
+  let instancePromise: Promise<MockifyerWebInstance | null> | null = null;
 
   return async (request: Request, env: Env, ctx: ExecutionContext): Promise<Response> => {
-    // Setup Mockifyer on first request
     if (!instancePromise) {
-      instancePromise = setupGlobalMockifyer(options);
+      instancePromise = setupGlobalMockifyer(options).catch((error) => {
+        instancePromise = null;
+        throw error;
+      });
     }
 
     const instance = await instancePromise;
+    if (!instance) {
+      return handler(request, env, ctx);
+    }
 
-    // Patch fetch once per isolate
     patchGlobalFetchOnce(instance);
-
-    // Extract inbound correlation headers and add execution context
-    const hopContext: WorkerHopContext = {
-      ...extractInboundCorrelationHeaders(request),
-      executionContext: ctx,
-    };
-
-    // Run handler inside ALS context if available
-    const store = getStore();
-    if (store && (hopContext.clientId || hopContext.requestId)) {
-      return store.run(hopContext, () => handler(request, env, ctx));
-    }
-
-    // No ALS or no correlation headers - run handler directly (but still set context for sinks)
-    if (store) {
-      return store.run(hopContext, () => handler(request, env, ctx));
-    }
-    
-    return handler(request, env, ctx);
+    return runWithCorrelation(request, ctx, () => handler(request, env, ctx));
   };
 }
 
@@ -447,36 +627,23 @@ export function withMockifyerPages<Env = unknown>(
   handler: PagesOnRequest<Env>,
   options: WithMockifyerOptions = {}
 ): PagesOnRequest<Env> {
-  let instancePromise: Promise<MockifyerWebInstance> | null = null;
+  let instancePromise: Promise<MockifyerWebInstance | null> | null = null;
 
   return async (context: PagesFunctionContext<Env>): Promise<Response> => {
-    // Setup Mockifyer on first request
     if (!instancePromise) {
-      instancePromise = setupGlobalMockifyer(options);
+      instancePromise = setupGlobalMockifyer(options).catch((error) => {
+        instancePromise = null;
+        throw error;
+      });
     }
 
     const instance = await instancePromise;
+    if (!instance) {
+      return handler(context);
+    }
 
-    // Patch fetch once per isolate
     patchGlobalFetchOnce(instance);
-
-    // Extract inbound correlation headers and add execution context
-    const hopContext: WorkerHopContext = {
-      ...extractInboundCorrelationHeaders(context.request),
-      executionContext: { waitUntil: context.waitUntil.bind(context) },
-    };
-
-    // Run handler inside ALS context if available
-    const store = getStore();
-    if (store && (hopContext.clientId || hopContext.requestId)) {
-      return store.run(hopContext, () => handler(context));
-    }
-
-    // No ALS or no correlation headers - run handler directly (but still set context for sinks)
-    if (store) {
-      return store.run(hopContext, () => handler(context));
-    }
-    
-    return handler(context);
+    const ctx: WaitUntilHost = { waitUntil: (promise) => context.waitUntil(promise) };
+    return runWithCorrelation(context.request, ctx, () => handler(context));
   };
 }
