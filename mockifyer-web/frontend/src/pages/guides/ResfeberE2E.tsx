@@ -513,20 +513,37 @@ COUNT 'failOnMissingMock': 0`}
               </div>
               <div className="mt-4">
                 <div className="mb-2 p-2 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded text-xs">
-                  <span className="font-semibold text-sky-900 dark:text-sky-100">📹 Recorded from live APIs, replayed from mocks</span>
-                  <span className="text-sky-700 dark:text-sky-300 ml-2">— Watch the dashboard's Source column showing "Mock" for every call</span>
+                  <span className="font-semibold text-sky-900 dark:text-sky-100">📹 Two-part record-then-replay workflow</span>
+                  <span className="text-sky-700 dark:text-sky-300 ml-2">— Watch the transition from live APIs to mocked responses</span>
                 </div>
                 <video
                   controls
-                  preload="none"
+                  muted
+                  loop
                   playsInline
+                  preload="none"
+                  poster="/images/guides/resfeber/istanbul-record-replay_rr01-poster.png"
                   className="w-full rounded border border-border"
                 >
-                  <source src="/images/guides/resfeber/istanbul-rain_35a8.mp4" type="video/mp4" />
+                  <source src="/images/guides/resfeber/istanbul-record-replay_rr01.webm" type="video/webm" />
+                  <source src="/images/guides/resfeber/istanbul-record-replay_rr01.mp4" type="video/mp4" />
                   Your browser does not support the video tag.
                 </video>
-                <p className="text-xs text-muted-foreground text-center mt-2">
-                  35-second side-by-side: app (left) and dashboard Network tab (right). Each request row shows <strong>Source: Mock</strong>, confirming all traffic is replayed from the recorded fixtures (no live API calls).
+                <p className="text-xs text-muted-foreground mt-2">
+                  <strong>Part 1: Recording from live APIs (0–19.1s)</strong> — The app loads Istanbul while the dashboard Network view shows 5 requests arriving with <strong>Source: Upstream</strong> (live traffic): /api/weather, Frankfurter /v1/latest, /api/sights, Geoapify /v2/places, and Ticketmaster /discovery/v2/events.json.
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  <strong>Part 2: Replaying from mocks (19.1–41.3s)</strong> — The scenario switches to istanbul-rain and reloads. The same 5 requests now show <strong>Source: Mock</strong>, replaying from the saved fixtures. Note: live values (like temperature) differ slightly from the curated istanbul-rain fixtures, and this clip shows the record/replay sources in the dashboard, not the fixture files being written to disk.
+                </p>
+                <div className="mt-3 flex justify-center">
+                  <ImageLightbox
+                    src="/images/guides/resfeber/istanbul-record-replay_rr01-part2.png"
+                    alt="Part 2: Dashboard showing Source: Mock for all 5 requests during replay"
+                    className="rounded border border-border max-w-[600px]"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground text-center mt-2 italic">
+                  Part 2 snapshot: All rows now show Source: Mock 200 during replay
                 </p>
               </div>
             </CardContent>
