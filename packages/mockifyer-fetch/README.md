@@ -290,6 +290,49 @@ export const onRequest = withMockifyerPages(
 
 Your function handlers stay on plain `fetch` — no app-specific glue. All hops (browser → function, function → API) link in the dashboard trace via `x-mockifyer-request-id` / `x-mockifyer-parent-request-id`.
 
+#### Tree-Shaking for Production
+
+To completely remove Mockifyer from production bundles (reduces from ~749 KB to ~228 B):
+
+```typescript
+// functions/_middleware.ts
+let mockifyerSetup;
+
+if (__MOCKIFYER_DEV__) {
+  const { withMockifyerPages } = await import('@sgedda/mockifyer-fetch/worker');
+  const mocks = await import('../fixtures/mocks.json');
+  
+  mockifyerSetup = withMockifyerPages(
+    (ctx) => ctx.next(),
+    { mocks: mocks.default, scenario: 'default', passthroughUrls: ['/api/'] }
+  );
+}
+
+export const onRequest = mockifyerSetup || ((ctx) => ctx.next());
+```
+
+**Build configuration** (esbuild or wrangler):
+
+```javascript
+// esbuild.config.js
+export default {
+  define: {
+    __MOCKIFYER_DEV__: process.env.NODE_ENV === 'development' ? 'true' : 'false',
+  },
+};
+```
+
+```toml
+# wrangler.toml (for wrangler build/deploy)
+[env.production.define]
+__MOCKIFYER_DEV__ = "false"
+
+[env.development.define]
+__MOCKIFYER_DEV__ = "true"
+```
+
+The dead code eliminates the entire Mockifyer import and setup in production builds.
+
 ### Enable nodejs_compat
 
 Add to `wrangler.toml`:

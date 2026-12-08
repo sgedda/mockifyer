@@ -17,21 +17,17 @@ function getBufferModule(): { Buffer: typeof Buffer } | null {
   bufferLoadAttempted = true;
   
   try {
-    // Try global Buffer first (Node.js / test environment)
+    // Use global Buffer (Node.js / test environment)
+    // Don't use eval/new Function (blocked in workerd) or dynamic require (not in ESM scope)
     if (typeof (globalThis as any).Buffer?.from === 'function') {
       bufferModule = { Buffer: (globalThis as any).Buffer };
       return bufferModule;
     }
-    
-    // Fall back to require (for older Node or when global is unavailable)
-    // Use Function constructor to avoid esbuild treating this as a require in bundles
-    const tryRequire = new Function('moduleName', 'return require(moduleName);');
-    bufferModule = tryRequire('buffer') as { Buffer: typeof Buffer };
-    return bufferModule;
   } catch {
-    // Buffer module not available (e.g. browser bundle without polyfill)
-    return null;
+    // Buffer not available
   }
+  
+  return null;
 }
 
 /**

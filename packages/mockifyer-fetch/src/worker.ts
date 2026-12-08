@@ -11,24 +11,25 @@ import { setupMockifyerForWeb, type SetupMockifyerForWebOptions, type MockifyerW
 import { bodyInitForFetchResponse } from './utils/fetch-response-body';
 import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
 
-// Lazy-load async_hooks to handle both bundled and unbundled scenarios
+// Try to import async_hooks statically for workerd
+// When bundled with esbuild --conditions=workerd and nodejs_compat is enabled,
+// node:async_hooks is kept as an external module reference
 let asyncHooksModule: typeof import('node:async_hooks') | null = null;
-let asyncHooksLoadAttempted = false;
 
-function loadAsyncHooks(): typeof import('node:async_hooks') | null {
-  if (asyncHooksLoadAttempted) {
+// Use a getter to lazy-load on first access
+function getAsyncHooksModule(): typeof import('node:async_hooks') | null {
+  if (asyncHooksModule !== undefined) {
     return asyncHooksModule;
   }
-  asyncHooksLoadAttempted = true;
   
   try {
-    // Use Function constructor to avoid esbuild treating this as a dynamic require
-    // in the bundle. At runtime, if nodejs_compat is enabled, this will work.
-    const tryRequire = new Function('moduleName', 'return require(moduleName);');
-    asyncHooksModule = tryRequire('node:async_hooks') as typeof import('node:async_hooks');
+    // This import will be preserved by esbuild when node:* is in externals
+    // TypeScript compiles this to require() but esbuild sees it as a module reference
+    asyncHooksModule = require('node:async_hooks');
     return asyncHooksModule;
   } catch {
-    // nodejs_compat not enabled or module not available
+    // nodejs_compat not enabled or not in a Node-compatible runtime
+    asyncHooksModule = null;
     return null;
   }
 }
@@ -116,7 +117,7 @@ function isNodejsCompatAvailable(): boolean {
     return alsAvailable;
   }
   try {
-    const ah = loadAsyncHooks();
+    const ah = getAsyncHooksModule();
     if (ah && typeof ah.AsyncLocalStorage === 'function') {
       alsStore = new ah.AsyncLocalStorage<WorkerHopContext>() as ALS<WorkerHopContext>;
       alsAvailable = true;
