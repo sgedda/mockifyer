@@ -116,21 +116,34 @@ try {
     process.exit(1);
   }
   
-  // Find function-side event with parentRequestId
-  const functionEvent = events.find(e => e.parentRequestId === 'parent-request-123');
+  // Find all function-side events with parentRequestId
+  const functionEvents = events.filter(e => e.event?.parentRequestId === 'parent-request-123' || e.parentRequestId === 'parent-request-123');
   
-  if (functionEvent) {
-    console.log('[Test] ✓ Function-side event received with parentRequestId:', functionEvent.parentRequestId);
-    console.log('[Test]   Event source:', functionEvent.source);
-    console.log('[Test]   Event requestId:', functionEvent.requestId);
-    console.log('[Test]   Event arrived via waitUntil (after response returned)');
-  } else {
+  if (functionEvents.length === 0) {
     console.error('[Test] ✗ No function-side event with parentRequestId "parent-request-123"');
     console.error('[Test]   Received events:', JSON.stringify(events, null, 2));
     workerd.kill();
     await stopCollector();
     process.exit(1);
   }
+  
+  // Assert exactly one event per request (no duplicates)
+  if (functionEvents.length !== 1) {
+    console.error('[Test] ✗ Expected exactly 1 event, got', functionEvents.length);
+    console.error('[Test]   Function events:', JSON.stringify(functionEvents, null, 2));
+    workerd.kill();
+    await stopCollector();
+    process.exit(1);
+  }
+  
+  const functionEvent = functionEvents[0];
+  const eventData = functionEvent.event || functionEvent;
+  
+  console.log('[Test] ✓ Function-side event received with parentRequestId:', eventData.parentRequestId);
+  console.log('[Test]   Event source:', eventData.source);
+  console.log('[Test]   Event requestId:', eventData.requestId);
+  console.log('[Test]   Exactly 1 event per request (no duplicates)');
+  console.log('[Test]   Event arrived via waitUntil (after response returned)');
   
   console.log('[Test] ✓ All assertions passed');
   

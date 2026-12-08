@@ -27,7 +27,12 @@ export type WorkerMockifyerSink =
   | { type: 'kv'; binding: KVNamespace; prefix?: string }
   | { type: 'r2'; bucket: R2Bucket; prefix?: string };
 
-export interface WithMockifyerOptions extends Omit<SetupMockifyerForWebOptions, 'useGlobalFetch'> {
+export interface WithMockifyerOptions extends Omit<SetupMockifyerForWebOptions, 'useGlobalFetch' | 'mocks'> {
+  /**
+   * Preloaded fixtures: a flat `MockData[]` for one scenario, or a
+   * `Record<scenarioName, MockData[]>` map.
+   */
+  mocks?: MockData[] | Record<string, MockData[]>;
   /**
    * Sink for recording mocks. When set, recorded mocks are sent to this destination
    * via `ctx.waitUntil`. HTTP sinks POST to the given URL (e.g. dashboard `/api/proxy`
@@ -101,12 +106,18 @@ function isNodejsCompatAvailable(): boolean {
       alsAvailable = true;
       
       // Register hop context provider so network-log-browser can access waitUntil
-      setHopContextProvider(() => alsStore?.getStore());
-      (globalThis as any).__getRegisteredHopContext = getRegisteredHopContext;
+      try {
+        setHopContextProvider(() => alsStore?.getStore());
+        (globalThis as any).__getRegisteredHopContext = getRegisteredHopContext;
+      } catch (providerError) {
+        console.error('[Mockifyer Worker] CRITICAL: Failed to register hop context provider:', providerError);
+        throw providerError;
+      }
       
       return true;
     }
-  } catch {
+  } catch (err) {
+    console.error('[Mockifyer Worker] AsyncLocalStorage unavailable:', err);
     // nodejs_compat not available
   }
   alsAvailable = false;
@@ -333,9 +344,11 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
       return originalFetch(input as RequestInfo, init);
     }
 
+    const debug = (instance as any).__mockifyerConfig?.networkLog?.debug;
+
     // Read correlation context from ALS if available
     const hopContext = store?.getStore();
-    if (hopContext?.requestId && typeof input === 'string' && !input.startsWith('data:')) {
+    if (debug && hopContext?.requestId && typeof input === 'string' && !input.startsWith('data:')) {
       console.log('[Worker Fetch] ALS hop context:', JSON.stringify(hopContext));
     }
 
@@ -347,7 +360,9 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
     if (hopContext?.requestId && !resolved.headers['x-mockifyer-request-id']) {
       // Forward the inbound request ID so applyOutboundRequestCorrelation can treat it as parent
       resolved.headers['x-mockifyer-request-id'] = hopContext.requestId;
-      console.log('[Worker Fetch] Set x-mockifyer-request-id from ALS:', hopContext.requestId);
+      if (debug) {
+        console.log('[Worker Fetch] Set x-mockifyer-request-id from ALS:', hopContext.requestId);
+      }
     }
     
     // Propagate client ID if available
