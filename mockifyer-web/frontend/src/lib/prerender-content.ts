@@ -38,6 +38,7 @@ export const CONTENT_ROUTES_WITH_FULL_BODY = new Set([
   '/guides/reproduce-tester-bugs',
   '/guides/stable-react-native-e2e',
   '/guides/mock-drift',
+  '/guides/mokapi-vs-mockifyer',
   '/guides/react-native-without-msw',
   '/guides/browser-record-replay',
   '/guides/mockifyer-atlas',
@@ -233,6 +234,34 @@ const GUIDE_BODIES: Record<string, Omit<PrerenderBodyContent, 'links'>> = {
         paragraphs: [
           'When a live response is text/event-stream or chunked without Content-Length, Mockifyer tees the body: your caller still gets the live ReadableStream while a background branch timestamps chunks until EOF or byte/duration caps. Caps set truncated; the mock file is saved after the stream ends or a cap is hit.',
           'Configure streamReplay (accelerated default), streamRecordMaxBytes, and streamRecordMaxDurationMs on setupMockifyer. Drift uses capped reads and compares concatenated data. The dashboard shows a chunk timeline; MCP summaries avoid dumping full bodies. Recording is direct-mode only — proxy can replay stream mocks but does not record them yet.',
+        ],
+      },
+    ],
+  },
+  '/guides/mokapi-vs-mockifyer': {
+    h1: 'Mokapi or Mockifyer? Two Ways to Record and Replay API Traffic',
+    summary:
+      'Mokapi records at the proxy layer with OpenAPI validation. Mockifyer records inside your app without specs. Both solve record-and-replay — choose based on your stack and workflow.',
+    sections: [
+      {
+        heading: 'What They Do',
+        paragraphs: [
+          'Mokapi is a standalone Go server that acts as a mock or proxy. Driven by OpenAPI and AsyncAPI specs, it supports HTTP, Kafka, MQTT, WebSocket, LDAP, and SMTP. Record real traffic by forwarding requests to backends and saving responses, then replay from recordings.json.',
+          'Mockifyer records inside the JavaScript application using axios or fetch interceptors. No separate server or proxy. One JSON file per request under mock-data/, organized by scenario. Works in Node.js, React Native, and browsers. HTTP only.',
+        ],
+      },
+      {
+        heading: 'Recording',
+        paragraphs: [
+          'Mokapi: A JavaScript handler forwards requests and appends responses to recordings.json. The official Mokapi guide recommends a recording handler with priority: -1 so recording happens after the response is populated. When an OpenAPI spec is loaded, Mokapi validates traffic against it.',
+          'Mockifyer: Patches axios or fetch inside your application. When recording is on, outbound requests are saved as individual JSON files. Selective recording (default) saves request-only stubs to _scratch and keeps calls on the live API until you activate them in the dashboard. Mockifyer does not automatically redact auth headers; review and sanitize manually before committing.',
+        ],
+      },
+      {
+        heading: 'When to Choose Which',
+        paragraphs: [
+          'Choose Mokapi when you have OpenAPI/AsyncAPI specs, need multi-protocol mocking (Kafka, MQTT, LDAP), or want a standalone mock server separate from application code. Backend/QA teams and non-JavaScript clients fit well.',
+          'Choose Mockifyer for JavaScript/TypeScript apps (Node, React Native, Expo, browser), on-device recording without network proxy config, or when OpenAPI specs are unavailable. Scenario switching, date freezing, per-endpoint live vs mock control, Atlas tracing, and deterministic Maestro E2E are built-in.',
         ],
       },
     ],
