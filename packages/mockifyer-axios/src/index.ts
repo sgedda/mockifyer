@@ -458,7 +458,9 @@ class MockifyerClass {
     if (config.similarMatchIgnoreAllQueryParams) {
       if (config.useSimilarMatch === undefined || config.useSimilarMatch === false) {
         logger.info('[Mockifyer] Auto-enabling useSimilarMatch because similarMatchIgnoreAllQueryParams is set');
-        config.useSimilarMatch = true;
+        config.useSimilarMatch = { queryParams: 'ignore' };
+      } else if (config.useSimilarMatch === true) {
+        config.useSimilarMatch = { queryParams: 'ignore' };
       }
     }
     
@@ -934,8 +936,23 @@ class MockifyerClass {
                     }
                   }
                   
-                  // Skip candidates with conflicting query params
-                  if (!conflictingParams) {
+                  // Check required params if configured
+                  let missingRequiredParams = false;
+                  if (this.config.similarMatchRequiredParams && this.config.similarMatchRequiredParams.length > 0) {
+                    for (const requiredParam of this.config.similarMatchRequiredParams) {
+                      const reqHasParam = requiredParam in rawRequestQueryParams;
+                      const mockHasParam = requiredParam in rawMockQueryParams;
+                      
+                      if (!reqHasParam || !mockHasParam || 
+                          String(rawRequestQueryParams[requiredParam]) !== String(rawMockQueryParams[requiredParam])) {
+                        missingRequiredParams = true;
+                        break;
+                      }
+                    }
+                  }
+                  
+                  // Skip candidates with conflicting query params or missing required params
+                  if (!conflictingParams && !missingRequiredParams) {
                     similarCandidates.push({
                       mockData,
                       filename,
