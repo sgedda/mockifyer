@@ -32,7 +32,7 @@ export default function ResfeberE2E() {
       <section id="overview">
         <h2 className="text-3xl font-semibold tracking-tight mb-4">Overview</h2>
         <p className="text-muted-foreground mb-4">
-          Resfeber demonstrates a real-world production workflow where:
+          Resfeber demonstrates a real-world dev and test workflow where:
         </p>
         <div className="space-y-3">
           <div className="flex items-start gap-3">
@@ -345,8 +345,14 @@ COUNT 'failOnMissingMock': 0`}
       <section id="scenarios">
         <h2 className="text-3xl font-semibold tracking-tight mb-4">The 6 Scenarios</h2>
         <p className="text-muted-foreground mb-4">
-          Each scenario represents a different app state or failure mode. Screenshots show the Home, Money (converter), and Explore (Nearby) screens:
+          Each scenario represents a different app state or failure mode. Screenshots show the Home, Money (converter), and Explore (Nearby) screens. Videos show the app alongside the Mockifyer dashboard Network tab, with each request appearing as a row:
         </p>
+        
+        <div className="p-4 border border-primary/20 bg-primary/5 rounded-md mb-6">
+          <p className="text-sm text-muted-foreground">
+            <strong>Note:</strong> Dashboard reporting from web builds requires <code className="bg-muted px-1 rounded">@sgedda/mockifyer-core</code> and <code className="bg-muted px-1 rounded">@sgedda/mockifyer-fetch</code> with the browser network-log fix (merged as PR #603, release pending), configured via <code className="bg-muted px-1 rounded">config.networkLog.dashboardBaseUrl</code>.
+          </p>
+        </div>
 
         <div className="space-y-8">
           <Card>
@@ -377,14 +383,15 @@ COUNT 'failOnMissingMock': 0`}
               <div className="mt-4">
                 <video
                   controls
-                  className="w-full max-w-[390px] mx-auto rounded border border-border"
-                  poster="/images/guides/resfeber/home-istanbul-rain.png"
+                  preload="none"
+                  playsInline
+                  className="w-full rounded border border-border"
                 >
-                  <source src="/images/guides/resfeber/istanbul-rain.mp4" type="video/mp4" />
+                  <source src="/images/guides/resfeber/istanbul-rain_35a8.mp4" type="video/mp4" />
                   Your browser does not support the video tag.
                 </video>
                 <p className="text-xs text-muted-foreground text-center mt-2">
-                  11-second walkthrough: Home → Money → Explore (Sights)
+                  35-second side-by-side: app (left) and dashboard Network tab (right) showing request rows for Open-Meteo, Frankfurter, and Wikipedia
                 </p>
               </div>
             </CardContent>
@@ -418,14 +425,15 @@ COUNT 'failOnMissingMock': 0`}
               <div className="mt-4">
                 <video
                   controls
-                  className="w-full max-w-[390px] mx-auto rounded border border-border"
-                  poster="/images/guides/resfeber/home-kl-arrival.png"
+                  preload="none"
+                  playsInline
+                  className="w-full rounded border border-border"
                 >
-                  <source src="/images/guides/resfeber/kl-arrival.mp4" type="video/mp4" />
+                  <source src="/images/guides/resfeber/kl-arrival_b610.mp4" type="video/mp4" />
                   Your browser does not support the video tag.
                 </video>
                 <p className="text-xs text-muted-foreground text-center mt-2">
-                  11-second walkthrough: Home → Money → Explore (Sights)
+                  31-second side-by-side: app navigates Home → Money → Explore while dashboard shows each mock API request as it happens
                 </p>
               </div>
             </CardContent>
@@ -449,14 +457,15 @@ COUNT 'failOnMissingMock': 0`}
               <div className="mt-4">
                 <video
                   controls
-                  className="w-full max-w-[390px] mx-auto rounded border border-border"
-                  poster="/images/guides/resfeber/home-weather-down.png"
+                  preload="none"
+                  playsInline
+                  className="w-full rounded border border-border"
                 >
-                  <source src="/images/guides/resfeber/weather-down.mp4" type="video/mp4" />
+                  <source src="/images/guides/resfeber/weather-down_50ca.mp4" type="video/mp4" />
                   Your browser does not support the video tag.
                 </video>
                 <p className="text-xs text-muted-foreground text-center mt-2">
-                  12-second walkthrough showing graceful weather API failure
+                  26-second side-by-side: weather API returns error while other requests succeed; dashboard rows show mixed mock and error states
                 </p>
               </div>
             </CardContent>
@@ -477,6 +486,20 @@ COUNT 'failOnMissingMock': 0`}
                   className="rounded border border-border max-w-[390px]"
                 />
               </div>
+              <div className="mt-4">
+                <video
+                  controls
+                  preload="none"
+                  playsInline
+                  className="w-full rounded border border-border"
+                >
+                  <source src="/images/guides/resfeber/rates-down_a9f3.mp4" type="video/mp4" />
+                  Your browser does not support the video tag.
+                </video>
+                <p className="text-xs text-muted-foreground text-center mt-2">
+                  29-second side-by-side: Frankfurter row shows 503 error in dashboard while weather and Wikipedia requests succeed
+                </p>
+              </div>
             </CardContent>
           </Card>
 
@@ -488,6 +511,20 @@ COUNT 'failOnMissingMock': 0`}
               <p className="text-sm text-muted-foreground">
                 Wikipedia sights delayed by 20 seconds to test loading states. Home shows sights error "Couldn't load sights right now" after the timeout. Weather and currency data load normally (7°C, TRY→SEK). This scenario's Playwright test has a 180-second timeout instead of the standard 120 seconds, and takes about 19 seconds to complete.
               </p>
+              <div className="mt-4">
+                <video
+                  controls
+                  preload="none"
+                  playsInline
+                  className="w-full rounded border border-border"
+                >
+                  <source src="/images/guides/resfeber/slow-sights_87c2.mp4" type="video/mp4" />
+                  Your browser does not support the video tag.
+                </video>
+                <p className="text-xs text-muted-foreground text-center mt-2">
+                  40-second side-by-side: weather and currency rows appear immediately in dashboard; Wikipedia row arrives ~20 seconds later after the forced delay
+                </p>
+              </div>
             </CardContent>
           </Card>
 
@@ -499,6 +536,20 @@ COUNT 'failOnMissingMock': 0`}
               <p className="text-sm text-muted-foreground">
                 Lisbon scenario with normal weather (10°C, Partly cloudy) and Wikipedia sights (Ascensor da Glória, Avenida da Liberdade), but Ticketmaster returns no events. Explore Nearby shows "Time Out Market" at Cais do Sodré, plus the "No events nearby tonight" empty state. This tests the UI's handling of empty arrays from otherwise-healthy APIs.
               </p>
+              <div className="mt-4">
+                <video
+                  controls
+                  preload="none"
+                  playsInline
+                  className="w-full rounded border border-border"
+                >
+                  <source src="/images/guides/resfeber/events-empty_c7b3.mp4" type="video/mp4" />
+                  Your browser does not support the video tag.
+                </video>
+                <p className="text-xs text-muted-foreground text-center mt-2">
+                  31-second side-by-side: dashboard shows successful 200 responses for all requests; app correctly displays empty events state
+                </p>
+              </div>
             </CardContent>
           </Card>
         </div>
