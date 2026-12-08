@@ -361,10 +361,12 @@ COUNT 'failOnMissingMock': 0`}
                 Run the app against real APIs with recording enabled. Each outbound request hits the live service and gets saved as a mock file. The dashboard Network view shows these calls with <strong>Source: Upstream</strong> (meaning live traffic), and Mockifyer writes them to disk.
               </p>
               <div className="bg-muted/50 p-3 rounded text-xs font-mono">
-                <div className="text-muted-foreground mb-1"># Dashboard shows during recording:</div>
-                <div className="text-green-600 dark:text-green-400">GET https://api.open-meteo.com/v1/forecast → Source: Upstream (200 OK, 342ms)</div>
-                <div className="text-green-600 dark:text-green-400">GET https://api.frankfurter.dev/latest → Source: Upstream (200 OK, 128ms)</div>
-                <div className="text-green-600 dark:text-green-400">GET https://en.wikipedia.org/api/rest_v1/page → Source: Upstream (200 OK, 89ms)</div>
+                <div className="text-muted-foreground mb-1"># Illustrative: dashboard during recording</div>
+                <div className="text-green-600 dark:text-green-400">GET /api/weather → Source: Upstream, 200</div>
+                <div className="text-green-600 dark:text-green-400">GET /v1/latest → Source: Upstream, 200</div>
+                <div className="text-green-600 dark:text-green-400">GET /api/sights → Source: Upstream, 200</div>
+                <div className="text-green-600 dark:text-green-400">GET /api/places → Source: Upstream, 200</div>
+                <div className="text-green-600 dark:text-green-400">GET /discovery/v2/events.json → Source: Upstream, 200</div>
               </div>
             </CardContent>
           </Card>
@@ -378,19 +380,25 @@ COUNT 'failOnMissingMock': 0`}
             </CardHeader>
             <CardContent className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                Each recorded call is stored as a JSON file under the scenario folder. The file captures the full request (URL, method, headers) and response (status, headers, body), plus metadata like the timestamp when it was recorded.
+                Each recorded call is stored as a JSON file under the scenario folder. The file captures the full request (URL, method, headers) and response (status, headers, body), plus metadata like the timestamp when it was recorded. Mockifyer organizes files by hostname and path, appending a timestamp and request hash to each filename.
               </p>
               <div className="bg-muted/50 p-3 rounded">
-                <p className="text-xs font-semibold mb-2 text-muted-foreground">mock-data/scenarios/istanbul-rain/</p>
+                <p className="text-xs font-semibold mb-2 text-muted-foreground">Illustrative file tree for istanbul-rain scenario:</p>
                 <div className="space-y-1 text-xs font-mono">
-                  <div className="pl-2">📁 istanbul-rain/</div>
-                  <div className="pl-6 text-blue-600 dark:text-blue-400">📄 open-meteo_forecast_41.0N_28.9E.json</div>
-                  <div className="pl-6 text-blue-600 dark:text-blue-400">📄 frankfurter_latest_base-TRY.json</div>
-                  <div className="pl-6 text-blue-600 dark:text-blue-400">📄 wikipedia_Hagia_Sophia.json</div>
-                  <div className="pl-6 text-blue-600 dark:text-blue-400">📄 geoapify_places_near_41.0N_28.9E.json</div>
-                  <div className="pl-6 text-blue-600 dark:text-blue-400">📄 ticketmaster_events_Istanbul.json</div>
-                  <div className="pl-6 text-muted-foreground">... (12 JSON files total)</div>
+                  <div className="pl-2">📁 mock-data/scenarios/istanbul-rain/</div>
+                  <div className="pl-6">📁 localhost/api/weather/</div>
+                  <div className="pl-10 text-blue-600 dark:text-blue-400">📄 GET_2026-12-03_14-08-42_abc123def456.json</div>
+                  <div className="pl-6">📁 api.frankfurter.dev/v1/latest/</div>
+                  <div className="pl-10 text-blue-600 dark:text-blue-400">📄 GET_2026-12-03_14-09-15_def789abc123.json</div>
+                  <div className="pl-6">📁 localhost/api/sights/</div>
+                  <div className="pl-10 text-blue-600 dark:text-blue-400">📄 GET_2026-12-03_14-09-18_123abc456def.json</div>
+                  <div className="pl-6">📁 app.ticketmaster.com/discovery/v2/events.json/</div>
+                  <div className="pl-10 text-blue-600 dark:text-blue-400">📄 GET_2026-12-03_14-09-22_456def789abc.json</div>
+                  <div className="pl-6 text-muted-foreground">... (additional endpoints)</div>
                 </div>
+                <p className="text-xs text-muted-foreground mt-2 italic">
+                  Filename format: <code className="bg-muted px-1 rounded">{'{METHOD}'}_{'{dateStr}'}_{'{requestHash}'}.json</code> where dateStr is ISO timestamp with dashes/underscores and requestHash is a 12-character hex digest of the request key.
+                </p>
               </div>
               <details className="mt-3">
                 <summary className="text-xs font-semibold cursor-pointer text-primary hover:underline">
@@ -401,7 +409,7 @@ COUNT 'failOnMissingMock': 0`}
                   code={`{
   "request": {
     "method": "GET",
-    "url": "https://api.open-meteo.com/v1/forecast?latitude=41.0&longitude=28.9&current=temperature_2m,weather_code",
+    "url": "http://localhost:3000/api/weather?lat=41.0&lon=28.9",
     "headers": {
       "accept": "application/json"
     }
@@ -412,22 +420,16 @@ COUNT 'failOnMissingMock': 0`}
       "content-type": "application/json; charset=utf-8"
     },
     "body": {
-      "latitude": 41.0,
-      "longitude": 28.9,
-      "current": {
-        "time": "2026-12-03T14:00",
-        "temperature_2m": 7.2,
-        "weather_code": 61
-      }
+      "temperature": "7°C",
+      "condition": "Slight rain"
     }
   },
   "timestamp": "2026-12-03T14:08:42.123Z",
-  "duration": 342,
   "scenario": "istanbul-rain"
 }`}
                 />
                 <p className="text-xs text-muted-foreground mt-2 italic">
-                  This is an illustrative excerpt showing the top-level shape. Real mock files include additional metadata and may have request/response bodies as strings or objects depending on content type.
+                  This is an illustrative excerpt showing the top-level MockData shape. Real files include additional metadata (duration, sessionId, requestId, etc.) and may have request/response bodies as strings or objects depending on content type.
                 </p>
               </details>
             </CardContent>
@@ -445,10 +447,12 @@ COUNT 'failOnMissingMock': 0`}
                 Pick the scenario in the dashboard (or via URL parameter <code className="bg-muted px-1 rounded">?scenario=istanbul-rain</code>), and all matching requests return the saved response without hitting live APIs. The dashboard now shows <strong>Source: Mock</strong> for every intercepted call. The app renders the same data, offline and deterministically. Playwright tests assert against these known values.
               </p>
               <div className="bg-muted/50 p-3 rounded text-xs font-mono">
-                <div className="text-muted-foreground mb-1"># Dashboard shows during replay:</div>
-                <div className="text-sky-600 dark:text-sky-400">GET https://api.open-meteo.com/v1/forecast → Source: Mock (200 OK, 2ms)</div>
-                <div className="text-sky-600 dark:text-sky-400">GET https://api.frankfurter.dev/latest → Source: Mock (200 OK, 1ms)</div>
-                <div className="text-sky-600 dark:text-sky-400">GET https://en.wikipedia.org/api/rest_v1/page → Source: Mock (200 OK, 1ms)</div>
+                <div className="text-muted-foreground mb-1"># Illustrative: dashboard during replay</div>
+                <div className="text-sky-600 dark:text-sky-400">GET /api/weather → Source: Mock, 200</div>
+                <div className="text-sky-600 dark:text-sky-400">GET /v1/latest → Source: Mock, 200</div>
+                <div className="text-sky-600 dark:text-sky-400">GET /api/sights → Source: Mock, 200</div>
+                <div className="text-sky-600 dark:text-sky-400">GET /api/places → Source: Mock, 200</div>
+                <div className="text-sky-600 dark:text-sky-400">GET /discovery/v2/events.json → Source: Mock, 200</div>
               </div>
             </CardContent>
           </Card>
