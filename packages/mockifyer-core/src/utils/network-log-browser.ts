@@ -65,14 +65,28 @@ function getOriginalFetch(): typeof fetch | undefined {
 
 /**
  * Run after the current response turn so body stringify does not delay the caller.
+ * In worker mode (ALS hop context with waitUntil), execute immediately and pass
+ * promise to waitUntil so the POST completes before the worker terminates.
  */
-function scheduleAfterResponse(task: () => void): void {
-  const immediate = (globalThis as { setImmediate?: (fn: () => void) => void }).setImmediate;
-  if (typeof immediate === 'function') {
-    immediate(task);
+function scheduleAfterResponse(task: () => Promise<void> | void): void {
+  // Check for worker execution context with waitUntil
+  const hopContext = (globalThis as any).__mockifyer_als_store?.getStore?.();
+  const waitUntil = hopContext?.executionContext?.waitUntil;
+  
+  if (typeof waitUntil === 'function') {
+    // Worker mode: execute now and pass promise to waitUntil
+    const promise = Promise.resolve(task());
+    waitUntil(promise);
     return;
   }
-  setTimeout(task, 0);
+  
+  // Browser mode: defer to avoid blocking response
+  const immediate = (globalThis as { setImmediate?: (fn: () => void) => void }).setImmediate;
+  if (typeof immediate === 'function') {
+    immediate(() => task());
+    return;
+  }
+  setTimeout(() => task(), 0);
 }
 
 /**
@@ -81,9 +95,7 @@ function scheduleAfterResponse(task: () => void): void {
  * Fire and forget, swallows errors, inert when no URL.
  */
 export function emitMockifyerNetworkEvent(params: EmitMockifyerNetworkEventParams): void {
-  scheduleAfterResponse(() => {
-    emitMockifyerNetworkEventNow(params);
-  });
+  scheduleAfterResponse(() => emitMockifyerNetworkEventNow(params));
 }
 
 /**
@@ -105,7 +117,7 @@ function bodyToPreview(value: unknown, maxBytes: number): string | undefined {
   return truncateUtf8(text, maxBytes);
 }
 
-function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): void {
+function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): Promise<void> | void {
   const dashboardBaseUrl = resolveNetworkLogDashboardUrl(params.config);
   if (!dashboardBaseUrl) return;
 
@@ -156,8 +168,8 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
   const bodySizeBytes = new TextEncoder().encode(body).length;
   const useKeepalive = bodySizeBytes < 60 * 1024;
 
-  // Fire and forget
-  void (async (): Promise<void> => {
+  // Return promise for worker waitUntil, void for browser fire-and-forget
+  const promise = (async (): Promise<void> => {
     try {
       await fetchFn(url, {
         method: 'POST',
@@ -170,4 +182,13 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
       // Silently swallow errors - observability must not break app requests
     }
   })();
+  
+  // Check if we're in worker mode (ALS context with waitUntil)
+  const hopContext = (globalThis as any).__mockifyer_als_store?.getStore?.();
+  if (hopContext?.executionContext?.waitUntil) {
+    return promise;
+  }
+  
+  // Browser mode: fire and forget
+  void promise;
 }

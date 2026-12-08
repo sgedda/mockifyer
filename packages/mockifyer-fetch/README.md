@@ -296,19 +296,15 @@ To completely remove Mockifyer from production bundles (reduces from ~749 KB to 
 
 ```typescript
 // functions/_middleware.ts
-let mockifyerSetup;
+import { withMockifyerPages } from '@sgedda/mockifyer-fetch/worker';
+import mocks from '../fixtures/mocks.json';
 
-if (__MOCKIFYER_DEV__) {
-  const { withMockifyerPages } = await import('@sgedda/mockifyer-fetch/worker');
-  const mocks = await import('../fixtures/mocks.json');
-  
-  mockifyerSetup = withMockifyerPages(
-    (ctx) => ctx.next(),
-    { mocks: mocks.default, scenario: 'default', passthroughUrls: ['/api/'] }
-  );
-}
-
-export const onRequest = mockifyerSetup || ((ctx) => ctx.next());
+export const onRequest = __MOCKIFYER_DEV__
+  ? withMockifyerPages(
+      (ctx) => ctx.next(),
+      { mocks: { default: mocks }, scenario: 'default', passthroughUrls: ['/api/'] }
+    )
+  : (ctx) => ctx.next();
 ```
 
 **Build configuration** (esbuild or wrangler):
