@@ -137,6 +137,12 @@ export const PAGE_SEO: Record<string, PageSeoConfig> = {
       'How Resfeber uses Mockifyer to test against 9 third-party APIs: record once, replay 6 scenarios, verify with Playwright, and keep Mockifyer out of production.',
     path: '/guides/resfeber-e2e',
   },
+  '/guides/mokapi-vs-mockifyer': {
+    title: 'Mokapi vs Mockifyer: Record-Replay API Mocking',
+    description:
+      'Compare Mokapi (proxy + OpenAPI) and Mockifyer (in-app JavaScript). Two ways to record and replay HTTP mocks, choose what fits your stack.',
+    path: '/guides/mokapi-vs-mockifyer',
+  },
   '/features': {
     title: 'Mockifyer Features: Record, Replay, Scenarios',
     description:
