@@ -2,7 +2,7 @@ import * as crypto from 'crypto';
 import { MockData, StoredRequest } from '../types';
 import { mockPassesThroughToRealApi } from '../utils/mock-passthrough';
 import { mockShouldBeIncludedInRequestMatch } from '../utils/mock-replay-mode';
-import { CachedMockData, generateRequestKey } from '../utils/mock-matcher';
+import { CachedMockData, generateRequestKey, filterIgnoredQueryParams } from '../utils/mock-matcher';
 import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './types';
 import { getCurrentScenario, getScratchScenarioTtlSec, isScratchScenario } from '../utils/scenario';
 import {
@@ -205,9 +205,61 @@ export class RedisProvider implements DatabaseProvider {
   async findExactMatch(
     _request: StoredRequest,
     requestKey: string,
-    options?: { includePassthroughMocks?: boolean }
+    options?: { 
+      includePassthroughMocks?: boolean;
+      matchingConfig?: { ignoreQueryParams?: string[]; originRelative?: boolean };
+    }
   ): Promise<CachedMockData | undefined> {
     const includePassthroughMocks = options?.includePassthroughMocks === true;
+    const matchingConfig = options?.matchingConfig;
+    
+    // If we have matching config, we need to scan all mocks and regenerate keys
+    if (matchingConfig && (matchingConfig.originRelative || matchingConfig.ignoreQueryParams)) {
+      const scenarioIndex = await this.indexKey();
+      const client = await this.redis();
+      const members = await client.smembers(scenarioIndex);
+      
+      const matches: Array<{ mockData: MockData; h: string; dataKey: string }> = [];
+      
+      for (const h of members) {
+        const dataKey = await this.dataKey(h);
+        const raw = await client.get(dataKey);
+        if (!raw) {
+          continue;
+        }
+        
+        const mockData = JSON.parse(raw) as MockData;
+        // Regenerate the mock's key with the matching config
+        const mockKey = generateRequestKey(mockData.request, matchingConfig);
+        if (mockKey === requestKey) {
+          const filename = `redis/${h}.json`;
+          if (!mockShouldBeIncludedInRequestMatch(mockData, { includePassthroughMocks, filename })) {
+            continue;
+          }
+          matches.push({ mockData, h, dataKey });
+        }
+      }
+      
+      // Return the newest match by timestamp
+      if (matches.length === 0) {
+        return undefined;
+      }
+      
+      matches.sort((a, b) => {
+        const timeA = new Date(a.mockData.timestamp).getTime();
+        const timeB = new Date(b.mockData.timestamp).getTime();
+        return timeB - timeA; // newest first
+      });
+      
+      const newest = matches[0];
+      return {
+        mockData: newest.mockData,
+        filename: `redis/${newest.h}.json`,
+        filePath: `redis://${newest.dataKey}`,
+      };
+    }
+    
+    // No matching config, use direct hash lookup (backward compatible)
     const h = hashRequestKey(requestKey);
     const dataKey = await this.dataKey(h);
     const raw = await (await this.redis()).get(dataKey);
@@ -226,8 +278,16 @@ export class RedisProvider implements DatabaseProvider {
     };
   }
 
-  async findAllForSimilarMatch(request: StoredRequest): Promise<CachedMockData[]> {
+  async findAllForSimilarMatch(
+    request: StoredRequest,
+    options?: { 
+      ignoreQueryParams?: Array<string | RegExp>;
+      queryParamsBehavior?: 'strict' | 'ignore';
+    }
+  ): Promise<CachedMockData[]> {
     const results: CachedMockData[] = [];
+    const queryBehavior = options?.queryParamsBehavior || 'strict';
+    
     try {
       const requestUrl = new URL(request.url);
       const requestPath = requestUrl.pathname;
@@ -243,6 +303,12 @@ export class RedisProvider implements DatabaseProvider {
       const keys = await Promise.all(members.map((h: string) => this.dataKey(h)));
       const values = await redisMget(client, keys);
 
+      // Prepare request query params with filter applied BEFORE conflict check
+      const rawRequestQueryParams = request.queryParams || {};
+      const requestQueryParams = queryBehavior === 'ignore' 
+        ? {} 
+        : filterIgnoredQueryParams(rawRequestQueryParams, options?.ignoreQueryParams);
+
       for (let i = 0; i < members.length; i++) {
         const raw = values[i];
         if (!raw) continue;
@@ -255,12 +321,39 @@ export class RedisProvider implements DatabaseProvider {
             if (mockPassesThroughToRealApi(mockData)) {
               continue;
             }
-            const h = members[i];
-            results.push({
-              mockData,
-              filename: `redis/${h}.json`,
-              filePath: `redis://${keys[i]}`,
-            });
+            
+            // Apply ignoreQueryParams filter BEFORE conflict check
+            const rawMockQueryParams = mockData.request.queryParams || {};
+            const mockQueryParams = queryBehavior === 'ignore' 
+              ? {} 
+              : filterIgnoredQueryParams(rawMockQueryParams, options?.ignoreQueryParams);
+            
+            // Calculate query param match score
+            let matchingParams = 0;
+            let conflictingParams = false;
+            
+            // Check for conflicting params (same key, different value)
+            for (const [key, value] of Object.entries(requestQueryParams)) {
+              if (key in mockQueryParams) {
+                if (String(mockQueryParams[key]) === String(value)) {
+                  matchingParams++;
+                } else {
+                  conflictingParams = true;
+                  break;
+                }
+              }
+            }
+            
+            // Skip candidates with conflicting query params
+            if (!conflictingParams) {
+              const h = members[i];
+              results.push({
+                mockData,
+                filename: `redis/${h}.json`,
+                filePath: `redis://${keys[i]}`,
+                matchScore: matchingParams,
+              } as CachedMockData & { matchScore: number });
+            }
           }
         } catch {
           continue;
@@ -270,7 +363,15 @@ export class RedisProvider implements DatabaseProvider {
       return [];
     }
 
+    // Sort by match score (descending), then by timestamp (newest first)
     return results.sort((a, b) => {
+      const scoreA = (a as CachedMockData & { matchScore?: number }).matchScore || 0;
+      const scoreB = (b as CachedMockData & { matchScore?: number }).matchScore || 0;
+      
+      if (scoreB !== scoreA) {
+        return scoreB - scoreA;
+      }
+      
       const timeA = new Date(a.mockData.timestamp).getTime();
       const timeB = new Date(b.mockData.timestamp).getTime();
       return timeB - timeA;

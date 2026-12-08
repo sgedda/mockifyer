@@ -652,7 +652,10 @@ class MockifyerClass {
   }
 
   private generateRequestKey(request: StoredRequest): string {
-    return generateRequestKeyUtil(request);
+    return generateRequestKeyUtil(request, {
+      ignoreQueryParams: this.config.requestMatching?.ignoreQueryParams,
+      originRelative: this.config.requestMatching?.originRelative,
+    });
   }
 
   private async findBestMatchingMock(
@@ -1116,7 +1119,35 @@ class MockifyerClass {
         ensureOverrideGroupRuntimeForScenarioPath(hitScenarioPath, { clientId: this.config.clientId });
         
         if (mockData.responseDelayMs && mockData.responseDelayMs > 0) {
-          await new Promise(resolve => setTimeout(resolve, mockData.responseDelayMs));
+          const signal = config?.signal as AbortSignal | undefined;
+          if (signal?.aborted) {
+            // Use axios CanceledError if available, otherwise create a cancel-like error
+            const CanceledError = (axios as any).CanceledError;
+            if (CanceledError) {
+              throw new CanceledError('The operation was aborted.');
+            }
+            const err = new Error('The operation was aborted.') as Error & { code?: string };
+            err.code = 'ERR_CANCELED';
+            throw err;
+          }
+          await new Promise<void>((resolve, reject) => {
+            const timeoutId = setTimeout(resolve, mockData.responseDelayMs);
+            if (signal) {
+              const abortHandler = () => {
+                clearTimeout(timeoutId);
+                // Use axios CanceledError if available, otherwise create a cancel-like error
+                const CanceledError = (axios as any).CanceledError;
+                if (CanceledError) {
+                  reject(new CanceledError('The operation was aborted.'));
+                } else {
+                  const err = new Error('The operation was aborted.') as Error & { code?: string };
+                  err.code = 'ERR_CANCELED';
+                  reject(err);
+                }
+              };
+              signal.addEventListener('abort', abortHandler, { once: true });
+            }
+          });
         }
 
         const mockResponseBody = this.prepareStoredResponseBody(mockData, filename, hitScenarioPath);
@@ -1476,7 +1507,35 @@ class MockifyerClass {
           ensureOverrideGroupRuntimeForScenarioPath(hitScenarioPath, { clientId: this.config.clientId });
           
           if (mockData.responseDelayMs && mockData.responseDelayMs > 0) {
-            await new Promise(resolve => setTimeout(resolve, mockData.responseDelayMs));
+            const signal = config?.signal as AbortSignal | undefined;
+            if (signal?.aborted) {
+              // Use axios CanceledError if available, otherwise create a cancel-like error
+              const CanceledError = (axios as any).CanceledError;
+              if (CanceledError) {
+                throw new CanceledError('The operation was aborted.');
+              }
+              const err = new Error('The operation was aborted.') as Error & { code?: string };
+              err.code = 'ERR_CANCELED';
+              throw err;
+            }
+            await new Promise<void>((resolve, reject) => {
+              const timeoutId = setTimeout(resolve, mockData.responseDelayMs);
+              if (signal) {
+                const abortHandler = () => {
+                  clearTimeout(timeoutId);
+                  // Use axios CanceledError if available, otherwise create a cancel-like error
+                  const CanceledError = (axios as any).CanceledError;
+                  if (CanceledError) {
+                    reject(new CanceledError('The operation was aborted.'));
+                  } else {
+                    const err = new Error('The operation was aborted.') as Error & { code?: string };
+                    err.code = 'ERR_CANCELED';
+                    reject(err);
+                  }
+                };
+                signal.addEventListener('abort', abortHandler, { once: true });
+              }
+            });
           }
           
           const responseHeaders = {

@@ -96,6 +96,7 @@ import {
   detectStreamKind,
   teeResponseBodyForRecording,
   type CapturedStreamRecording,
+  resolveSimilarMatchQueryBehavior,
 } from '@sgedda/mockifyer-core';
 
 import { mirrorProxyRecordingToClient } from './core-proxy';
@@ -620,7 +621,10 @@ export class MockifyerClass {
   }
 
   private generateRequestKey(request: StoredRequest): string {
-    return generateRequestKeyUtil(request);
+    return generateRequestKeyUtil(request, {
+      ignoreQueryParams: this.config.requestMatching?.ignoreQueryParams,
+      originRelative: this.config.requestMatching?.originRelative,
+    });
   }
 
   /** When set, mock resolution happens on the dashboard `/api/proxy` (Redis/disk), not local `mock-data`. */
@@ -676,14 +680,24 @@ export class MockifyerClass {
     }
     
     // Try exact match first
-    const exactMatch = await this.databaseProvider.findExactMatch(request, requestKey, options);
+    const exactMatch = await this.databaseProvider.findExactMatch(request, requestKey, {
+      ...options,
+      matchingConfig: {
+        ignoreQueryParams: this.config.requestMatching?.ignoreQueryParams,
+        originRelative: this.config.requestMatching?.originRelative,
+      },
+    });
     if (exactMatch) {
       return exactMatch;
     }
 
     // Try similar match if enabled
-    if (this.config.useSimilarMatch) {
-      const similarMatches = await this.databaseProvider.findAllForSimilarMatch(request);
+    const queryBehavior = resolveSimilarMatchQueryBehavior(this.config.useSimilarMatch);
+    if (queryBehavior) {
+      const similarMatches = await this.databaseProvider.findAllForSimilarMatch(request, {
+        ignoreQueryParams: this.config.requestMatching?.ignoreQueryParams as Array<string | RegExp> | undefined,
+        queryParamsBehavior: queryBehavior,
+      });
       if (similarMatches && similarMatches.length > 0) {
         // Return first similar match
         return similarMatches[0];
@@ -974,7 +988,24 @@ export class MockifyerClass {
           }
 
           if (mockData.responseDelayMs && mockData.responseDelayMs > 0) {
-            await new Promise(resolve => setTimeout(resolve, mockData.responseDelayMs));
+            const signal = (config as { signal?: AbortSignal }).signal;
+            if (signal?.aborted) {
+              const err = new Error('The operation was aborted.') as Error & { name: string };
+              err.name = 'AbortError';
+              throw err;
+            }
+            await new Promise<void>((resolve, reject) => {
+              const timeoutId = setTimeout(resolve, mockData.responseDelayMs);
+              if (signal) {
+                const abortHandler = () => {
+                  clearTimeout(timeoutId);
+                  const err = new Error('The operation was aborted.') as Error & { name: string };
+                  err.name = 'AbortError';
+                  reject(err);
+                };
+                signal.addEventListener('abort', abortHandler, { once: true });
+              }
+            });
           }
 
           const mockResponseBody = this.prepareStoredResponseBody(mockData, filename, hitScenarioPath);

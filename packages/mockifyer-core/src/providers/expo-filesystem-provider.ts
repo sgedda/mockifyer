@@ -1,7 +1,7 @@
 import { MockData, StoredRequest, ENV_VARS } from '../types';
 import { mockPassesThroughToRealApi } from '../utils/mock-passthrough';
 import { mockShouldBeIncludedInRequestMatch } from '../utils/mock-replay-mode';
-import { CachedMockData, generateRequestKey } from '../utils/mock-matcher';
+import { CachedMockData, generateRequestKey, filterIgnoredQueryParams } from '../utils/mock-matcher';
 import { shouldExcludeUrl } from '../utils/url-exclusion';
 import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './types';
 import { logger } from '../utils/logger';
@@ -884,9 +884,13 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
   async findExactMatch(
     request: StoredRequest,
     requestKey: string,
-    options?: { includePassthroughMocks?: boolean }
+    options?: { 
+      includePassthroughMocks?: boolean;
+      matchingConfig?: { ignoreQueryParams?: string[]; originRelative?: boolean };
+    }
   ): Promise<CachedMockData | undefined> {
     const includePassthroughMocks = options?.includePassthroughMocks === true;
+    const matchingConfig = options?.matchingConfig;
     const scenarioPath = this.getScenarioPath();
     
     // Check for file changes only if enough time has passed and index exists (catches Metro sync, external writes)
@@ -950,7 +954,12 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
     // Collect all matching files with their modification times
     const matches: Array<{ file: string; filePath: string; mockData: MockData; mtime: number }> = [];
 
-    for (const file of index.filesForRequestKey(requestKey)) {
+    // When we have matching config, scan all files since the index was built without config
+    const filesToCheck = (matchingConfig?.originRelative || matchingConfig?.ignoreQueryParams)
+      ? await this.listMockFiles()
+      : index.filesForRequestKey(requestKey);
+
+    for (const file of filesToCheck) {
       try {
         const filePath = this.joinFsUri(scenarioPath, file);
         const mockData = await this.readMockFile(scenarioPath, file);
@@ -958,8 +967,10 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
           continue;
         }
 
+        // Regenerate the mock's key with the matching config to compare with the request key
+        const mockKey = generateRequestKey(mockData.request, matchingConfig);
         if (
-          generateRequestKey(mockData.request) === requestKey &&
+          mockKey === requestKey &&
           mockShouldBeIncludedInRequestMatch(mockData, {
             includePassthroughMocks,
             filename: file,
@@ -1016,7 +1027,13 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
     return undefined;
   }
 
-  async findAllForSimilarMatch(request: StoredRequest): Promise<CachedMockData[]> {
+  async findAllForSimilarMatch(
+    request: StoredRequest,
+    options?: { 
+      ignoreQueryParams?: Array<string | RegExp>;
+      queryParamsBehavior?: 'strict' | 'ignore';
+    }
+  ): Promise<CachedMockData[]> {
     // CRITICAL: Never try to match sync endpoint requests - they should never be mocked
     const requestUrl = request?.url || '';
     if (includesAnyMarker(requestUrl, SYNC_ENDPOINT_URL_MARKERS)) {
@@ -1028,6 +1045,8 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
     if (!requestPathMethod) {
       return [];
     }
+
+    const queryBehavior = options?.queryParamsBehavior || 'strict';
 
     // Check for file changes only if enough time has passed and index exists (catches Metro sync, external writes)
     const now = Date.now();
@@ -1043,6 +1062,12 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
     await this.loadOverrideGroupsForScenario();
     
     const results: CachedMockData[] = [];
+    
+    // Apply ignoreQueryParams filter BEFORE conflict check
+    const rawRequestQueryParams = request.queryParams || {};
+    const requestQueryParams = queryBehavior === 'ignore' 
+      ? {} 
+      : filterIgnoredQueryParams(rawRequestQueryParams, options?.ignoreQueryParams);
 
     for (const file of index.filesForPathMethod(request)) {
       try {
@@ -1057,14 +1082,56 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
           filename: file,
           scenarioPath,
         })) {
-          results.push({ mockData, filename: file, filePath });
+          // Apply ignoreQueryParams filter BEFORE conflict check
+          const rawMockQueryParams = mockData.request.queryParams || {};
+          const mockQueryParams = queryBehavior === 'ignore' 
+            ? {} 
+            : filterIgnoredQueryParams(rawMockQueryParams, options?.ignoreQueryParams);
+          
+          // Calculate query param match score
+          let matchingParams = 0;
+          let conflictingParams = false;
+          
+          // Check for conflicting params (same key, different value)
+          for (const [key, value] of Object.entries(requestQueryParams)) {
+            if (key in mockQueryParams) {
+              if (String(mockQueryParams[key]) === String(value)) {
+                matchingParams++;
+              } else {
+                conflictingParams = true;
+                break;
+              }
+            }
+          }
+          
+          // Skip candidates with conflicting query params
+          if (!conflictingParams) {
+            results.push({ 
+              mockData, 
+              filename: file, 
+              filePath,
+              matchScore: matchingParams,
+            } as CachedMockData & { matchScore: number });
+          }
         }
       } catch (error) {
         logger.warn(`[Mockifyer] Failed to load mock file ${file}:`, error);
       }
     }
 
-    return results;
+    // Sort by match score (descending), then by timestamp (newest first)
+    return results.sort((a, b) => {
+      const scoreA = (a as CachedMockData & { matchScore?: number }).matchScore || 0;
+      const scoreB = (b as CachedMockData & { matchScore?: number }).matchScore || 0;
+      
+      if (scoreB !== scoreA) {
+        return scoreB - scoreA;
+      }
+      
+      const timeA = new Date(a.mockData.timestamp).getTime();
+      const timeB = new Date(b.mockData.timestamp).getTime();
+      return timeB - timeA;
+    });
   }
 
   async exists(_requestKey: string): Promise<boolean> {

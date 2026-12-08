@@ -1,7 +1,7 @@
 import { MockData, StoredRequest } from '../types';
 import { mockPassesThroughToRealApi } from '../utils/mock-passthrough';
 import { mockShouldBeIncludedInRequestMatch } from '../utils/mock-replay-mode';
-import { CachedMockData, generateRequestKey } from '../utils/mock-matcher';
+import { CachedMockData, generateRequestKey, filterIgnoredQueryParams } from '../utils/mock-matcher';
 import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './types';
 
 /** Default scenario bucket when none is specified for in-memory fixtures. */
@@ -178,10 +178,51 @@ export class MemoryProvider implements DatabaseProvider {
   findExactMatch(
     request: StoredRequest,
     requestKey: string,
-    options?: { includePassthroughMocks?: boolean }
+    options?: { 
+      includePassthroughMocks?: boolean;
+      matchingConfig?: { ignoreQueryParams?: string[]; originRelative?: boolean };
+    }
   ): CachedMockData | undefined {
     const includePassthroughMocks = options?.includePassthroughMocks === true;
+    const matchingConfig = options?.matchingConfig;
     const store = this.storeFor(this.activeScenario);
+    
+    // If we have matching config (originRelative or ignoreQueryParams), we need to check all mocks
+    // and regenerate their keys with the same config to see if they match
+    if (matchingConfig && (matchingConfig.originRelative || matchingConfig.ignoreQueryParams)) {
+      const matches: Array<{ mockData: MockData; storedKey: string }> = [];
+      for (const [storedKey, mockData] of store.entries()) {
+        // Regenerate the mock's key with the matching config
+        const mockKey = generateRequestKey(mockData.request, matchingConfig);
+        if (mockKey === requestKey) {
+          const filename = `memory/${this.activeScenario}/${storedKey.substring(0, 64)}.json`;
+          if (!mockShouldBeIncludedInRequestMatch(mockData, { includePassthroughMocks, filename })) {
+            continue;
+          }
+          matches.push({ mockData, storedKey });
+        }
+      }
+      
+      // Return the newest match by timestamp
+      if (matches.length === 0) {
+        return undefined;
+      }
+      
+      matches.sort((a, b) => {
+        const timeA = new Date(a.mockData.timestamp).getTime();
+        const timeB = new Date(b.mockData.timestamp).getTime();
+        return timeB - timeA; // newest first
+      });
+      
+      const newest = matches[0];
+      return {
+        mockData: newest.mockData,
+        filename: `memory/${this.activeScenario}/${newest.storedKey.substring(0, 64)}.json`,
+        filePath: `memory://${this.activeScenario}`,
+      };
+    }
+    
+    // No matching config, use direct key lookup (backward compatible)
     const mockData = store.get(requestKey);
 
     if (!mockData) {
@@ -200,14 +241,42 @@ export class MemoryProvider implements DatabaseProvider {
     };
   }
 
-  findAllForSimilarMatch(request: StoredRequest): CachedMockData[] {
+  findAllForSimilarMatch(
+    request: StoredRequest,
+    options?: { 
+      ignoreQueryParams?: Array<string | RegExp>;
+      queryParamsBehavior?: 'strict' | 'ignore';
+    }
+  ): CachedMockData[] {
     const results: CachedMockData[] = [];
     const store = this.storeFor(this.activeScenario);
+    const queryBehavior = options?.queryParamsBehavior || 'strict';
 
     try {
       const requestUrl = new URL(request.url);
       const requestPath = requestUrl.pathname;
       const requestMethod = (request.method || 'GET').toUpperCase();
+      
+      // Merge URL search params with request.queryParams
+      const rawRequestQueryParams: Record<string, string> = {};
+      if (requestUrl.search) {
+        const urlParams = new URLSearchParams(requestUrl.search);
+        for (const [key, value] of urlParams.entries()) {
+          rawRequestQueryParams[key] = value;
+        }
+      }
+      if (request.queryParams) {
+        for (const [key, value] of Object.entries(request.queryParams)) {
+          if (value !== undefined && value !== null) {
+            rawRequestQueryParams[key] = String(value);
+          }
+        }
+      }
+      
+      // Apply ignoreQueryParams filter BEFORE conflict check
+      const requestQueryParams = queryBehavior === 'ignore' 
+        ? {} 
+        : filterIgnoredQueryParams(rawRequestQueryParams, options?.ignoreQueryParams);
 
       for (const [key, mockData] of store.entries()) {
         try {
@@ -217,11 +286,55 @@ export class MemoryProvider implements DatabaseProvider {
 
           if (mockPath === requestPath && mockMethod === requestMethod) {
             if (!mockPassesThroughToRealApi(mockData)) {
+              // Merge mock URL search params with mock queryParams
+              const rawMockQueryParams: Record<string, string> = {};
+              if (mockUrl.search) {
+                const urlParams = new URLSearchParams(mockUrl.search);
+                for (const [key, value] of urlParams.entries()) {
+                  rawMockQueryParams[key] = value;
+                }
+              }
+              if (mockData.request.queryParams) {
+                for (const [key, value] of Object.entries(mockData.request.queryParams)) {
+                  if (value !== undefined && value !== null) {
+                    rawMockQueryParams[key] = String(value);
+                  }
+                }
+              }
+              
+              // Apply ignoreQueryParams filter BEFORE conflict check
+              const mockQueryParams = queryBehavior === 'ignore' 
+                ? {} 
+                : filterIgnoredQueryParams(rawMockQueryParams, options?.ignoreQueryParams);
+              
+              // Calculate query param match score
+              let matchingParams = 0;
+              let conflictingParams = false;
+              
+              // Check for conflicting params (same key, different value)
+              for (const [key, value] of Object.entries(requestQueryParams)) {
+                if (key in mockQueryParams) {
+                  if (String(mockQueryParams[key]) === String(value)) {
+                    matchingParams++;
+                  } else {
+                    conflictingParams = true;
+                    break;
+                  }
+                }
+              }
+              
+              // Skip candidates with conflicting query params
+              if (conflictingParams) {
+                continue;
+              }
+              
               results.push({
                 mockData,
                 filename: `memory/${this.activeScenario}/${key.substring(0, 64)}.json`,
                 filePath: `memory://${this.activeScenario}`,
-              });
+                // Store match score for sorting
+                matchScore: matchingParams,
+              } as CachedMockData & { matchScore: number });
             }
           }
         } catch {
@@ -232,7 +345,15 @@ export class MemoryProvider implements DatabaseProvider {
       return [];
     }
 
+    // Sort by match score (descending), then by timestamp (newest first)
     return results.sort((a, b) => {
+      const scoreA = (a as CachedMockData & { matchScore?: number }).matchScore || 0;
+      const scoreB = (b as CachedMockData & { matchScore?: number }).matchScore || 0;
+      
+      if (scoreB !== scoreA) {
+        return scoreB - scoreA;
+      }
+      
       const timeA = new Date(a.mockData.timestamp).getTime();
       const timeB = new Date(b.mockData.timestamp).getTime();
       return timeB - timeA;

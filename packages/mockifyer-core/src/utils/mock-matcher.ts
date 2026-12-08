@@ -17,6 +17,18 @@ export interface MockMatchingConfig {
    * Default false: passthrough mocks are skipped so the real API is used.
    */
   includePassthroughMocks?: boolean;
+  /**
+   * Query parameter names to ignore when generating request keys and matching.
+   * Params in this list are excluded from the matching key.
+   * Accepts exact names (case-insensitive), RegExp objects, or string regex form "/^utm_/i".
+   */
+  ignoreQueryParams?: Array<string | RegExp>;
+  /**
+   * When true, strip origin (protocol + host + port) from URLs before generating keys.
+   * Same-origin and relative requests match by path + query regardless of origin.
+   * Default false: full URL including origin is used (backward compatible).
+   */
+  originRelative?: boolean;
 }
 
 /**
@@ -83,37 +95,155 @@ export function graphQLQueryHashMatches(
 }
 
 /**
+ * Parse "/pattern/flags" string into RegExp, or return null if invalid format.
+ */
+function parseStringRegex(str: string): RegExp | null {
+  if (typeof str !== 'string') return null;
+  const match = str.match(/^\/(.+)\/([gimsuy]*)$/);
+  if (!match) return null;
+  try {
+    return new RegExp(match[1], match[2]);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Check if a query parameter name should be ignored based on the ignore list.
+ * Supports exact strings (case-insensitive), RegExp objects, and "/pattern/flags" string form.
+ */
+export function shouldIgnoreQueryParam(
+  paramName: string,
+  ignoreList?: Array<string | RegExp>
+): boolean {
+  if (!ignoreList || ignoreList.length === 0) return false;
+  const lowerParamName = paramName.toLowerCase();
+  
+  for (const pattern of ignoreList) {
+    if (typeof pattern === 'string') {
+      const regex = parseStringRegex(pattern);
+      if (regex) {
+        if (regex.test(paramName)) return true;
+      } else {
+        if (pattern.toLowerCase() === lowerParamName) return true;
+      }
+    } else if (pattern instanceof RegExp) {
+      if (pattern.test(paramName)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Resolve the query parameter behavior for similar match from the config.
+ * Returns 'strict' (query-aware), 'ignore' (path-only legacy), or null (similar match disabled).
+ */
+export function resolveSimilarMatchQueryBehavior(
+  useSimilarMatch?: boolean | { queryParams: 'strict' | 'ignore' }
+): 'strict' | 'ignore' | null {
+  if (!useSimilarMatch) return null;
+  if (useSimilarMatch === true) return 'strict';
+  if (typeof useSimilarMatch === 'object' && useSimilarMatch.queryParams) {
+    return useSimilarMatch.queryParams;
+  }
+  return 'strict';
+}
+
+/**
+ * Filter out ignored query parameters from a params object.
+ */
+export function filterIgnoredQueryParams(
+  params: Record<string, string>,
+  ignoreList?: Array<string | RegExp>
+): Record<string, string> {
+  if (!ignoreList || ignoreList.length === 0) return params;
+  const filtered: Record<string, string> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (!shouldIgnoreQueryParam(key, ignoreList)) {
+      filtered[key] = value;
+    }
+  }
+  return filtered;
+}
+
+/**
  * Generates a unique key for a request based on method, URL, query parameters, and body data
  */
-export function generateRequestKey(request: StoredRequest): string {
+export function generateRequestKey(
+  request: StoredRequest,
+  config?: { ignoreQueryParams?: Array<string | RegExp>; originRelative?: boolean }
+): string {
   if (!request) {
     throw new Error('generateRequestKey: request is undefined or null');
   }
   
   const normalizedMethod = (request.method || 'GET').toUpperCase();
+  
   // Normalize URL: remove trailing ? if params are empty (axios might add it)
   let normalizedUrl = (request.url || '').toLowerCase();
+  let urlSearchParams: URLSearchParams | undefined;
+  
+  // Strip origin if originRelative is enabled, and extract search params from URL
+  if (config?.originRelative || config?.ignoreQueryParams) {
+    try {
+      const url = new URL(normalizedUrl);
+      // Parse URL search params to apply filters
+      if (url.search) {
+        urlSearchParams = new URLSearchParams(url.search);
+      }
+      if (config?.originRelative) {
+        // Strip search from URL since we'll reconstruct it from merged params with filters applied
+        normalizedUrl = url.pathname + url.hash;
+      } else {
+        // Keep full URL but we'll still need to merge and filter params below
+        normalizedUrl = url.origin + url.pathname + url.hash;
+      }
+    } catch {
+      // URL parsing failed (likely relative URL) - extract query string manually
+      const questionMarkIndex = normalizedUrl.indexOf('?');
+      if (questionMarkIndex !== -1) {
+        const queryString = normalizedUrl.substring(questionMarkIndex + 1);
+        const hashIndex = queryString.indexOf('#');
+        const actualQueryString = hashIndex !== -1 ? queryString.substring(0, hashIndex) : queryString;
+        urlSearchParams = new URLSearchParams(actualQueryString);
+        
+        // Strip query from URL since we'll reconstruct it
+        const hashPart = hashIndex !== -1 ? queryString.substring(hashIndex) : '';
+        normalizedUrl = normalizedUrl.substring(0, questionMarkIndex) + hashPart;
+      }
+    }
+  }
+  
   // Remove trailing ? if there are no actual query params
-  if (normalizedUrl.endsWith('?') && (!request.queryParams || Object.keys(request.queryParams).length === 0)) {
+  if (normalizedUrl.endsWith('?') && (!request.queryParams || Object.keys(request.queryParams).length === 0) && !urlSearchParams) {
     normalizedUrl = normalizedUrl.slice(0, -1);
   }
   
-  // Normalize query params: convert all values to strings and sort keys
-  // CRITICAL: Normalize empty params objects - treat {} the same as undefined
+  // Normalize query params: merge URL search params with request.queryParams, apply filters, convert to strings, and sort
   let queryString = '';
-  const hasParams = request.queryParams && Object.keys(request.queryParams).length > 0;
-  if (hasParams && request.queryParams) {
-    // Convert all values to strings to ensure consistent matching
-    const normalizedParams: Record<string, string> = {};
-    for (const [key, value] of Object.entries(request.queryParams)) {
-      if (value !== undefined && value !== null) {
-        normalizedParams[key] = String(value);
+  const normalizedParams: Record<string, string> = {};
+  
+  // First, add params from URL search (if any)
+  if (urlSearchParams) {
+    for (const [key, value] of urlSearchParams.entries()) {
+      if (!shouldIgnoreQueryParam(key, config?.ignoreQueryParams)) {
+        normalizedParams[key.toLowerCase()] = String(value);
       }
     }
-    // Only add query string if we have actual params after normalization
-    if (Object.keys(normalizedParams).length > 0) {
-      queryString = new URLSearchParams(normalizedParams).toString();
+  }
+  
+  // Then merge in request.queryParams (which take precedence)
+  if (request.queryParams && Object.keys(request.queryParams).length > 0) {
+    for (const [key, value] of Object.entries(request.queryParams)) {
+      if (value !== undefined && value !== null && !shouldIgnoreQueryParam(key, config?.ignoreQueryParams)) {
+        normalizedParams[key.toLowerCase()] = String(value);
+      }
     }
+  }
+  
+  // Build query string if we have params after filtering
+  if (Object.keys(normalizedParams).length > 0) {
+    queryString = new URLSearchParams(normalizedParams).toString();
   }
   
   let key = `${normalizedMethod}:${normalizedUrl}${queryString ? '?' + queryString : ''}`;

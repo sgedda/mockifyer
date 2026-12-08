@@ -3,7 +3,7 @@ import path from 'path';
 import { MockData, StoredRequest } from '../types';
 import { mockPassesThroughToRealApi } from '../utils/mock-passthrough';
 import { mockShouldBeIncludedInRequestMatch } from '../utils/mock-replay-mode';
-import { CachedMockData, generateRequestKey } from '../utils/mock-matcher';
+import { CachedMockData, generateRequestKey, filterIgnoredQueryParams } from '../utils/mock-matcher';
 import { isMockRecordingSidecarDir } from '../utils/mock-recording-sidecars';
 import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './types';
 import { getCurrentScenario, getScenarioFolderPath, ensureScenarioFolder, checkRequestLimit } from '../utils/scenario';
@@ -137,9 +137,13 @@ export class FilesystemProvider implements DatabaseProvider {
   findExactMatch(
     request: StoredRequest,
     requestKey: string,
-    options?: { includePassthroughMocks?: boolean }
+    options?: { 
+      includePassthroughMocks?: boolean;
+      matchingConfig?: { ignoreQueryParams?: string[]; originRelative?: boolean };
+    }
   ): CachedMockData | undefined {
     const includePassthroughMocks = options?.includePassthroughMocks === true;
+    const matchingConfig = options?.matchingConfig;
     if (!this.fsAvailable || !fs.existsSync(this.mockDataPath)) {
       return undefined;
     }
@@ -160,7 +164,8 @@ export class FilesystemProvider implements DatabaseProvider {
           continue;
         }
 
-        const mockKey = generateRequestKey(mockData.request);
+        // Regenerate the mock's key with the matching config to compare with the request key
+        const mockKey = generateRequestKey(mockData.request, matchingConfig);
         if (mockKey === requestKey) {
           const filename = path.relative(scenarioPath, filePath);
           if (
@@ -182,7 +187,13 @@ export class FilesystemProvider implements DatabaseProvider {
     return undefined;
   }
 
-  findAllForSimilarMatch(request: StoredRequest): CachedMockData[] {
+  findAllForSimilarMatch(
+    request: StoredRequest,
+    options?: { 
+      ignoreQueryParams?: Array<string | RegExp>;
+      queryParamsBehavior?: 'strict' | 'ignore';
+    }
+  ): CachedMockData[] {
     if (!this.fsAvailable || !fs.existsSync(this.mockDataPath)) {
       return [];
     }
@@ -193,6 +204,7 @@ export class FilesystemProvider implements DatabaseProvider {
     }
 
     const results: CachedMockData[] = [];
+    const queryBehavior = options?.queryParamsBehavior || 'strict';
 
     for (const filePath of this.getAllJsonFiles(scenarioPath)) {
       try {
@@ -209,7 +221,73 @@ export class FilesystemProvider implements DatabaseProvider {
           if (mockUrl.pathname === requestUrl.pathname &&
               (mockData.request.method || 'GET').toUpperCase() === (request.method || 'GET').toUpperCase()) {
             if (!mockPassesThroughToRealApi(mockData)) {
-              results.push({ mockData, filename: path.relative(scenarioPath, filePath), filePath });
+              // Merge URL search params with request.queryParams
+              const rawRequestQueryParams: Record<string, string> = {};
+              if (requestUrl.search) {
+                const urlParams = new URLSearchParams(requestUrl.search);
+                for (const [key, value] of urlParams.entries()) {
+                  rawRequestQueryParams[key] = value;
+                }
+              }
+              if (request.queryParams) {
+                for (const [key, value] of Object.entries(request.queryParams)) {
+                  if (value !== undefined && value !== null) {
+                    rawRequestQueryParams[key] = String(value);
+                  }
+                }
+              }
+              
+              // Apply ignoreQueryParams filter BEFORE conflict check
+              const requestQueryParams = queryBehavior === 'ignore' 
+                ? {} 
+                : filterIgnoredQueryParams(rawRequestQueryParams, options?.ignoreQueryParams);
+              
+              // Merge mock URL search params with mock queryParams
+              const rawMockQueryParams: Record<string, string> = {};
+              if (mockUrl.search) {
+                const urlParams = new URLSearchParams(mockUrl.search);
+                for (const [key, value] of urlParams.entries()) {
+                  rawMockQueryParams[key] = value;
+                }
+              }
+              if (mockData.request.queryParams) {
+                for (const [key, value] of Object.entries(mockData.request.queryParams)) {
+                  if (value !== undefined && value !== null) {
+                    rawMockQueryParams[key] = String(value);
+                  }
+                }
+              }
+              
+              // Apply ignoreQueryParams filter BEFORE conflict check
+              const mockQueryParams = queryBehavior === 'ignore' 
+                ? {} 
+                : filterIgnoredQueryParams(rawMockQueryParams, options?.ignoreQueryParams);
+              
+              // Calculate query param match score
+              let matchingParams = 0;
+              let conflictingParams = false;
+              
+              // Check for conflicting params (same key, different value)
+              for (const [key, value] of Object.entries(requestQueryParams)) {
+                if (key in mockQueryParams) {
+                  if (String(mockQueryParams[key]) === String(value)) {
+                    matchingParams++;
+                  } else {
+                    conflictingParams = true;
+                    break;
+                  }
+                }
+              }
+              
+              // Skip candidates with conflicting query params
+              if (!conflictingParams) {
+                results.push({ 
+                  mockData, 
+                  filename: path.relative(scenarioPath, filePath), 
+                  filePath,
+                  matchScore: matchingParams,
+                } as CachedMockData & { matchScore: number });
+              }
             }
           }
         } catch (e) {
@@ -220,7 +298,19 @@ export class FilesystemProvider implements DatabaseProvider {
       }
     }
 
-    return results;
+    // Sort by match score (descending), then by timestamp (newest first)
+    return results.sort((a, b) => {
+      const scoreA = (a as CachedMockData & { matchScore?: number }).matchScore || 0;
+      const scoreB = (b as CachedMockData & { matchScore?: number }).matchScore || 0;
+      
+      if (scoreB !== scoreA) {
+        return scoreB - scoreA;
+      }
+      
+      const timeA = new Date(a.mockData.timestamp).getTime();
+      const timeB = new Date(b.mockData.timestamp).getTime();
+      return timeB - timeA;
+    });
   }
 
   exists(requestKey: string): boolean {

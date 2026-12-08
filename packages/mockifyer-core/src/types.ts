@@ -172,7 +172,14 @@ export interface MockifyerConfig {
    * real API response instead of skipping save. Env **`MOCKIFYER_REFRESH_PASSTHROUGH_RECORDINGS`** overrides.
    */
   refreshPassthroughRecordings?: boolean;
-  useSimilarMatch?: boolean; // When true, try to find similar path matches
+  /**
+   * Query-aware similar matching. 
+   * - `true` (default): query-aware strict matching (new behavior)
+   * - `{ queryParams: 'strict' }`: same as true
+   * - `{ queryParams: 'ignore' }`: legacy path-only matching (escape hatch)
+   * - `false`: disable similar matching
+   */
+  useSimilarMatch?: boolean | { queryParams: 'strict' | 'ignore' };
   useSimilarMatchCheckResponse?: boolean; // When true, check response data when using similar match
   similarMatchRequiredParams?: string[]; // Query parameters that must match for similar match to be used (e.g., ['season', 'league']). If not set, all query params are ignored by default.
   similarMatchIgnoreAllQueryParams?: boolean; // When true, explicitly ignore all query parameters when matching (matches on path and method only). This is the default behavior when similarMatchRequiredParams is not set, but this flag makes it explicit.
@@ -217,7 +224,21 @@ export interface MockifyerConfig {
   intendedProxyBaseUrl?: string;
   requestMatching?: {
     headers?: string[];
-    ignoreQueryParams?: string[];
+    /**
+     * Query parameters to ignore when matching requests.
+     * Accepts:
+     * - Exact parameter names (case-insensitive): `'utm_source'`
+     * - RegExp objects: `/^utm_/i`
+     * - String regex form: `"/^utm_/i"` (parsed into RegExp)
+     */
+    ignoreQueryParams?: Array<string | RegExp>;
+    /**
+     * When true, strip origin (protocol + host + port) from URLs before generating request keys.
+     * Same-origin and relative requests match by path + query regardless of origin.
+     * Useful for browser/web environments where recordings made against one origin should replay on another.
+     * Default false: full URL including origin is used (backward compatible).
+     */
+    originRelative?: boolean;
   };
   // HTTP client configuration
   baseUrl?: string;

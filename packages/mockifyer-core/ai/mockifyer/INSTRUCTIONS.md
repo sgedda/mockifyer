@@ -68,7 +68,9 @@ Axios: same preset names from `@sgedda/mockifyer-axios`.
 - **Matching key**: `METHOD:url?query` + for POST bodies:
   - **GraphQL**: normalized `query` + sorted `variables` (not headers, not `operationName` alone).
   - **Other JSON**: sorted-key body hash.
-- **Similar match** (`useSimilarMatch`): fallback by path/method/query — GraphQL still needs exact query + variables for exact match.
+- **Similar match** (`useSimilarMatch`): fallback by path/method — prefers candidates with more matching query params, rejects candidates with conflicting params (same key, different value). GraphQL still needs exact query + variables for exact match.
+- **Ignore query params** (`requestMatching.ignoreQueryParams`): exclude specified params from matching keys (useful for timestamps, nonces, session IDs).
+- **Origin-relative matching** (`requestMatching.originRelative`): strip origin (protocol+host+port) from URLs before matching, useful for browser/web environments where recordings from one origin should replay on another.
 
 ## Common env vars
 

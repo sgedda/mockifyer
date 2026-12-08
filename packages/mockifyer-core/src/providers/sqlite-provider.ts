@@ -1,7 +1,7 @@
 import { MockData, StoredRequest } from '../types';
 import { mockPassesThroughToRealApi } from '../utils/mock-passthrough';
 import { mockShouldBeIncludedInRequestMatch } from '../utils/mock-replay-mode';
-import { CachedMockData, generateRequestKey } from '../utils/mock-matcher';
+import { CachedMockData, generateRequestKey, filterIgnoredQueryParams } from '../utils/mock-matcher';
 import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './types';
 
 /**
@@ -11,12 +11,17 @@ import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './typ
 export class SQLiteProvider implements DatabaseProvider {
   private dbPath: string;
   private db: any; // better-sqlite3 Database instance
+  private activeScenario: string = 'default';
 
   constructor(config: DatabaseProviderConfig) {
     if (!config.path) {
       throw new Error('SQLiteProvider requires a path in config');
     }
     this.dbPath = config.path;
+    const defaultScenario = (config.options as any)?.defaultScenario?.trim();
+    if (defaultScenario) {
+      this.activeScenario = defaultScenario;
+    }
   }
 
   initialize(): void {
@@ -117,16 +122,73 @@ export class SQLiteProvider implements DatabaseProvider {
     console.log(`[Mockifyer] Saved mock to SQLite database: ${requestKey.substring(0, 100)}...`);
   }
 
+  setActiveScenario(scenario: string): void {
+    const trimmed = String(scenario ?? '').trim();
+    this.activeScenario = trimmed || 'default';
+  }
+
+  getActiveScenario(): string {
+    return this.activeScenario;
+  }
+
   findExactMatch(
     request: StoredRequest,
     requestKey: string,
-    options?: { includePassthroughMocks?: boolean }
+    options?: { 
+      includePassthroughMocks?: boolean;
+      matchingConfig?: { ignoreQueryParams?: string[]; originRelative?: boolean };
+    }
   ): CachedMockData | undefined {
     const includePassthroughMocks = options?.includePassthroughMocks === true;
+    const matchingConfig = options?.matchingConfig;
     if (!this.db) {
       return undefined;
     }
 
+    // If we have matching config, we need to scan all mocks and regenerate keys
+    if (matchingConfig && (matchingConfig.originRelative || matchingConfig.ignoreQueryParams)) {
+      const stmt = this.db.prepare(
+        'SELECT * FROM mock_data ORDER BY timestamp DESC'
+      );
+      const rows = stmt.all() as any[];
+      
+      for (const row of rows) {
+        // Reconstruct MockData from database row
+        const mockData: MockData = {
+          request: {
+            method: row.request_method,
+            url: row.request_url,
+            headers: JSON.parse(row.request_headers || '{}'),
+            data: row.request_data ? JSON.parse(row.request_data) : undefined,
+            queryParams: JSON.parse(row.request_query_params || '{}')
+          },
+          response: {
+            status: row.response_status,
+            data: JSON.parse(row.response_data),
+            headers: JSON.parse(row.response_headers || '{}')
+          },
+          timestamp: row.timestamp,
+          scenario: row.scenario || undefined
+        };
+        
+        // Regenerate the mock's key with the matching config
+        const mockKey = generateRequestKey(mockData.request, matchingConfig);
+        if (mockKey === requestKey) {
+          const filename = `sqlite/${row.id}.json`;
+          if (!mockShouldBeIncludedInRequestMatch(mockData, { includePassthroughMocks, filename })) {
+            continue;
+          }
+          return {
+            mockData,
+            filename,
+            filePath: this.dbPath
+          };
+        }
+      }
+      return undefined;
+    }
+
+    // No matching config, use direct key lookup (backward compatible)
     const stmt = this.db.prepare('SELECT * FROM mock_data WHERE request_key = ?');
     const row = stmt.get(requestKey) as any;
 
@@ -166,16 +228,25 @@ export class SQLiteProvider implements DatabaseProvider {
     };
   }
 
-  findAllForSimilarMatch(request: StoredRequest): CachedMockData[] {
+  findAllForSimilarMatch(
+    request: StoredRequest,
+    options?: { 
+      ignoreQueryParams?: Array<string | RegExp>;
+      queryParamsBehavior?: 'strict' | 'ignore';
+    }
+  ): CachedMockData[] {
     if (!this.db) {
       return [];
     }
 
+    const queryBehavior = options?.queryParamsBehavior || 'strict';
+
     // Extract path from URL
     let requestPath: string | null = null;
+    let requestUrl: URL;
     try {
-      const url = new URL(request.url);
-      requestPath = url.pathname;
+      requestUrl = new URL(request.url);
+      requestPath = requestUrl.pathname;
     } catch (e) {
       return [];
     }
@@ -190,6 +261,27 @@ export class SQLiteProvider implements DatabaseProvider {
     
     const rows = stmt.all(requestPath, method) as any[];
 
+    // Merge URL search params with request.queryParams
+    const rawRequestQueryParams: Record<string, string> = {};
+    if (requestUrl.search) {
+      const urlParams = new URLSearchParams(requestUrl.search);
+      for (const [key, value] of urlParams.entries()) {
+        rawRequestQueryParams[key] = value;
+      }
+    }
+    if (request.queryParams) {
+      for (const [key, value] of Object.entries(request.queryParams)) {
+        if (value !== undefined && value !== null) {
+          rawRequestQueryParams[key] = String(value);
+        }
+      }
+    }
+    
+    // Apply ignoreQueryParams filter BEFORE conflict check
+    const requestQueryParams = queryBehavior === 'ignore' 
+      ? {} 
+      : filterIgnoredQueryParams(rawRequestQueryParams, options?.ignoreQueryParams);
+    
     return rows
       .map(row => {
         const mockData: MockData = {
@@ -215,7 +307,100 @@ export class SQLiteProvider implements DatabaseProvider {
           filePath: this.dbPath
         };
       })
-      .filter((cached) => !mockPassesThroughToRealApi(cached.mockData));
+      .filter((cached) => {
+        if (mockPassesThroughToRealApi(cached.mockData)) {
+          return false;
+        }
+        
+        // Merge mock URL search params with mock queryParams
+        const rawMockQueryParams: Record<string, string> = {};
+        try {
+          const mockUrl = new URL(cached.mockData.request.url);
+          if (mockUrl.search) {
+            const urlParams = new URLSearchParams(mockUrl.search);
+            for (const [key, value] of urlParams.entries()) {
+              rawMockQueryParams[key] = value;
+            }
+          }
+        } catch {
+          // ignore parse errors
+        }
+        if (cached.mockData.request.queryParams) {
+          for (const [key, value] of Object.entries(cached.mockData.request.queryParams)) {
+            if (value !== undefined && value !== null) {
+              rawMockQueryParams[key] = String(value);
+            }
+          }
+        }
+        
+        // Apply ignoreQueryParams filter BEFORE conflict check
+        const mockQueryParams = queryBehavior === 'ignore' 
+          ? {} 
+          : filterIgnoredQueryParams(rawMockQueryParams, options?.ignoreQueryParams);
+        
+        // Check for conflicting params (same key, different value)
+        for (const [key, value] of Object.entries(requestQueryParams)) {
+          if (key in mockQueryParams) {
+            if (String(mockQueryParams[key]) !== String(value)) {
+              return false;
+            }
+          }
+        }
+        
+        return true;
+      })
+      .map(cached => {
+        // Merge mock URL search params with mock queryParams (same as in filter)
+        const rawMockQueryParams: Record<string, string> = {};
+        try {
+          const mockUrl = new URL(cached.mockData.request.url);
+          if (mockUrl.search) {
+            const urlParams = new URLSearchParams(mockUrl.search);
+            for (const [key, value] of urlParams.entries()) {
+              rawMockQueryParams[key] = value;
+            }
+          }
+        } catch {
+          // ignore parse errors
+        }
+        if (cached.mockData.request.queryParams) {
+          for (const [key, value] of Object.entries(cached.mockData.request.queryParams)) {
+            if (value !== undefined && value !== null) {
+              rawMockQueryParams[key] = String(value);
+            }
+          }
+        }
+        
+        // Apply same filter for scoring
+        const mockQueryParams = queryBehavior === 'ignore' 
+          ? {} 
+          : filterIgnoredQueryParams(rawMockQueryParams, options?.ignoreQueryParams);
+        
+        let matchingParams = 0;
+        
+        for (const [key, value] of Object.entries(requestQueryParams)) {
+          if (key in mockQueryParams && String(mockQueryParams[key]) === String(value)) {
+            matchingParams++;
+          }
+        }
+        
+        return {
+          ...cached,
+          matchScore: matchingParams,
+        } as CachedMockData & { matchScore: number };
+      })
+      .sort((a, b) => {
+        const scoreA = (a as { matchScore?: number }).matchScore || 0;
+        const scoreB = (b as { matchScore?: number }).matchScore || 0;
+        
+        if (scoreB !== scoreA) {
+          return scoreB - scoreA;
+        }
+        
+        const timeA = new Date(a.mockData.timestamp).getTime();
+        const timeB = new Date(b.mockData.timestamp).getTime();
+        return timeB - timeA;
+      });
   }
 
   exists(requestKey: string): boolean {

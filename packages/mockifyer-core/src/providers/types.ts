@@ -44,13 +44,22 @@ export interface DatabaseProvider {
   findExactMatch(
     request: StoredRequest,
     requestKey: string,
-    options?: { includePassthroughMocks?: boolean }
+    options?: { 
+      includePassthroughMocks?: boolean;
+      matchingConfig?: { ignoreQueryParams?: Array<string | RegExp>; originRelative?: boolean };
+    }
   ): Promise<CachedMockData | undefined> | CachedMockData | undefined;
 
   /**
    * Find all mocks for similar matching (path + method)
    */
-  findAllForSimilarMatch(request: StoredRequest): Promise<CachedMockData[]> | CachedMockData[];
+  findAllForSimilarMatch(
+    request: StoredRequest,
+    options?: { 
+      ignoreQueryParams?: Array<string | RegExp>;
+      queryParamsBehavior?: 'strict' | 'ignore';
+    }
+  ): Promise<CachedMockData[]> | CachedMockData[];
 
   /**
    * Check if a mock with the given request key already exists
