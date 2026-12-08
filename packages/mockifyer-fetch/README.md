@@ -292,19 +292,27 @@ Your function handlers stay on plain `fetch` — no app-specific glue. All hops 
 
 #### Tree-Shaking for Production
 
-To completely remove Mockifyer from production bundles (reduces from ~749 KB to ~228 B):
+To completely remove Mockifyer from production bundles (reduces from ~749 KB to ~49 B):
 
 ```typescript
-// functions/_middleware.ts
-import { withMockifyerPages } from '@sgedda/mockifyer-fetch/worker';
-import mocks from '../fixtures/mocks.json';
-
-export const onRequest = __MOCKIFYER_DEV__
-  ? withMockifyerPages(
-      (ctx) => ctx.next(),
-      { mocks: { default: mocks }, scenario: 'default', passthroughUrls: ['/api/'] }
-    )
-  : (ctx) => ctx.next();
+// functions/_middleware.ts (tree-shaking friendly pattern)
+let h;
+export const onRequest = async (ctx) => {
+  if (__MOCKIFYER_DEV__) {
+    h ??= (await import('@sgedda/mockifyer-fetch/worker')).withMockifyerPages(
+      c => c.next(),
+      { 
+        mocks: { default: (await import('../fixtures/mocks.json')).default },
+        scenario: 'default',
+        passthroughUrls: ['/api/'],
+        requestMatching: { ignoreQueryParams: ['timestamp'] },
+        networkLog: { dashboardBaseUrl: 'https://...' }
+      }
+    );
+    return h(ctx);
+  }
+  return ctx.next();
+};
 ```
 
 **Build configuration** (esbuild or wrangler):

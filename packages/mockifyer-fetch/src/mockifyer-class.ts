@@ -99,6 +99,7 @@ import {
   detectStreamKind,
   teeResponseBodyForRecording,
   type CapturedStreamRecording,
+  getActiveInboundClientId,
 } from '@sgedda/mockifyer-core';
 
 import { mirrorProxyRecordingToClient } from './core-proxy';
@@ -304,6 +305,11 @@ export class MockifyerClass {
       }
     }
     return out;
+  }
+  
+  /** Resolve clientId from config or active inbound context. */
+  private resolveClientId(): string | undefined {
+    return this.config.clientId || (typeof getActiveInboundClientId === 'function' ? getActiveInboundClientId() : undefined);
   }
 
   /**
@@ -1696,7 +1702,8 @@ export class MockifyerClass {
       const storedRequest: StoredRequest = {
         method: response.config?.method?.toUpperCase() || 'GET',
         url: this.stripIgnoredQueryParamsFromUrl(response.config?.url || ''),
-        headers: this.anonymizeHeaders(response.config?.headers || {}),
+        // Strip x-mockifyer-* headers from recorded fixtures
+        headers: this.stripMockifyerHeadersFromRecord(this.anonymizeHeaders(response.config?.headers || {})),
         data: response.config?.data,
         queryParams: normalizedParamsForSave,
       };

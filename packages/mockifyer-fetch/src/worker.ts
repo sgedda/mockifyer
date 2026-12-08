@@ -6,7 +6,7 @@
  */
 
 import type { MockData } from '@sgedda/mockifyer-core';
-import { MemoryProvider } from '@sgedda/mockifyer-core';
+import { MemoryProvider, setHopContextProvider, getRegisteredHopContext } from '@sgedda/mockifyer-core';
 import { setupMockifyerForWeb, type SetupMockifyerForWebOptions, type MockifyerWebInstance } from './web';
 import { bodyInitForFetchResponse } from './utils/fetch-response-body';
 import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
@@ -99,6 +99,11 @@ function isNodejsCompatAvailable(): boolean {
     if (ALS && typeof ALS === 'function') {
       alsStore = new ALS<WorkerHopContext>();
       alsAvailable = true;
+      
+      // Register hop context provider so network-log-browser can access waitUntil
+      setHopContextProvider(() => alsStore?.getStore());
+      (globalThis as any).__getRegisteredHopContext = getRegisteredHopContext;
+      
       return true;
     }
   } catch {

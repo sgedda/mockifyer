@@ -104,6 +104,28 @@ export function getActiveRequestCorrelation(): RequestCorrelationContext | undef
   return getActiveMockifyerHopContext()?.correlation;
 }
 
+/** Provider function for hop context (used by worker ALS, browser globals, etc.) */
+let hopContextProvider: (() => MockifyerHopContext | undefined) | null = null;
+
+/**
+ * Register a hop context provider (e.g. worker ALS store with executionContext.waitUntil).
+ * Called by worker entry to provide ALS context including waitUntil for network events.
+ */
+export function setHopContextProvider(provider: (() => MockifyerHopContext | undefined) | null): void {
+  hopContextProvider = provider;
+}
+
+/**
+ * Get hop context from registered provider (falls back to ALS).
+ * Used by network-log-browser.ts to access executionContext.waitUntil.
+ */
+export function getRegisteredHopContext(): MockifyerHopContext | undefined {
+  if (hopContextProvider) {
+    return hopContextProvider();
+  }
+  return getActiveMockifyerHopContext();
+}
+
 export function runWithMockifyerHopContext<T>(ctx: MockifyerHopContext | undefined, fn: () => T): T {
   const storage = getHopContextStorage();
   if (!ctx || !storage) {
