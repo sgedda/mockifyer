@@ -23,8 +23,8 @@ function getAsyncHooksModule(): typeof import('node:async_hooks') | null {
   }
   
   try {
-    // This import will be preserved by esbuild when node:* is in externals
-    // TypeScript compiles this to require() but esbuild sees it as a module reference
+    // Use direct require call. In unbundled wrangler dev, this is a module-scope require.
+    // In bundled workerd with nodejs_compat, esbuild polyfills this as an import.
     asyncHooksModule = require('node:async_hooks');
     return asyncHooksModule;
   } catch {

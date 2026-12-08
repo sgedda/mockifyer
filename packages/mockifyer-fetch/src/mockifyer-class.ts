@@ -1012,9 +1012,12 @@ export class MockifyerClass {
       const isPassthrough = shouldPassthroughWithCorrelation(url, this.config.passthroughUrls, this.config.baseUrl);
       
       if (shouldBypassMockifyerForUrl(url, this.config.excludedUrls, this.config.baseUrl)) {
-        // For passthrough URLs, stamp correlation headers before bypassing
+        // For passthrough URLs, stamp correlation headers and stash for trace recording
         if (isPassthrough) {
-          await this.applyOutboundCorrelation(config);
+          const correlation = await this.applyOutboundCorrelation(config);
+          this.stashRequestCorrelation(config, correlation);
+          (config as any).__mockifyer_passthrough = true;
+          (config as any).__mockifyer_startTime = Date.now();
         }
         (config as any).__mockifyer_bypass = true;
         return config;
@@ -1022,7 +1025,10 @@ export class MockifyerClass {
       
       // Also handle passthrough URLs that aren't in excludedUrls
       if (isPassthrough) {
-        await this.applyOutboundCorrelation(config);
+        const correlation = await this.applyOutboundCorrelation(config);
+        this.stashRequestCorrelation(config, correlation);
+        (config as any).__mockifyer_passthrough = true;
+        (config as any).__mockifyer_startTime = Date.now();
         (config as any).__mockifyer_bypass = true;
         return config;
       }
@@ -1052,7 +1058,7 @@ export class MockifyerClass {
       
       const request: StoredRequest = {
         method: config.method || 'GET',
-        url: config.url || '',
+        url: this.stripIgnoredQueryParamsFromUrl(config.url || ''),
         headers: config.headers || {},
         data: config.data,
         queryParams: normalizedParams
@@ -1239,7 +1245,33 @@ export class MockifyerClass {
     this.httpClient.interceptors.response.use(
       async (response: any) => {
         // CRITICAL: Check for skip flag FIRST
-        if ((response.config as any).__mockifyer_skip_save || (response.config as any).__mockifyer_bypass) {
+        if ((response.config as any).__mockifyer_skip_save) {
+          return response;
+        }
+        
+        // For passthrough requests, log the network event before returning
+        if ((response.config as any).__mockifyer_bypass) {
+          if ((response.config as any).__mockifyer_passthrough) {
+            const url = response.config?.url || (response as any).request?.responseURL || (response as any).url || '';
+            const reqUrl = this.resolveLoggedRequestUrl(response.config, url);
+            const reqMethod = (response.config?.method || 'GET').toUpperCase();
+            const startTime = (response.config as any).__mockifyer_startTime;
+            const durationMs = startTime ? Date.now() - startTime : undefined;
+            this.logNetworkEvent(
+              {
+                method: reqMethod,
+                url: reqUrl,
+                source: 'upstream',
+                status: response.status,
+                durationMs,
+                transport: this.usesDashboardProxy() ? 'proxy' : 'fetch',
+                requestBody: response.config?.data,
+                responseBody: response.data,
+              },
+              this.readRequestCorrelation(response.config),
+              response.config?.headers
+            );
+          }
           return response;
         }
 
@@ -1646,7 +1678,7 @@ export class MockifyerClass {
 
       const storedRequest: StoredRequest = {
         method: response.config?.method?.toUpperCase() || 'GET',
-        url: response.config?.url || '',
+        url: this.stripIgnoredQueryParamsFromUrl(response.config?.url || ''),
         headers: this.anonymizeHeaders(response.config?.headers || {}),
         data: response.config?.data,
         queryParams: normalizedParamsForSave,
@@ -1902,6 +1934,43 @@ export class MockifyerClass {
     });
     
     return anonymized;
+  }
+
+  private stripIgnoredQueryParamsFromUrl(url: string): string {
+    const ignoreList = this.config.requestMatching?.ignoreQueryParams;
+    if (!ignoreList || ignoreList.length === 0) {
+      return url;
+    }
+
+    try {
+      const urlObj = new URL(url);
+      const params = Array.from(urlObj.searchParams.entries());
+      urlObj.search = '';
+      
+      for (const [key, value] of params) {
+        let shouldKeep = true;
+        for (const pattern of ignoreList) {
+          if (typeof pattern === 'string') {
+            if (key === pattern) {
+              shouldKeep = false;
+              break;
+            }
+          } else if (pattern instanceof RegExp) {
+            if (pattern.test(key)) {
+              shouldKeep = false;
+              break;
+            }
+          }
+        }
+        if (shouldKeep) {
+          urlObj.searchParams.append(key, value);
+        }
+      }
+      
+      return urlObj.toString();
+    } catch {
+      return url;
+    }
   }
 
   /**
