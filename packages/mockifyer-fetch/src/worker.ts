@@ -11,38 +11,13 @@ import { setupMockifyerForWeb, type SetupMockifyerForWebOptions, type MockifyerW
 import { bodyInitForFetchResponse } from './utils/fetch-response-body';
 import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
 
-// Static ESM import for node:async_hooks
-// In ESM bundles (workerd): this becomes a real module import
-// In CJS builds: TypeScript compiles to require(), which we guard below
-import type { AsyncLocalStorage as AsyncLocalStorageType } from 'node:async_hooks';
+// ALS loader: separate files for ESM (static import) and CJS (guarded require)
+// build-worker-esm.mjs aliases this to als-loader.esm.ts for the ESM build
+// tsc uses als-loader.cjs.ts for the CJS build (via tsconfig paths or default resolution)
+import { getAsyncLocalStorage, type AsyncLocalStorage } from './als-loader.cjs';
 
-let alsStore: AsyncLocalStorageType<WorkerHopContext> | null = null;
+let alsStore: AsyncLocalStorage<WorkerHopContext> | null = null;
 let alsAvailable: boolean | null = null;
-
-// Lazy-load AsyncLocalStorage to avoid import-time errors in CJS non-Node environments  
-type ALSClass = typeof AsyncLocalStorageType;
-let AsyncLocalStorageClass: ALSClass | null | undefined = undefined;
-
-function getAsyncLocalStorageClass(): ALSClass | null {
-  if (AsyncLocalStorageClass !== undefined) {
-    return AsyncLocalStorageClass;
-  }
-  
-  try {
-    // Dynamic require for CJS builds - evaluates at call-time, not import-time
-    // ESM bundles (workerd) use the static import which esbuild preserves
-    const asyncHooks = (typeof require !== 'undefined') 
-      ? require('node:async_hooks') 
-      : null;
-    const cls: ALSClass | null = asyncHooks?.AsyncLocalStorage || null;
-    AsyncLocalStorageClass = cls;
-    return cls;
-  } catch {
-    // nodejs_compat not available or not in a Node-compatible runtime
-    AsyncLocalStorageClass = null;
-    return null;
-  }
-}
 
 /**
  * Sink destination for recorded mocks in a Worker/Pages Function.
@@ -120,7 +95,7 @@ function isNodejsCompatAvailable(): boolean {
     return alsAvailable;
   }
   try {
-    const ALS = getAsyncLocalStorageClass();
+    const ALS = getAsyncLocalStorage();
     if (ALS && typeof ALS === 'function') {
       alsStore = new ALS<WorkerHopContext>();
       alsAvailable = true;
@@ -133,7 +108,7 @@ function isNodejsCompatAvailable(): boolean {
   return false;
 }
 
-function getStore(): AsyncLocalStorageType<WorkerHopContext> | null {
+function getStore(): AsyncLocalStorage<WorkerHopContext> | null {
   if (!isNodejsCompatAvailable()) {
     return null;
   }
@@ -355,7 +330,7 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
 
     // Read correlation context from ALS if available
     const hopContext = store?.getStore();
-    if (hopContext?.requestId) {
+    if (hopContext?.requestId && typeof input === 'string' && !input.startsWith('data:')) {
       console.log('[Worker Fetch] ALS hop context:', JSON.stringify(hopContext));
     }
 

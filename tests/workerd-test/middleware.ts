@@ -1,6 +1,6 @@
-// Minimal Pages-style middleware for workerd testing  
-// Import worker entry which uses MemoryProvider only
-import { withMockifyerPages, type WithMockifyerOptions } from '../../packages/mockifyer-fetch/src/worker';
+// Minimal Pages-style middleware for workerd testing
+// Import from BUILT package export (exercises dist/worker.mjs via workerd condition)
+import { withMockifyerPages } from '@sgedda/mockifyer-fetch/worker';
 
 // Mock that captures the correlation headers sent by mockifyer
 const mockData = {
