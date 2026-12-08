@@ -123,11 +123,15 @@ export function shouldIgnoreQueryParam(
     if (typeof pattern === 'string') {
       const regex = parseStringRegex(pattern);
       if (regex) {
+        // Reset lastIndex to make matching stateless
+        regex.lastIndex = 0;
         if (regex.test(paramName)) return true;
       } else {
         if (pattern.toLowerCase() === lowerParamName) return true;
       }
     } else if (pattern instanceof RegExp) {
+      // Reset lastIndex to make matching stateless for g/y flags
+      pattern.lastIndex = 0;
       if (pattern.test(paramName)) return true;
     }
   }

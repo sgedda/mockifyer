@@ -127,7 +127,7 @@ Use **`setupMockifyerForWeb`** (or the package `browser` entry) so Expo web / Vi
 - Fixtures must be preloaded via `mocks`, `mocksUrl`, or `databaseProvider.options.fixtures` / `scenarioFixtures`
 - Scenario selection matches RN semantics: `scenario` option, `instance.setScenario()`, or `MOCKIFYER_SCENARIO`
 - Status override / delay on fixtures (`statusOverride`, `responseDelayMs`) work on replay
-- **Network log reporting to dashboard works in browser** when `networkLog.dashboardBaseUrl` is configured
+- **Network log reporting to dashboard works for mock hits in browser** when `networkLog.dashboardBaseUrl` is configured (misses are not reported in browser in-memory mode)
 
 ### Recommended: `setupMockifyerForWeb`
 
