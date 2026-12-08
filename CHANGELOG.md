@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [core 1.12.0 / fetch 1.10.0 / axios 1.11.0] - 2026-12-08
+
+Batched release. Versions follow honest semver (features = minor).
+
+### @sgedda/mockifyer-core 1.12.0
+
+#### Added
+- Browser / Expo web builds now report mocked requests to the dashboard Network tab. The browser barrel's `emitMockifyerNetworkEvent` was a no-op; it now POSTs events to `${dashboardBaseUrl}/api/network-events`, using the unpatched fetch and running after the response so the caller isn't delayed. Events include a duration, and request/response body previews when `networkLog.captureBodies` is on. Only active when `networkLog.dashboardBaseUrl` or `proxy.baseUrl` is set. [#603](https://github.com/sgedda/mockifyer/pull/603)
+- 🔒 **Security**: New `networkLog.extraRedactQueryParams` option: extra query param names to redact in network log events (case-insensitive), on top of the defaults. [#603](https://github.com/sgedda/mockifyer/pull/603)
+- `requestMatching.ignoreQueryParams` now works: listed params are left out of the request key, so a fixture recorded as `GET /api?user=123` also matches `GET /api?user=123&timestamp=xyz`. It accepts exact names (case-insensitive), RegExp objects (`/^utm_/i`) and string regex form (`"/^utm_/i"`). It was typed before but never read. Works with all core providers. [#601](https://github.com/sgedda/mockifyer/pull/601)
+- Opt-in `requestMatching.originRelative: true` strips the origin (protocol + host + port) before building request keys, so a fixture recorded against one origin (for example `http://localhost:3000`) replays on another. Default `false` keeps the full URL. [#601](https://github.com/sgedda/mockifyer/pull/601)
+- AI instructions (`ai/mockifyer/INSTRUCTIONS.md`) describe query-aware similar matching, `requestMatching.ignoreQueryParams` and `requestMatching.originRelative`. [#601](https://github.com/sgedda/mockifyer/pull/601)
+
+#### Fixed
+- 🔒 **Security**: Stricter default redaction in network log events. Query params: added `key`, `signature`, `marker` and `x-goog-api-key`. Headers: added `x-goog-api-key`, `key`, `apikey`, `api_key`, `token`, `access_token`, `secret`, `signature` and `marker`. [#603](https://github.com/sgedda/mockifyer/pull/603)
+- ⚠️ **Breaking behavior change**: `useSimilarMatch` is now query-aware by default (memory, filesystem, Redis, SQLite and Expo filesystem providers). Candidates for the same path and method are dropped when a query param has a different value in the request and the fixture, and the remaining candidates are ranked by how many query params match, then by newest. `requestMatching.ignoreQueryParams` is applied before this conflict check. **Migration**: set `useSimilarMatch: { queryParams: 'ignore' }` for the old path-only behaviour, or list the noisy params in `requestMatching.ignoreQueryParams`. [#601](https://github.com/sgedda/mockifyer/pull/601)
+
+#### Known limitations
+- In browser in-memory mode, misses are not reported to the dashboard (by design: there is no dashboard proxy path). [#603](https://github.com/sgedda/mockifyer/pull/603)
+- Browser reporting only happens when `networkLog.dashboardBaseUrl` or `proxy.baseUrl` is configured. With no dashboard URL it stays inert. [#603](https://github.com/sgedda/mockifyer/pull/603)
+- `RegExp` entries in `requestMatching.ignoreQueryParams` that use the `g` or `y` flag keep `lastIndex` state between checks, so they can skip every other param. Use patterns without those flags for now. [#601](https://github.com/sgedda/mockifyer/pull/601)
+- Browser dashboard reports are sent with `keepalive: true`, and browsers drop keepalive request bodies larger than about 64 KiB. With `networkLog.captureBodies` on, events with large bodies may never reach the Network tab. [#603](https://github.com/sgedda/mockifyer/pull/603)
+- A follow-up patch release will address these gaps.
+
+### @sgedda/mockifyer-fetch 1.10.0
+
+#### Added
+- Browser / Expo web: mocked requests now show up in the dashboard Network tab, including durations (measured from the start of the request, so fixture `responseDelayMs` counts toward it). Needs core 1.12.0, where the browser emitter lives. Set `networkLog.dashboardBaseUrl` (or `proxy.baseUrl`) in dev/test. [#603](https://github.com/sgedda/mockifyer/pull/603)
+- 🔒 **Security**: Supports the new `networkLog.extraRedactQueryParams` option from core 1.12.0 for extra query param names to redact. [#603](https://github.com/sgedda/mockifyer/pull/603)
+- `requestMatching.ignoreQueryParams` (exact names, RegExp or `"/pattern/flags"` strings) and opt-in `requestMatching.originRelative` are now passed to request-key generation and provider lookups. [#601](https://github.com/sgedda/mockifyer/pull/601)
+- New "Network Log & Dashboard Reporting" section in the fetch README: configuration, redaction defaults, `extraRedactQueryParams`, browser-specific notes (set the dashboard URL in dev/test only, don't hardcode fallback URLs) and a `setupMockifyerForWeb` example. [#603](https://github.com/sgedda/mockifyer/pull/603)
+
+#### Fixed
+- `AbortSignal` is respected during `responseDelayMs`: the delay is cleared and the mocked request rejects with an `AbortError` (`Error` with `name: 'AbortError'`). Previously the delayed mock still completed after abort. [#601](https://github.com/sgedda/mockifyer/pull/601)
+- `@sgedda/mockifyer-fetch/web`: the patched `window.fetch` reads the `AbortSignal` from `init.signal` or from a `Request` object, rejects straight away if it is already aborted, and rejects with a `DOMException` `AbortError` if it aborts while the request is in flight. [#601](https://github.com/sgedda/mockifyer/pull/601)
+- ⚠️ **Breaking behavior change**: With a database provider (memory, filesystem, Redis, SQLite, Expo filesystem, hybrid), `useSimilarMatch: true` is now query-aware: candidates with conflicting query values are dropped and the best query match wins (logic in core 1.12.0). **Migration**: set `useSimilarMatch: { queryParams: 'ignore' }` to keep the old path-only behaviour. [#601](https://github.com/sgedda/mockifyer/pull/601)
+
+#### Known limitations
+- In browser in-memory mode, misses are not reported to the dashboard (by design: there is no dashboard proxy path). [#603](https://github.com/sgedda/mockifyer/pull/603)
+- Browser reporting only happens when `networkLog.dashboardBaseUrl` or `proxy.baseUrl` is configured. With no dashboard URL it stays inert. [#603](https://github.com/sgedda/mockifyer/pull/603)
+- The abort-during-delay fix doesn't apply to the Node global `fetch` patch yet, because `init.signal` isn't passed through to the interceptor. It works in `@sgedda/mockifyer-fetch/web` and in axios. [#601](https://github.com/sgedda/mockifyer/pull/601)
+- Without a core database provider, `useSimilarMatch` still matches on path only, and query-aware matching doesn't apply. [#601](https://github.com/sgedda/mockifyer/pull/601)
+- A follow-up patch release will address these gaps.
+
+### @sgedda/mockifyer-axios 1.11.0
+
+#### Added
+- `requestMatching.ignoreQueryParams` (exact names, RegExp or `"/pattern/flags"` strings) and opt-in `requestMatching.originRelative` are now applied when generating request keys for exact matching. [#601](https://github.com/sgedda/mockifyer/pull/601)
+
+#### Fixed
+- `AbortSignal` is respected during `responseDelayMs`: the delay is cleared and the mocked request rejects with axios `CanceledError` (or an error with `code: 'ERR_CANCELED'` if `CanceledError` isn't available). [#601](https://github.com/sgedda/mockifyer/pull/601)
+
+#### Known limitations
+- The axios file-scan similar-match path still matches on path only. Query-aware `useSimilarMatch` applies only when a core database provider is used. [#601](https://github.com/sgedda/mockifyer/pull/601)
+- A follow-up patch release will address these gaps.
+
 ## [core 1.11.0 / fetch 1.9.0 / dashboard 1.5.100] - 2026-12-07
 
 Batched release. Versions follow honest semver (features = minor).
