@@ -1193,6 +1193,30 @@ export class MockifyerClass {
               ? { mockifyerStoredStream: mockData.response.stream }
               : {}),
           };
+          
+          // Emit network event for mock hits (when dashboardBaseUrl is set)
+          if (this.config.networkLog?.dashboardBaseUrl) {
+            const mockHitDurationMs = Date.now() - ((config as any).__mockifyer_startTime || Date.now());
+            emitMockifyerNetworkEvent({
+              config: this.config,
+              scenario: this.capabilities.getCurrentScenario(
+                this.capabilities.getPath()?.resolve(this.config.mockDataPath) || this.config.mockDataPath,
+                this.config.clientId
+              ),
+              clientId: this.resolveClientId(),
+              sessionId: this.getRuntimeSessionId(),
+              event: {
+                method: request.method || 'GET',
+                url: request.url || '',
+                status: effectiveStatus,
+                durationMs: mockHitDurationMs,
+                source: 'mock-hit',
+                transport: 'fetch',
+                requestId: correlation?.requestId,
+                parentRequestId: correlation?.parentRequestId,
+              },
+            });
+          }
 
           return {
             ...config,

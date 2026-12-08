@@ -83,6 +83,7 @@ const handler = withMockifyerPages(
     scenario: 'default',
     mode: 'on',
     useGlobalFetch: true,
+    networkLog: { dashboardBaseUrl: 'http://localhost:3100' },
   }
 );
 

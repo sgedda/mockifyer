@@ -69,8 +69,11 @@ function getOriginalFetch(): typeof fetch | undefined {
  * promise to waitUntil so the POST completes before the worker terminates.
  */
 function scheduleAfterResponse(task: () => Promise<void> | void): void {
-  // Check for worker execution context with waitUntil
-  const hopContext = (globalThis as any).__mockifyer_als_store?.getStore?.();
+  // Use registered hop context provider (worker ALS with waitUntil)
+  const getHopContext = typeof (globalThis as any).__getRegisteredHopContext === 'function'
+    ? (globalThis as any).__getRegisteredHopContext
+    : null;
+  const hopContext = getHopContext?.();
   const waitUntil = hopContext?.executionContext?.waitUntil;
   
   if (typeof waitUntil === 'function') {
@@ -183,8 +186,11 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
     }
   })();
   
-  // Check if we're in worker mode (ALS context with waitUntil)
-  const hopContext = (globalThis as any).__mockifyer_als_store?.getStore?.();
+  // Return promise in worker mode (for waitUntil)
+  const getHopContext = typeof (globalThis as any).__getRegisteredHopContext === 'function'
+    ? (globalThis as any).__getRegisteredHopContext
+    : null;
+  const hopContext = getHopContext?.();
   if (hopContext?.executionContext?.waitUntil) {
     return promise;
   }

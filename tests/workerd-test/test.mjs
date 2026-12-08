@@ -2,8 +2,14 @@
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { startCollector, stopCollector, getEvents, clearEvents } from './collector.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+// Start collector first
+console.log('[Test] Starting collector...');
+await startCollector();
+clearEvents();
 
 console.log('[Test] Starting workerd...');
 
@@ -53,11 +59,15 @@ try {
   
   if (!data.success) {
     console.error('[Test] FAIL: Response success=false');
+    workerd.kill();
+    await stopCollector();
     process.exit(1);
   }
   
   if (!data.upstream?.message) {
     console.error('[Test] FAIL: No upstream data in response');
+    workerd.kill();
+    await stopCollector();
     process.exit(1);
   }
   
@@ -67,30 +77,69 @@ try {
   if (allOutput.includes('AsyncLocalStorage unavailable')) {
     console.error('[Test] FAIL: AsyncLocalStorage reported unavailable');
     console.error('[Test] Logs:', allOutput);
+    workerd.kill();
+    await stopCollector();
     process.exit(1);
   }
   
   // REAL assertion: verify ALS context was accessed and x-mockifyer-request-id was set  
-  // The worker logs "[Worker Fetch] ALS hop context:" and "[Worker Fetch] Set x-mockifyer-request-id from ALS:"
   if (!allOutput.includes('Worker Fetch] ALS hop context:')) {
     console.error('[Test] FAIL: Worker did not access ALS hop context');
+    workerd.kill();
+    await stopCollector();
     process.exit(1);
   }
   
   if (!allOutput.includes('Set x-mockifyer-request-id from ALS: parent-request-123')) {
     console.error('[Test] FAIL: Worker did not set parent request ID from ALS');
     console.error('[Test] Logs:', allOutput.substring(allOutput.length - 500));
+    workerd.kill();
+    await stopCollector();
     process.exit(1);
   }
   
   console.log('[Test] ✓ ALS context accessed with parent ID: parent-request-123');
   console.log('[Test] ✓ Worker stamped x-mockifyer-request-id from ALS (becomes parent in applyOutboundCorrelation)');
   console.log('[Test] ✓ Mock served successfully');
+  
+  // Wait for network events to arrive (they're async via waitUntil)
+  console.log('[Test] Waiting for network events...');
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+  
+  const events = getEvents();
+  console.log('[Test] Collected', events.length, 'network events');
+  
+  if (events.length === 0) {
+    console.error('[Test] ✗ No network events received - waitUntil/emission failed');
+    workerd.kill();
+    await stopCollector();
+    process.exit(1);
+  }
+  
+  // Find function-side event with parentRequestId
+  const functionEvent = events.find(e => e.parentRequestId === 'parent-request-123');
+  
+  if (functionEvent) {
+    console.log('[Test] ✓ Function-side event received with parentRequestId:', functionEvent.parentRequestId);
+    console.log('[Test]   Event source:', functionEvent.source);
+    console.log('[Test]   Event requestId:', functionEvent.requestId);
+    console.log('[Test]   Event arrived via waitUntil (after response returned)');
+  } else {
+    console.error('[Test] ✗ No function-side event with parentRequestId "parent-request-123"');
+    console.error('[Test]   Received events:', JSON.stringify(events, null, 2));
+    workerd.kill();
+    await stopCollector();
+    process.exit(1);
+  }
+  
   console.log('[Test] ✓ All assertions passed');
   
 } catch (err) {
   console.error('[Test] FAIL:', err.message);
+  workerd.kill();
+  await stopCollector();
   process.exit(1);
 } finally {
   workerd.kill();
+  await stopCollector();
 }
