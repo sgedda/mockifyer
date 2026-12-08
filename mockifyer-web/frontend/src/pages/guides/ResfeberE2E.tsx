@@ -1,9 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Calendar, FileCode, TestTube, Package } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Calendar, FileCode, TestTube, Package, Map } from 'lucide-react'
 import CodeBlock from '@/components/CodeBlock'
 import { ImageLightbox } from '@/components/ImageLightbox'
+import { RESFEBER_ATLAS_HREF, RESFEBER_ATLAS_SHOWCASE } from '@/lib/seo-config'
 
 export default function ResfeberE2E() {
   return (
@@ -989,10 +990,51 @@ COUNT 'failOnMissingMock': 0`}
         </p>
       </section>
 
+      <section id="observed-atlas" className="space-y-4">
+        <div className="inline-flex items-center gap-2 text-sm font-medium text-primary">
+          <Map className="h-4 w-4" aria-hidden="true" />
+          Mockifyer Atlas
+        </div>
+        <h2 className="text-3xl font-semibold tracking-tight">Observed architecture map</h2>
+        <p className="text-muted-foreground">
+          The hosted Resfeber Atlas at{' '}
+          <a href={RESFEBER_ATLAS_HREF} className="text-primary hover:underline font-medium">
+            /atlas/resfeber/
+          </a>{' '}
+          is built from {RESFEBER_ATLAS_SHOWCASE.totalRequests} observed network events across{' '}
+          {RESFEBER_ATLAS_SHOWCASE.scenarios} scenarios ({RESFEBER_ATLAS_SHOWCASE.rootRequests} browser
+          roots and {RESFEBER_ATLAS_SHOWCASE.hops} function-to-upstream hops). Every hop is linked via{' '}
+          <code className="bg-muted px-1 rounded">parentRequestId</code> — none inferred. Upstream
+          responses were replayed from scrubbed fixtures (mock hits), so durations are replay timings,
+          not real latency. The weather-down 503 body is a synthetic edited fixture.
+        </p>
+        <a
+          href={RESFEBER_ATLAS_HREF}
+          className="block rounded-xl border border-border bg-card overflow-hidden shadow-sm hover:border-primary/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          aria-label="Open the interactive Resfeber Atlas"
+        >
+          <img
+            src="/atlas/resfeber/preview.jpg"
+            alt="Resfeber Atlas overview: 11 observed endpoints, 258 requests, and a system diagram of browser to /api to upstream hops"
+            width={1600}
+            height={617}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-auto"
+          />
+        </a>
+        <a href={RESFEBER_ATLAS_HREF} className="inline-flex">
+          <Button className="group">
+            Open Resfeber Atlas
+            <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+          </Button>
+        </a>
+      </section>
+
       <section id="takeaways">
         <h2 className="text-3xl font-semibold tracking-tight mb-4">Takeaways</h2>
         <p className="text-muted-foreground mb-4">
-          Resfeber demonstrates how Mockifyer can be used in a real production app:
+          Resfeber shows how Mockifyer is used to develop and test a real travel app against recorded third-party APIs:
         </p>
 
         <div className="space-y-3">

@@ -132,9 +132,9 @@ export const PAGE_SEO: Record<string, PageSeoConfig> = {
     path: '/guides/streaming',
   },
   '/guides/resfeber-e2e': {
-    title: 'Testing a Real Travel App Against Third-Party APIs',
+    title: 'Test a Travel App Against Third-Party APIs',
     description:
-      'How Resfeber uses Mockifyer to test against 9 third-party APIs: record once, replay 6 scenarios, verify with Playwright, and keep Mockifyer out of production.',
+      'How Resfeber uses Mockifyer against 9 third-party APIs: record once, replay 6 scenarios, verify with Playwright, and keep Mockifyer out of production.',
     path: '/guides/resfeber-e2e',
   },
   '/features': {
@@ -169,13 +169,19 @@ export const PAGE_SEO: Record<string, PageSeoConfig> = {
   },
   /**
    * Static Atlas HTML (not an SPA route). Prerender skips /atlas/* and Express
-   * serves frontend/public/atlas/wanderweird/index.html. Listed for SEO/sitemap.
+   * serves frontend/public/atlas/<slug>/index.html. Listed for SEO/sitemap.
    */
   '/atlas/wanderweird': {
     title: 'WanderWeird Atlas — Live Architecture Map',
     description:
       'Interactive Mockifyer Atlas generated from real WanderWeird E2E traffic: endpoints, request chains, and mocked vs live flows.',
     path: '/atlas/wanderweird',
+  },
+  '/atlas/resfeber': {
+    title: 'Resfeber Atlas — Observed Architecture Map',
+    description:
+      'Interactive Mockifyer Atlas from Resfeber E2E: 258 observed hops across 6 scenarios, with upstream responses replayed from scrubbed fixtures.',
+    path: '/atlas/resfeber',
   },
 }
 
@@ -184,6 +190,9 @@ export const PAGE_SEO: Record<string, PageSeoConfig> = {
  * Prefer this when linking from the marketing site.
  */
 export const WANDERWEIRD_ATLAS_HREF = '/atlas/wanderweird/'
+
+/** Trailing-slash URL for the hosted Resfeber Atlas showcase. */
+export const RESFEBER_ATLAS_HREF = '/atlas/resfeber/'
 
 /** How-to: generate Atlas HTML from a Playwright E2E run (CI artifact). */
 export const ATLAS_FROM_PLAYWRIGHT_HREF = '/guides/atlas-from-playwright'
@@ -194,6 +203,17 @@ export const WANDERWEIRD_ATLAS_SHOWCASE = {
   observedEndpoints: 21,
   runDate: '2026-11-23',
   scenario: 'WanderWeird E2E Run',
+} as const
+
+/** Provenance for the hosted Resfeber showcase Atlas (observed hops, scrubbed fixtures). */
+export const RESFEBER_ATLAS_SHOWCASE = {
+  totalRequests: 258,
+  observedEndpoints: 11,
+  rootRequests: 30,
+  hops: 228,
+  scenarios: 6,
+  runDate: '2026-12-08',
+  scenario: 'Resfeber E2E (6 Mockifyer scenarios, observed hops)',
 } as const
 
 /**

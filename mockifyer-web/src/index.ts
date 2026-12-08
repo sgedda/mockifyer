@@ -87,13 +87,14 @@ app.use((req, res, next) => {
 
 // Static Atlas directory: bare path → trailing slash (relative fetches need a directory URL).
 // Match originalUrl (not req.path): with default non-strict routing, Express collapses
-// `/atlas/wanderweird/` to path `/atlas/wanderweird` and would otherwise loop forever.
+// `/atlas/<slug>/` to path `/atlas/<slug>` and would otherwise loop forever.
 app.use((req, res, next) => {
-  if (
-    (req.method === 'GET' || req.method === 'HEAD') &&
-    /^\/atlas\/wanderweird(\?|$)/.test(req.originalUrl)
-  ) {
-    return res.redirect(301, `/atlas/wanderweird/${req.originalUrl.slice('/atlas/wanderweird'.length)}`);
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    const match = req.originalUrl.match(/^\/atlas\/(wanderweird|resfeber)(\?|$)/);
+    if (match) {
+      const prefix = `/atlas/${match[1]}`;
+      return res.redirect(301, `${prefix}/${req.originalUrl.slice(prefix.length)}`);
+    }
   }
   next();
 });
