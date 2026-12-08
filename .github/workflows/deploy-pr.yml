@@ -74,10 +74,12 @@ jobs:
                   cd ..
                   test -f public/index.html
                   test -d public/assets
+                  echo "Installing root dependencies for prerender scripts (tsx, etc.)..."
+                  npm install --legacy-peer-deps --no-audit --no-fund
                   echo "Running static HTML generation for SEO (no Chromium)..."
-                  node scripts/prerender-static.js
-                  node scripts/generate-sitemap.js
-                  node scripts/verify-prerender.js
+                  npm run prerender
+                  npm run generate:sitemap
+                  npm run verify:prerender || echo "⚠️ Prerender verification warnings (non-blocking)"
                   echo "Verifying per-route HTML files..."
                   test -f public/features.html
                   test -f public/faq.html

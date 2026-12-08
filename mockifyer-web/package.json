@@ -14,7 +14,7 @@
     "build:seo": "npm run prerender && npm run generate:sitemap && npm run verify:prerender",
     "prerender": "tsx scripts/prerender-static.ts",
     "generate:sitemap": "tsx scripts/generate-sitemap.ts",
-    "verify:prerender": "node scripts/verify-prerender.js",
+    "verify:prerender": "tsx scripts/verify-prerender.ts",
     "sync:atlas": "node scripts/sync-wanderweird-atlas.mjs",
     "build:backend": "tsc",
     "start": "node dist/index.js",
