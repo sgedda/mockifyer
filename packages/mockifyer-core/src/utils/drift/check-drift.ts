@@ -60,9 +60,17 @@ function isActiveMock(mock: MockData): boolean {
     return false;
   }
 
-  // Skip incomplete responses (status 0 with null data)
-  if (mock.response.status === 0 && mock.response.data === null) {
-    return false;
+  // Skip incomplete responses (status 0 with null/missing payload)
+  if (mock.response.status === 0) {
+    const payload =
+      mock.response.data !== undefined
+        ? mock.response.data
+        : mock.response.body !== undefined
+          ? mock.response.body
+          : null;
+    if (payload === null) {
+      return false;
+    }
   }
 
   return true;

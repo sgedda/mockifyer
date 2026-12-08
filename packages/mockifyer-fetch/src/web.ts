@@ -98,6 +98,11 @@ export interface SetupMockifyerForWebOptions {
   requestMatching?: MockifyerConfig['requestMatching'];
   /** Top-level network log options (also accepted in config.networkLog). */
   networkLog?: MockifyerConfig['networkLog'];
+  /**
+   * Top-level client lane id (also accepted in config.clientId).
+   * When both are set, the top-level value wins.
+   */
+  clientId?: string;
   /** Extra Mockifyer config merged last (except provider / scenario wiring). Top-level options take precedence over config. */
   config?: Partial<MockifyerConfig>;
 }
@@ -407,7 +412,7 @@ export async function setupMockifyerForWeb(
     );
   }
 
-  // Merge top-level options (passthroughUrls, requestMatching, networkLog) into config
+  // Merge top-level options (passthroughUrls, requestMatching, networkLog, clientId) into config
   // Top-level takes precedence over config
   const mergedUserConfig: Partial<MockifyerConfig> = {
     ...userConfig,
@@ -418,6 +423,7 @@ export async function setupMockifyerForWeb(
     networkLog: options.networkLog
       ? { ...(userConfig.networkLog || {}), ...options.networkLog }
       : userConfig.networkLog,
+    clientId: options.clientId ?? userConfig.clientId,
   };
   
   // Set debug flag globally for network-log-browser

@@ -67,8 +67,8 @@ export function prepareMockResponseBody(
 ): unknown {
   // Normalize response.body to response.data for fixtures that use body field
   let data: unknown = mockData.response.data;
-  if (data === undefined && (mockData.response as any).body !== undefined) {
-    data = (mockData.response as any).body;
+  if (data === undefined && mockData.response.body !== undefined) {
+    data = mockData.response.body;
   }
 
   if (arePoolRefsEnabled()) {

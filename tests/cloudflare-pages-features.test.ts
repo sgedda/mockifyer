@@ -48,12 +48,13 @@ describe('Cloudflare Pages Features', () => {
     it('falls back to response.body when data is undefined', () => {
       const mockData: MockData = {
         request: { method: 'GET', url: 'http://example.com', headers: {} },
-        response: { status: 200, data: undefined, headers: {} } as any,
+        response: {
+          status: 200,
+          headers: {},
+          body: { result: 'from body' },
+        },
         timestamp: new Date().toISOString(),
       };
-      
-      // Add body field (non-standard, but we support it)
-      (mockData.response as any).body = { result: 'from body' };
 
       const result = prepareMockResponseBody(mockData, () => new Date());
       expect(result).toEqual({ result: 'from body' });
@@ -62,11 +63,14 @@ describe('Cloudflare Pages Features', () => {
     it('prefers data over body when both present', () => {
       const mockData: MockData = {
         request: { method: 'GET', url: 'http://example.com', headers: {} },
-        response: { status: 200, data: { result: 'from data' }, headers: {} },
+        response: {
+          status: 200,
+          headers: {},
+          data: { result: 'from data' },
+          body: { result: 'from body' },
+        },
         timestamp: new Date().toISOString(),
       };
-      
-      (mockData.response as any).body = { result: 'from body' };
 
       const result = prepareMockResponseBody(mockData, () => new Date());
       expect(result).toEqual({ result: 'from data' });

@@ -510,7 +510,17 @@ export interface StoredResponseStream {
 
 export interface StoredResponse {
   status: number;
-  data: any;
+  /**
+   * Response payload. Prefer `data`; some recorded fixtures use {@link body} instead.
+   * Optional so body-only fixtures type-check. Runtime normalizes `body` → `data` when serving.
+   * Request-only stubs typically set `data: null` with `status: 0`.
+   */
+  data?: any;
+  /**
+   * Alternate recorded payload field (same semantics as {@link data}).
+   * Accepted for fixtures that were recorded with `response.body` instead of `response.data`.
+   */
+  body?: any;
   headers: Record<string, string>;
   /**
    * Optional recorded stream timeline. When present, fetch replay can emit a real

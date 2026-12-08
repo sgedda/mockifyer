@@ -339,7 +339,11 @@ export class MockifyerClass {
    * cannot load them (React Native). Tries database provider, then Metro.
    */
   private async warmPoolResponseCache(mockData: MockData): Promise<void> {
-    if (!arePoolRefsEnabled() || !containsPoolRefs(mockData.response?.data)) {
+    const responsePayload =
+      mockData.response?.data !== undefined
+        ? mockData.response.data
+        : mockData.response?.body;
+    if (!arePoolRefsEnabled() || !containsPoolRefs(responsePayload)) {
       return;
     }
     const fs = this.capabilities.getFs();
@@ -347,7 +351,7 @@ export class MockifyerClass {
       return;
     }
 
-    const ids = collectPoolRefIds(mockData.response.data);
+    const ids = collectPoolRefIds(responsePayload);
     for (const id of ids) {
       if (this.poolResponseCache.has(id)) {
         continue;

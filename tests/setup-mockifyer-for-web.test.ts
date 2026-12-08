@@ -281,6 +281,43 @@ describe('setupMockifyerForWeb', () => {
     expect(result.instance.isRecordMode()).toBe(true);
   });
 
+  it('promotes top-level clientId over config.clientId', async () => {
+    const result = await setupMockifyerForWeb({
+      mocks: [FIXTURE_OK],
+      scenario: 'default',
+      mode: 'on',
+      useGlobalFetch: true,
+      clientId: 'pages-lane',
+      config: {
+        clientId: 'config-lane',
+      },
+    });
+
+    expect(result.status).toBe('active');
+    if (!isMockifyerWebActive(result)) {
+      return;
+    }
+    expect(result.instance.getClientId()).toBe('pages-lane');
+  });
+
+  it('uses config.clientId when top-level clientId is omitted', async () => {
+    const result = await setupMockifyerForWeb({
+      mocks: [FIXTURE_OK],
+      scenario: 'default',
+      mode: 'on',
+      useGlobalFetch: true,
+      config: {
+        clientId: 'config-only-lane',
+      },
+    });
+
+    expect(result.status).toBe('active');
+    if (!isMockifyerWebActive(result)) {
+      return;
+    }
+    expect(result.instance.getClientId()).toBe('config-only-lane');
+  });
+
 });
 
 describe('resolveWebProxyRecordOnMiss', () => {
