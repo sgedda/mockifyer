@@ -943,8 +943,17 @@ class MockifyerClass {
                       const reqHasParam = requiredParam in rawRequestQueryParams;
                       const mockHasParam = requiredParam in rawMockQueryParams;
                       
-                      if (!reqHasParam || !mockHasParam || 
-                          String(rawRequestQueryParams[requiredParam]) !== String(rawMockQueryParams[requiredParam])) {
+                      // Both absent = match, continue to next param
+                      if (!reqHasParam && !mockHasParam) {
+                        continue;
+                      }
+                      // One present, one absent = mismatch
+                      if (!reqHasParam || !mockHasParam) {
+                        missingRequiredParams = true;
+                        break;
+                      }
+                      // Both present, check if values match
+                      if (String(rawRequestQueryParams[requiredParam]) !== String(rawMockQueryParams[requiredParam])) {
                         missingRequiredParams = true;
                         break;
                       }
