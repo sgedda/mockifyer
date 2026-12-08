@@ -71,13 +71,15 @@ jobs:
                   test -d node_modules/typescript
                   test -d node_modules/vite
                   NODE_ENV=production npm run build
-                  cd ..
-                  test -f public/index.html
-                  test -d public/assets
-                  echo "Running static HTML generation for SEO (no Chromium)..."
-                  node scripts/prerender-static.js
-                  node scripts/generate-sitemap.js
-                  node scripts/verify-prerender.js
+                cd ..
+                test -f public/index.html
+                test -d public/assets
+                echo "Installing root dependencies for prerender scripts (tsx, etc.)..."
+                npm install --legacy-peer-deps --no-audit --no-fund
+                echo "Running static HTML generation for SEO (no Chromium)..."
+                npm run prerender
+                npm run generate:sitemap
+                npm run verify:prerender
                   echo "Verifying per-route HTML files..."
                   test -f public/features.html
                   test -f public/faq.html
