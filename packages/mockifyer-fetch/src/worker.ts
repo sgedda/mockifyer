@@ -14,7 +14,7 @@ import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-reques
 // Try to import async_hooks statically for workerd
 // When bundled with esbuild --conditions=workerd and nodejs_compat is enabled,
 // node:async_hooks is kept as an external module reference
-let asyncHooksModule: typeof import('node:async_hooks') | null = null;
+let asyncHooksModule: typeof import('node:async_hooks') | null | undefined = undefined;
 
 // Use a getter to lazy-load on first access
 function getAsyncHooksModule(): typeof import('node:async_hooks') | null {

@@ -16,7 +16,7 @@ const mockData = {
   timestamp: new Date().toISOString(),
 };
 
-export const onRequest = withMockifyerPages(
+const handler = withMockifyerPages(
   async (ctx) => {
     console.log('[Middleware] Processing request');
     console.log('[Middleware] Inbound headers:', JSON.stringify({
@@ -44,3 +44,17 @@ export const onRequest = withMockifyerPages(
     useGlobalFetch: true,
   }
 );
+
+export const onRequest = handler;
+
+export default {
+  fetch(request: Request): Promise<Response> | Response {
+    return handler({ 
+      request, 
+      env: {}, 
+      waitUntil: () => {}, 
+      passThroughOnException: () => {},
+      next: async () => new Response('Not found', { status: 404 })
+    });
+  }
+};
