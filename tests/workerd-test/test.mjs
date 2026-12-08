@@ -9,7 +9,7 @@ console.log('[Test] Starting workerd...');
 
 const workerd = spawn(
   'npx',
-  ['workerd', 'serve', 'workerd.jsonc'],
+  ['workerd', 'serve', 'wrangler.json'],
   { 
     stdio: ['ignore', 'pipe', 'pipe'],
     cwd: __dirname
