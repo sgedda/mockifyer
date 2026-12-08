@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [core 1.13.0 / fetch 1.11.0 / axios 1.12.0] - 2026-12-08
+
+Batched minor release. Versions follow honest semver (behavior changes = minor).
+
+### @sgedda/mockifyer-core 1.13.0
+
+#### Fixed
+- `RegExp` entries in `requestMatching.ignoreQueryParams` that use the `g` or `y` flag (including `"/pattern/flags"` strings) are now stateless: `lastIndex` is reset before each check. In 1.12.0 these patterns could skip every other param. [#607](https://github.com/sgedda/mockifyer/pull/607)
+- Browser dashboard reports are now sent without `keepalive` when the event body is 60 KiB or larger. In 1.12.0 every report used `keepalive: true`, and browsers drop keepalive bodies over about 64 KiB, so events with large bodies (for example with `networkLog.captureBodies` on) could be lost. Smaller reports still use `keepalive`. [#607](https://github.com/sgedda/mockifyer/pull/607)
+
+#### Known limitations
+- In browser in-memory mode, misses are not reported to the dashboard (by design: there is no dashboard proxy path). [#603](https://github.com/sgedda/mockifyer/pull/603)
+- Browser reporting only happens when `networkLog.dashboardBaseUrl` or `proxy.baseUrl` is configured. With no dashboard URL it stays inert. [#603](https://github.com/sgedda/mockifyer/pull/603)
+
+### @sgedda/mockifyer-fetch 1.11.0
+
+#### Changed
+- ⚠️ Behavior change: without a core database provider (the disk/file-scan path), `useSimilarMatch: true` is now query-aware, like the core providers since 1.12.0. Same-path candidates with conflicting query values are skipped, and the rest are ranked by how many query params match, then by newest. `requestMatching.ignoreQueryParams` is applied before this check. Set `useSimilarMatch: { queryParams: 'ignore' }` for the old path-only behaviour. **Migration**: If you use `useSimilarMatch: true` without a core database provider and rely on a same-path fixture whose query values differ from the request, set `useSimilarMatch: { queryParams: 'ignore' }` to keep the old path-only behaviour. [#607](https://github.com/sgedda/mockifyer/pull/607)
+
+#### Fixed
+- The Node global `fetch` patch (`useGlobalFetch: true`) now passes the `AbortSignal` from `init.signal`, or from a `Request` object, to the mock handler. Aborting during `responseDelayMs` now clears the delay and rejects with an `AbortError`. In 1.10.0 this only worked in `@sgedda/mockifyer-fetch/web` and in axios. [#607](https://github.com/sgedda/mockifyer/pull/607)
+- The legacy `similarMatchIgnoreAllQueryParams` option now maps to `useSimilarMatch: { queryParams: 'ignore' }` in the file-scan path, so query params are still ignored there and the last path segment still works as a wildcard (for example, `/api/users/1` can match a fixture for `/api/users/2`). [#607](https://github.com/sgedda/mockifyer/pull/607), [#610](https://github.com/sgedda/mockifyer/pull/610)
+
+#### Docs
+- The fetch README's browser requirements now say that network log reporting to the dashboard works for mock hits in browser, and that misses are not reported in browser in-memory mode. [#607](https://github.com/sgedda/mockifyer/pull/607)
+
+#### Known limitations
+- In browser in-memory mode, misses are not reported to the dashboard (by design: there is no dashboard proxy path). [#603](https://github.com/sgedda/mockifyer/pull/603)
+- Browser reporting only happens when `networkLog.dashboardBaseUrl` or `proxy.baseUrl` is configured. With no dashboard URL it stays inert. [#603](https://github.com/sgedda/mockifyer/pull/603)
+
+### @sgedda/mockifyer-axios 1.12.0
+
+#### Changed
+- ⚠️ Behavior change: the axios file-scan similar-match path is now query-aware, like the core providers since 1.12.0. Same-path candidates with conflicting query values are skipped, and the rest are ranked by how many query params match, then by newest. `requestMatching.ignoreQueryParams` is applied before this check. `useSimilarMatch: { queryParams: 'ignore' }` is now honored here and keeps the old path-only behaviour. **Migration**: If you use `useSimilarMatch: true` and rely on a same-path fixture whose query values differ from the request, set `useSimilarMatch: { queryParams: 'ignore' }` to keep the old path-only behaviour. [#607](https://github.com/sgedda/mockifyer/pull/607)
+
+#### Fixed
+- The legacy `similarMatchIgnoreAllQueryParams` option now maps to `useSimilarMatch: { queryParams: 'ignore' }` in the file-scan path, so it keeps path-only similar matching. [#607](https://github.com/sgedda/mockifyer/pull/607)
+
 ## [core 1.11.0 / fetch 1.9.0 / dashboard 1.5.100] - 2026-12-07
 
 Batched release. Versions follow honest semver (features = minor).
