@@ -4,12 +4,10 @@
  * Handles `Headers` (forEach), axios `AxiosHeaders`, and plain objects; array
  * values join with `, ` the way HTTP does. Used to keep the outbound headers on
  * the hop record so Atlas can rebuild a runnable request (curl).
- * 
- * Strips x-mockifyer-* correlation headers (request-id, parent-request-id, client-id)
- * from recorded fixtures so they don't leak into replayed requests.
  */
 export function outboundHeadersToRecord(
-  headers: unknown
+  headers: unknown,
+  stripMockifyerHeaders = false
 ): Record<string, string> | undefined {
   if (!headers || typeof headers !== 'object') {
     return undefined;
@@ -20,9 +18,10 @@ export function outboundHeadersToRecord(
     const name = typeof key === 'string' ? key.trim() : '';
     if (!name || value == null) return;
     
-    // Strip x-mockifyer-* correlation headers from fixtures
     const lowerName = name.toLowerCase();
-    if (lowerName.startsWith('x-mockifyer-')) {
+    
+    // Strip x-mockifyer-* correlation headers when saving fixtures
+    if (stripMockifyerHeaders && lowerName.startsWith('x-mockifyer-')) {
       return;
     }
     

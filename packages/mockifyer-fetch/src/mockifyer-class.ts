@@ -290,6 +290,22 @@ export class MockifyerClass {
     throw error;
   }
 
+  /** Strip x-mockifyer-* correlation headers from recorded fixtures. */
+  private stripMockifyerHeadersFromRecord(headers: unknown): Record<string, string> {
+    if (!headers || typeof headers !== 'object') {
+      return {};
+    }
+    
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(headers)) {
+      const lowerKey = key.toLowerCase();
+      if (!lowerKey.startsWith('x-mockifyer-')) {
+        out[key] = String(value ?? '');
+      }
+    }
+    return out;
+  }
+
   /**
    * Serve stored mock body with optional `$pool` resolution from the local fixture pool.
    * Always passes `loadPoolResponse` — including React Native where Node `fs`/`path` are
@@ -1059,7 +1075,8 @@ export class MockifyerClass {
       const request: StoredRequest = {
         method: config.method || 'GET',
         url: this.stripIgnoredQueryParamsFromUrl(config.url || ''),
-        headers: config.headers || {},
+        // Strip x-mockifyer-* correlation headers from fixtures
+        headers: this.stripMockifyerHeadersFromRecord(config.headers || {}),
         data: config.data,
         queryParams: normalizedParams
       };
