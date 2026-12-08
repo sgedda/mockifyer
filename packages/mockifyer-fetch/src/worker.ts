@@ -11,28 +11,13 @@ import { setupMockifyerForWeb, type SetupMockifyerForWebOptions, type MockifyerW
 import { bodyInitForFetchResponse } from './utils/fetch-response-body';
 import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
 
-// Try to import async_hooks statically for workerd
-// When bundled with esbuild --conditions=workerd and nodejs_compat is enabled,
-// node:async_hooks is kept as an external module reference
-let asyncHooksModule: typeof import('node:async_hooks') | null | undefined = undefined;
+// Static ESM import for node:async_hooks
+// This becomes a real ESM import in esbuild ESM bundles (required for workerd)
+// The CJS build (tsc) will compile this to require(), so we need separate ESM build for worker
+import { AsyncLocalStorage } from 'node:async_hooks';
 
-// Use a getter to lazy-load on first access
-function getAsyncHooksModule(): typeof import('node:async_hooks') | null {
-  if (asyncHooksModule !== undefined) {
-    return asyncHooksModule;
-  }
-  
-  try {
-    // Use direct require call. In unbundled wrangler dev, this is a module-scope require.
-    // In bundled workerd with nodejs_compat, esbuild polyfills this as an import.
-    asyncHooksModule = require('node:async_hooks');
-    return asyncHooksModule;
-  } catch {
-    // nodejs_compat not enabled or not in a Node-compatible runtime
-    asyncHooksModule = null;
-    return null;
-  }
-}
+let alsStore: AsyncLocalStorage<WorkerHopContext> | null = null;
+let alsAvailable: boolean | null = null;
 
 /**
  * Sink destination for recorded mocks in a Worker/Pages Function.
@@ -97,8 +82,6 @@ interface R2Bucket {
 
 let globalMockifyerInstance: MockifyerWebInstance | null = null;
 let globalFetchPatched = false;
-let alsAvailable: boolean | null = null;
-let alsStore: ALS<WorkerHopContext> | null = null;
 let globalSinkConfig: WorkerMockifyerSink | null = null;
 
 interface WorkerHopContext {
@@ -107,19 +90,14 @@ interface WorkerHopContext {
   executionContext?: ExecutionContext | { waitUntil: (p: Promise<unknown>) => void };
 }
 
-type ALS<T> = {
-  getStore(): T | undefined;
-  run<R>(store: T, callback: () => R): R;
-};
-
 function isNodejsCompatAvailable(): boolean {
   if (alsAvailable !== null) {
     return alsAvailable;
   }
   try {
-    const ah = getAsyncHooksModule();
-    if (ah && typeof ah.AsyncLocalStorage === 'function') {
-      alsStore = new ah.AsyncLocalStorage<WorkerHopContext>() as ALS<WorkerHopContext>;
+    // AsyncLocalStorage is imported statically above
+    if (typeof AsyncLocalStorage === 'function') {
+      alsStore = new AsyncLocalStorage<WorkerHopContext>();
       alsAvailable = true;
       return true;
     }
@@ -130,7 +108,7 @@ function isNodejsCompatAvailable(): boolean {
   return false;
 }
 
-function getStore(): ALS<WorkerHopContext> | null {
+function getStore(): AsyncLocalStorage<WorkerHopContext> | null {
   if (!isNodejsCompatAvailable()) {
     return null;
   }

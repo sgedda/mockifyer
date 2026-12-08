@@ -58,20 +58,14 @@ await esbuild.build({
   bundle: true,
   format: 'esm',
   platform: 'neutral',
-  conditions: ['workerd', 'worker'],
+  // Mirror wrangler's conditions: workerd + worker + browser
+  // 'browser' makes @sgedda/mockifyer-core resolve to dist/index.browser.js (no FilesystemProvider)
+  conditions: ['workerd', 'worker', 'browser'],
   external: nodeBuiltins,
-  plugins: [stubPlugin],
   outfile: join(__dirname, 'dist/middleware.js'),
-  logLevel: 'info',
-  minify: false, // Keep readable for inspection
+  logLevel: 'warning',
+  minify: false,
   treeShaking: true,
-  ignoreAnnotations: false,
-  loader: {
-    '.ts': 'ts',
-    '.js': 'js',
-  },
-  // Resolve from source, not dist
-  mainFields: ['module', 'main'],
 });
 
 console.log('[Build] Bundle complete: tests/workerd-test/dist/middleware.js');
