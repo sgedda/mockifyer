@@ -300,20 +300,22 @@ id = "your-kv-namespace-id"
 
 **KV Key Structure:** `${prefix}${scenario}/${hash}`
 
-Example: `mockifyer/default/abc123`
+The hash covers method, URL, and the request body, so two POSTs (including GraphQL operations) to the same URL stay distinct.
 
-**Preloading from KV:** On startup, the Worker preloads mocks from KV matching the current scenario into the `MemoryProvider` for replay. This allows recorded mocks to be reused across isolate restarts.
+**Preloading from KV:** On startup, the Worker lists keys under that prefix and loads them into the `MemoryProvider` for replay across isolate restarts. The binding must implement `list()`.
+
+`recordMode: true` with an HTTP or KV sink stores response bodies and replays them. A dashboard `proxyBaseUrl` still records through the proxy; local sink writes are not also made for those calls.
 
 #### Background Processing
 
-All sink writes go through `ctx.waitUntil()` to avoid blocking the response:
+Sink writes are registered with `ctx.waitUntil()` so the isolate stays alive after the response:
 
 ```typescript
 // Mockifyer automatically calls:
 ctx.waitUntil(sendToSink(mock));
 ```
 
-If `nodejs_compat` is enabled and AsyncLocalStorage is available, the execution context is automatically captured and used. Otherwise, writes happen directly (not recommended for production).
+The in-flight request context is used even when `nodejs_compat` / AsyncLocalStorage is unavailable. HTTP sink posts use the original `fetch`, so the ingest request is not recorded again.
 
 ### Limitations
 
