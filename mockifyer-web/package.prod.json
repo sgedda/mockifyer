@@ -12,9 +12,9 @@
     "build": "npm run build:frontend && npm run build:seo && npm run build:backend",
     "build:frontend": "if [ -f spa-railway-upload.tar.gz ]; then mkdir -p public && tar -xzf spa-railway-upload.tar.gz -C public && echo 'Extracted prebuilt frontend from spa-railway-upload.tar.gz'; elif [ -f frontend-public.tar.gz ]; then mkdir -p public && tar -xzf frontend-public.tar.gz -C public && echo 'Extracted prebuilt frontend from frontend-public.tar.gz'; elif [ -f public/index.html ] && [ -d public/assets ]; then echo 'Using prebuilt frontend in public/'; else cd frontend && npm install --legacy-peer-deps --no-audit --no-fund && npm run build; fi",
     "build:seo": "npm run prerender && npm run generate:sitemap && npm run verify:prerender",
-    "prerender": "node scripts/prerender-static.js",
-    "generate:sitemap": "node scripts/generate-sitemap.js",
-    "verify:prerender": "node scripts/verify-prerender.js",
+    "prerender": "tsx scripts/prerender-static.ts",
+    "generate:sitemap": "tsx scripts/generate-sitemap.ts",
+    "verify:prerender": "tsx scripts/verify-prerender.ts",
     "build:backend": "tsc",
     "start": "node dist/index.js",
     "test": "jest"
@@ -42,6 +42,7 @@
     "jest": "^29.7.0",
     "supertest": "^6.3.4",
     "ts-jest": "^29.1.2",
+    "tsx": "^4.23.15",
     "typescript": "^5.3.3"
   }
 } 
