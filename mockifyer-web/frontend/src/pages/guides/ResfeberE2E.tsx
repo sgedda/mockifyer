@@ -342,10 +342,137 @@ COUNT 'failOnMissingMock': 0`}
         </div>
       </section>
 
-      <section id="scenarios">
+      <section id="how-mocks-are-created">
+        <h2 className="text-3xl font-semibold tracking-tight mb-4">Where These Mocks Came From</h2>
+        <p className="text-muted-foreground mb-4">
+          Before replaying mocks in tests, they were recorded from real API calls. Here's the record-then-replay workflow that powers Resfeber's E2E tests:
+        </p>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <span className="bg-primary text-primary-foreground rounded-full w-7 h-7 flex items-center justify-center text-sm font-bold">1</span>
+                Record from Live APIs
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Run the app against real APIs with recording enabled. Each outbound request hits the live service and gets saved as a mock file. The dashboard Network view shows these calls with <strong>Source: Upstream</strong> (meaning live traffic), and Mockifyer writes them to disk.
+              </p>
+              <div className="bg-muted/50 p-3 rounded text-xs font-mono">
+                <div className="text-muted-foreground mb-1"># Dashboard shows during recording:</div>
+                <div className="text-green-600 dark:text-green-400">GET https://api.open-meteo.com/v1/forecast → Source: Upstream (200 OK, 342ms)</div>
+                <div className="text-green-600 dark:text-green-400">GET https://api.frankfurter.dev/latest → Source: Upstream (200 OK, 128ms)</div>
+                <div className="text-green-600 dark:text-green-400">GET https://en.wikipedia.org/api/rest_v1/page → Source: Upstream (200 OK, 89ms)</div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <span className="bg-primary text-primary-foreground rounded-full w-7 h-7 flex items-center justify-center text-sm font-bold">2</span>
+                Saved as JSON Files
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Each recorded call is stored as a JSON file under the scenario folder. The file captures the full request (URL, method, headers) and response (status, headers, body), plus metadata like the timestamp when it was recorded.
+              </p>
+              <div className="bg-muted/50 p-3 rounded">
+                <p className="text-xs font-semibold mb-2 text-muted-foreground">mock-data/scenarios/istanbul-rain/</p>
+                <div className="space-y-1 text-xs font-mono">
+                  <div className="pl-2">📁 istanbul-rain/</div>
+                  <div className="pl-6 text-blue-600 dark:text-blue-400">📄 open-meteo_forecast_41.0N_28.9E.json</div>
+                  <div className="pl-6 text-blue-600 dark:text-blue-400">📄 frankfurter_latest_base-TRY.json</div>
+                  <div className="pl-6 text-blue-600 dark:text-blue-400">📄 wikipedia_Hagia_Sophia.json</div>
+                  <div className="pl-6 text-blue-600 dark:text-blue-400">📄 geoapify_places_near_41.0N_28.9E.json</div>
+                  <div className="pl-6 text-blue-600 dark:text-blue-400">📄 ticketmaster_events_Istanbul.json</div>
+                  <div className="pl-6 text-muted-foreground">... (12 JSON files total)</div>
+                </div>
+              </div>
+              <details className="mt-3">
+                <summary className="text-xs font-semibold cursor-pointer text-primary hover:underline">
+                  Example: Recorded mock file structure (click to expand)
+                </summary>
+                <CodeBlock
+                  language="json"
+                  code={`{
+  "request": {
+    "method": "GET",
+    "url": "https://api.open-meteo.com/v1/forecast?latitude=41.0&longitude=28.9&current=temperature_2m,weather_code",
+    "headers": {
+      "accept": "application/json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "latitude": 41.0,
+      "longitude": 28.9,
+      "current": {
+        "time": "2026-12-03T14:00",
+        "temperature_2m": 7.2,
+        "weather_code": 61
+      }
+    }
+  },
+  "timestamp": "2026-12-03T14:08:42.123Z",
+  "duration": 342,
+  "scenario": "istanbul-rain"
+}`}
+                />
+                <p className="text-xs text-muted-foreground mt-2 italic">
+                  This is an illustrative excerpt showing the top-level shape. Real mock files include additional metadata and may have request/response bodies as strings or objects depending on content type.
+                </p>
+              </details>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <span className="bg-primary text-primary-foreground rounded-full w-7 h-7 flex items-center justify-center text-sm font-bold">3</span>
+                Replay from Mocks
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Pick the scenario in the dashboard (or via URL parameter <code className="bg-muted px-1 rounded">?scenario=istanbul-rain</code>), and all matching requests return the saved response without hitting live APIs. The dashboard now shows <strong>Source: Mock</strong> for every intercepted call. The app renders the same data, offline and deterministically. Playwright tests assert against these known values.
+              </p>
+              <div className="bg-muted/50 p-3 rounded text-xs font-mono">
+                <div className="text-muted-foreground mb-1"># Dashboard shows during replay:</div>
+                <div className="text-sky-600 dark:text-sky-400">GET https://api.open-meteo.com/v1/forecast → Source: Mock (200 OK, 2ms)</div>
+                <div className="text-sky-600 dark:text-sky-400">GET https://api.frankfurter.dev/latest → Source: Mock (200 OK, 1ms)</div>
+                <div className="text-sky-600 dark:text-sky-400">GET https://en.wikipedia.org/api/rest_v1/page → Source: Mock (200 OK, 1ms)</div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="mt-6 p-4 border border-primary/30 bg-primary/5 rounded-lg">
+          <div className="flex items-start gap-3">
+            <div className="bg-primary text-primary-foreground rounded-full w-8 h-8 flex items-center justify-center text-sm font-bold shrink-0 mt-0.5">
+              ✓
+            </div>
+            <div>
+              <p className="font-semibold text-sm mb-1">Record → Save → Replay</p>
+              <p className="text-xs text-muted-foreground">
+                This workflow means test fixtures are always grounded in real API responses, not hand-written JSON. When APIs change, re-record the scenario and tests start asserting the new shape.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="scenarios" className="mt-12">
         <h2 className="text-3xl font-semibold tracking-tight mb-4">The 6 Scenarios</h2>
         <p className="text-muted-foreground mb-4">
-          Each scenario represents a different app state or failure mode. Screenshots show the Home, Money (converter), and Explore (Nearby) screens. Videos show the app alongside the Mockifyer dashboard Network tab, with each request appearing as a row:
+          Each scenario represents a different app state or failure mode, recorded once and replayed in every test run. Screenshots show the Home, Money (converter), and Explore (Nearby) screens. Videos show the app alongside the Mockifyer dashboard Network tab, where each request row displays its <strong>Source</strong> (Mock = replayed from fixture):
         </p>
         
         <div className="p-4 border border-primary/20 bg-primary/5 rounded-md mb-6">
@@ -381,6 +508,10 @@ COUNT 'failOnMissingMock': 0`}
                 />
               </div>
               <div className="mt-4">
+                <div className="mb-2 p-2 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded text-xs">
+                  <span className="font-semibold text-sky-900 dark:text-sky-100">📹 Recorded from live APIs, replayed from mocks</span>
+                  <span className="text-sky-700 dark:text-sky-300 ml-2">— Watch the dashboard's Source column showing "Mock" for every call</span>
+                </div>
                 <video
                   controls
                   preload="none"
@@ -391,7 +522,7 @@ COUNT 'failOnMissingMock': 0`}
                   Your browser does not support the video tag.
                 </video>
                 <p className="text-xs text-muted-foreground text-center mt-2">
-                  35-second side-by-side: app (left) and dashboard Network tab (right) showing request rows for Open-Meteo, Frankfurter, and Wikipedia
+                  35-second side-by-side: app (left) and dashboard Network tab (right). Each request row shows <strong>Source: Mock</strong>, confirming all traffic is replayed from the recorded fixtures (no live API calls).
                 </p>
               </div>
             </CardContent>
@@ -433,7 +564,7 @@ COUNT 'failOnMissingMock': 0`}
                   Your browser does not support the video tag.
                 </video>
                 <p className="text-xs text-muted-foreground text-center mt-2">
-                  31-second side-by-side: app navigates Home → Money → Explore while dashboard shows each mock API request as it happens
+                  31-second side-by-side: app navigates Home → Money → Explore while dashboard shows each mock API request as it happens. All rows show <strong>Source: Mock</strong>.
                 </p>
               </div>
             </CardContent>
@@ -465,7 +596,7 @@ COUNT 'failOnMissingMock': 0`}
                   Your browser does not support the video tag.
                 </video>
                 <p className="text-xs text-muted-foreground text-center mt-2">
-                  26-second side-by-side: weather API returns error while other requests succeed; dashboard rows show mixed mock and error states
+                  26-second side-by-side: weather API returns error while other requests succeed. Dashboard rows show <strong>Source: Mock</strong> for successful calls and error state for the weather failure (also replayed from the recorded fixture).
                 </p>
               </div>
             </CardContent>
@@ -497,7 +628,7 @@ COUNT 'failOnMissingMock': 0`}
                   Your browser does not support the video tag.
                 </video>
                 <p className="text-xs text-muted-foreground text-center mt-2">
-                  29-second side-by-side: Frankfurter row shows 503 error in dashboard while weather and Wikipedia requests succeed
+                  29-second side-by-side: Frankfurter row shows 503 error in dashboard (<strong>Source: Mock</strong>, with recorded error response) while weather and Wikipedia requests succeed with their mocks.
                 </p>
               </div>
             </CardContent>
@@ -522,7 +653,7 @@ COUNT 'failOnMissingMock': 0`}
                   Your browser does not support the video tag.
                 </video>
                 <p className="text-xs text-muted-foreground text-center mt-2">
-                  40-second side-by-side: weather and currency rows appear immediately in dashboard; Wikipedia row arrives ~20 seconds later after the forced delay
+                  40-second side-by-side: weather and currency rows appear immediately in dashboard (<strong>Source: Mock</strong>); Wikipedia row arrives ~20 seconds later after the forced delay (also <strong>Source: Mock</strong>, but with artificial latency applied to the saved fixture).
                 </p>
               </div>
             </CardContent>
@@ -547,7 +678,7 @@ COUNT 'failOnMissingMock': 0`}
                   Your browser does not support the video tag.
                 </video>
                 <p className="text-xs text-muted-foreground text-center mt-2">
-                  31-second side-by-side: dashboard shows successful 200 responses for all requests; app correctly displays empty events state
+                  31-second side-by-side: dashboard shows successful 200 responses for all requests (<strong>Source: Mock</strong>); app correctly displays empty events state from the recorded fixture.
                 </p>
               </div>
             </CardContent>
