@@ -511,6 +511,7 @@ const HTML_ROUTES_FALLBACK = [
   '/guides/how-to-mock-api-calls-in-react-native',
   '/guides/browser-record-replay',
   '/guides/streaming',
+  '/guides/resfeber-e2e',
   '/tools/mock-data-generator',
 ];
 
