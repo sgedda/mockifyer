@@ -359,6 +359,11 @@ export interface MockifyerConfig {
      * Combined with defaults: key, api_key, apikey, token, access_token, password, secret, signature.
      */
     extraRedactQueryParams?: string[];
+    /**
+     * When true, emit verbose `[Mockifyer-NetworkLog]` / `[Worker Fetch]` console diagnostics.
+     * Off by default — no console noise in production.
+     */
+    debug?: boolean;
     /** In-process ring buffer for crash forensics (works without dashboard URL). */
     flightRecorder?: {
       enabled?: boolean;

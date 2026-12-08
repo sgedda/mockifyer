@@ -68,6 +68,11 @@ export interface MockifyerHopContext {
    * Downstream services POST correlated hops there so Atlas nests without include-trace.
    */
   atlasMetroStreamBaseUrl?: string;
+  /**
+   * Worker/Pages execution context with waitUntil for background network-log POSTs.
+   * Set by `@sgedda/mockifyer-fetch/worker` via {@link setHopContextProvider}.
+   */
+  executionContext?: { waitUntil: (promise: Promise<unknown>) => void };
 }
 
 /** AsyncLocalStorage scope for inbound HTTP → outbound chains (Node.js services). */

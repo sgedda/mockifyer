@@ -6,7 +6,7 @@
  */
 
 import type { MockData } from '@sgedda/mockifyer-core';
-import { MemoryProvider, setHopContextProvider, getRegisteredHopContext } from '@sgedda/mockifyer-core';
+import { setHopContextProvider } from '@sgedda/mockifyer-core';
 import { setupMockifyerForWeb, type SetupMockifyerForWebOptions, type MockifyerWebInstance } from './web';
 import { bodyInitForFetchResponse } from './utils/fetch-response-body';
 import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
@@ -88,6 +88,12 @@ interface R2Bucket {
 let globalMockifyerInstance: MockifyerWebInstance | null = null;
 let globalFetchPatched = false;
 let globalSinkConfig: WorkerMockifyerSink | null = null;
+/** Options passed to setup — source of truth for worker-side networkLog.debug etc. */
+let globalWorkerOptions: WithMockifyerOptions | null = null;
+
+function isWorkerNetworkLogDebug(): boolean {
+  return globalWorkerOptions?.networkLog?.debug === true;
+}
 
 interface WorkerHopContext {
   inboundClientId?: string;
@@ -107,8 +113,17 @@ function isNodejsCompatAvailable(): boolean {
       
       // Register hop context provider so network-log-browser can access waitUntil
       try {
-        setHopContextProvider(() => alsStore?.getStore());
-        (globalThis as any).__getRegisteredHopContext = getRegisteredHopContext;
+        setHopContextProvider(() => {
+          const store = alsStore?.getStore();
+          if (!store) return undefined;
+          return {
+            inboundClientId: store.inboundClientId,
+            correlation: store.requestId
+              ? { requestId: store.requestId }
+              : undefined,
+            executionContext: store.executionContext,
+          };
+        });
       } catch (providerError) {
         console.error('[Mockifyer Worker] CRITICAL: Failed to register hop context provider:', providerError);
         throw providerError;
@@ -257,6 +272,8 @@ async function setupGlobalMockifyer(options: WithMockifyerOptions): Promise<Mock
     return globalMockifyerInstance;
   }
 
+  globalWorkerOptions = options;
+
   // Store sink config globally for access in recording hooks
   if (options.sink) {
     globalSinkConfig = options.sink;
@@ -344,7 +361,7 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
       return originalFetch(input as RequestInfo, init);
     }
 
-    const debug = (instance as any).__mockifyerConfig?.networkLog?.debug;
+    const debug = isWorkerNetworkLogDebug();
 
     // Read correlation context from ALS if available
     const hopContext = store?.getStore();

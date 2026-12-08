@@ -413,24 +413,19 @@ export async function setupMockifyerForWeb(
   }
 
   // Merge top-level options (passthroughUrls, requestMatching, networkLog, clientId) into config
-  // Top-level takes precedence over config
+  // Top-level takes precedence over config (`??` so explicit empty arrays/values win)
   const mergedUserConfig: Partial<MockifyerConfig> = {
     ...userConfig,
-    passthroughUrls: options.passthroughUrls || userConfig.passthroughUrls,
-    requestMatching: options.requestMatching 
-      ? { ...(userConfig.requestMatching || {}), ...options.requestMatching }
+    passthroughUrls: options.passthroughUrls ?? userConfig.passthroughUrls,
+    requestMatching: options.requestMatching !== undefined
+      ? { ...(userConfig.requestMatching ?? {}), ...options.requestMatching }
       : userConfig.requestMatching,
-    networkLog: options.networkLog
-      ? { ...(userConfig.networkLog || {}), ...options.networkLog }
+    networkLog: options.networkLog !== undefined
+      ? { ...(userConfig.networkLog ?? {}), ...options.networkLog }
       : userConfig.networkLog,
     clientId: options.clientId ?? userConfig.clientId,
   };
-  
-  // Set debug flag globally for network-log-browser
-  if ((mergedUserConfig.networkLog as any)?.debug) {
-    (globalThis as any).__mockifyer_debug = true;
-  }
-  
+
   const config: MockifyerConfig = {
     mockDataPath,
     failOnMissingMock,

@@ -116,8 +116,8 @@ try {
     process.exit(1);
   }
   
-  // Find all function-side events with parentRequestId
-  const functionEvents = events.filter(e => e.event?.parentRequestId === 'parent-request-123' || e.parentRequestId === 'parent-request-123');
+  // Collector stores raw POST body: `{ event: sanitized }`
+  const functionEvents = events.filter((e) => e.event?.parentRequestId === 'parent-request-123');
   
   if (functionEvents.length === 0) {
     console.error('[Test] ✗ No function-side event with parentRequestId "parent-request-123"');
@@ -136,8 +136,7 @@ try {
     process.exit(1);
   }
   
-  const functionEvent = functionEvents[0];
-  const eventData = functionEvent.event || functionEvent;
+  const eventData = functionEvents[0].event;
   
   console.log('[Test] ✓ Function-side event received with parentRequestId:', eventData.parentRequestId);
   console.log('[Test]   Event source:', eventData.source);

@@ -99,7 +99,6 @@ import {
   detectStreamKind,
   teeResponseBodyForRecording,
   type CapturedStreamRecording,
-  getActiveInboundClientId,
 } from '@sgedda/mockifyer-core';
 
 import { mirrorProxyRecordingToClient } from './core-proxy';
@@ -307,11 +306,6 @@ export class MockifyerClass {
     return out;
   }
   
-  /** Resolve clientId from config or active inbound context. */
-  private resolveClientId(): string | undefined {
-    return this.config.clientId || (typeof getActiveInboundClientId === 'function' ? getActiveInboundClientId() : undefined);
-  }
-
   /**
    * Serve stored mock body with optional `$pool` resolution from the local fixture pool.
    * Always passes `loadPoolResponse` — including React Native where Node `fs`/`path` are
