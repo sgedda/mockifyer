@@ -38,6 +38,44 @@ test.describe('WanderWeird Atlas static page', () => {
   });
 });
 
+test.describe('Resfeber Atlas static page', () => {
+  test('serves provenance wrapper and interactive Atlas with observed traffic', async ({ page }) => {
+    const response = await page.goto('/atlas/resfeber/');
+    expect(response?.status()).toBe(200);
+
+    const html = await response?.text();
+    expect(html).toBeTruthy();
+    expect(html!).toMatch(/Generated from observed Mockifyer network events/i);
+    expect(html!).toMatch(/258 requests/i);
+    expect(html!).toMatch(/11 endpoints/i);
+    expect(html!).toMatch(/6 scenarios/i);
+    expect(html!).toMatch(/How it's generated/);
+    expect(html!).toMatch(/resfeber-e2e/);
+    expect(html!).toMatch(/color-scheme:\s*light|content="light"/);
+    expect(html!).toMatch(/src="\.\/atlas\.html"/);
+
+    await expect(page.locator('#atlas-origin-banner')).toBeVisible();
+    await expect(page.getByRole('link', { name: /How it's generated/i })).toHaveAttribute(
+      'href',
+      '/guides/resfeber-e2e'
+    );
+    await expect(page.getByRole('link', { name: /Mockifyer home/i })).toHaveAttribute('href', '/');
+
+    const atlasResponse = await page.goto('/atlas/resfeber/atlas.html');
+    expect(atlasResponse?.status()).toBe(200);
+    const atlasHtml = await atlasResponse?.text();
+    expect(atlasHtml!).toMatch(/Mockifyer Atlas/i);
+    expect(atlasHtml!).toMatch(/"totalRequests"\s*:\s*258|"totalRequests"\s*:\s*[1-9]/);
+    expect(atlasHtml!).toMatch(/"observedEndpoints"\s*:\s*[1-9]/);
+  });
+
+  test('/atlas/resfeber redirects to trailing slash', async ({ request }) => {
+    const response = await request.get('/atlas/resfeber', { maxRedirects: 0 });
+    expect(response.status()).toBe(301);
+    expect(response.headers()['location']).toMatch(/\/atlas\/resfeber\/?/);
+  });
+});
+
 test.describe('Atlas from Playwright guide', () => {
   test('explains teardown and CI artifact upload', async ({ page }) => {
     await page.goto('/guides/atlas-from-playwright');

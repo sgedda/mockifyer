@@ -4,7 +4,15 @@
  * inside `errorMessage` so local curl still works; this pass is the publish boundary.
  */
 
-const SECRET_PARAM_EXACT = new Set(['key', 'auth', 'authorization', 'signature', 'sig']);
+const SECRET_PARAM_EXACT = new Set([
+  'key',
+  'auth',
+  'authorization',
+  'signature',
+  'sig',
+  'marker',
+  'access_key',
+]);
 
 /**
  * True when a query-parameter or header name is a credential.

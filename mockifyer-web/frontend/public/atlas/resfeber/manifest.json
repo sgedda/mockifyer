@@ -1,0 +1,46 @@
+{
+  "source": "Observed Mockifyer network events: Resfeber Pages Functions (fed0db9) run under wrangler pages dev with the dev-only withMockifyerPages middleware, replaying scrubbed fixtures; browser client = @sgedda/mockifyer-fetch/web; collector = mockifyer-dashboard. Scenarios: istanbul-rain, kl-arrival, weather-down, slow-sights, rates-down, events-empty. Bodies of Geoapify, Ticketmaster and Wikipedia are omitted.",
+  "generatedVia": "build-observed.mjs -> @sgedda/mockifyer-core 1.13.0 (ea483858 build) buildAtlasDocHtmlFiles(map, networkEvents)",
+  "attribution": [
+    "Weather data by Open-Meteo.com (CC BY 4.0)",
+    "Wikipedia CC BY-SA 4.0 / Wikidata CC0",
+    "Frankfurter (ECB reference rates)"
+  ],
+  "hopLinks": "observed: every hop is a recorded event whose parentRequestId equals the browser request id",
+  "scenario": "Resfeber E2E (6 Mockifyer scenarios, observed hops)",
+  "overview": {
+    "summary": "Application with 11 endpoints across 7 hosts",
+    "totalEndpoints": 11,
+    "observedEndpoints": 11,
+    "codeOnlyEndpoints": 0,
+    "unresolvedEndpoints": 0,
+    "totalRequests": 258,
+    "avgResponseTime": 251,
+    "errorRate": 0.02
+  },
+  "rootRequests": 30,
+  "hops": 228,
+  "hopsWithInferredRequest": 0,
+  "scrubbed": true,
+  "colorScheme": "light",
+  "syncedAt": "2026-12-08T13:48:01.672009+01:00",
+  "files": {
+    "index.html": {
+      "note": "provenance wrapper (banner + iframe to atlas.html)"
+    },
+    "atlas.html": {
+      "bytes": 611883,
+      "sha256": "9cff06213cf4a0c4b17adc5d0e446499a3540dac03c4a00df76e66986b01c47f"
+    },
+    "bodies-search.json": {
+      "bytes": 45277
+    },
+    "preview.jpg": {
+      "bytes": 55260
+    }
+  },
+  "omitted": [
+    "atlas.har",
+    "atlas-events.json"
+  ]
+}

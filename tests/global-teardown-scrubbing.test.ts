@@ -75,6 +75,17 @@ describe('Global teardown URL scrubbing', () => {
       expect(scrubbed).not.toContain('maps-key');
     });
 
+    it('should redact marker and access_key query params', () => {
+      const url =
+        'https://api.example.com/data?marker=ticketmaster-marker&access_key=geo-secret&public=ok';
+      const scrubbed = scrubUrlSecrets(url);
+      expect(scrubbed).toContain('marker=<redacted>');
+      expect(scrubbed).toContain('access_key=<redacted>');
+      expect(scrubbed).toContain('public=ok');
+      expect(scrubbed).not.toContain('ticketmaster-marker');
+      expect(scrubbed).not.toContain('geo-secret');
+    });
+
     it('should redact secret params in hash fragments', () => {
       const url = 'https://app.example.com/callback#access_token=secret&state=safe';
       const scrubbed = scrubUrlSecrets(url);
