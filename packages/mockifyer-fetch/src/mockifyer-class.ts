@@ -761,7 +761,7 @@ export class MockifyerClass {
 
     const requestKey = this.generateRequestKey(request);
     let exactMatch: CachedMockData | undefined;
-    let similarCandidates: Array<CachedMockData & { matchScore: number; timestamp: string }> | undefined;
+    let similarCandidates: Array<CachedMockData & { matchScore: number; timestamp: string; exactPathname: boolean }> | undefined;
     
     for (const filePath of files) {
       try {
@@ -819,7 +819,25 @@ export class MockifyerClass {
               const requestMethod = (request.method || 'GET').toUpperCase();
               const mockMethod = (mockData.request.method || 'GET').toUpperCase();
               
-              if (mockPathname === requestPathname && mockMethod === requestMethod) {
+              // Check for exact pathname match
+              const exactPathnameMatch = mockPathname === requestPathname;
+              
+              // Check for pattern-based match (last-segment wildcard for similarMatchIgnoreAllQueryParams)
+              let patternMatch = false;
+              if (this.config.similarMatchIgnoreAllQueryParams && !exactPathnameMatch && mockMethod === requestMethod) {
+                const requestSegments = requestPathname.split('/').filter(s => s);
+                const mockSegments = mockPathname.split('/').filter(s => s);
+                
+                if (requestSegments.length === mockSegments.length && requestSegments.length > 1) {
+                  const requestBase = requestSegments.slice(0, -1);
+                  const mockBase = mockSegments.slice(0, -1);
+                  patternMatch = requestBase.length > 0 && requestBase.join('/') === mockBase.join('/');
+                }
+              }
+              
+              const pathnameMatch = exactPathnameMatch || patternMatch;
+              
+              if (pathnameMatch && mockMethod === requestMethod) {
                 if (
                   mockShouldBeIncludedInRequestMatch(mockData, {
                     includePassthroughMocks,
@@ -917,7 +935,8 @@ export class MockifyerClass {
                       filename,
                       filePath,
                       matchScore: matchingParams,
-                      timestamp: mockData.timestamp
+                      timestamp: mockData.timestamp,
+                      exactPathname: exactPathnameMatch
                     });
                   }
                 }
@@ -939,8 +958,11 @@ export class MockifyerClass {
     
     // If no exact match and we have similar candidates, sort and return best
     if (similarCandidates && similarCandidates.length > 0) {
-      // Sort by match score (descending), then by timestamp (newest first)
+      // Sort by exact pathname match first, then match score (descending), then by timestamp (newest first)
       similarCandidates.sort((a, b) => {
+        if (a.exactPathname !== b.exactPathname) {
+          return (b.exactPathname ? 1 : 0) - (a.exactPathname ? 1 : 0);
+        }
         if (b.matchScore !== a.matchScore) {
           return b.matchScore - a.matchScore;
         }
