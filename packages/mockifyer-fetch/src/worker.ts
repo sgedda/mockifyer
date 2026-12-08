@@ -355,6 +355,9 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
 
     // Read correlation context from ALS if available
     const hopContext = store?.getStore();
+    if (hopContext?.requestId) {
+      console.log('[Worker Fetch] ALS hop context:', JSON.stringify(hopContext));
+    }
 
     // Resolve the request (method, url, headers, body)
     const resolved = await resolvePatchedFetchRequest(input as RequestInfo | URL, init);
@@ -364,6 +367,7 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
     if (hopContext?.requestId && !resolved.headers['x-mockifyer-request-id']) {
       // Forward the inbound request ID so applyOutboundRequestCorrelation can treat it as parent
       resolved.headers['x-mockifyer-request-id'] = hopContext.requestId;
+      console.log('[Worker Fetch] Set x-mockifyer-request-id from ALS:', hopContext.requestId);
     }
     
     // Propagate client ID if available
