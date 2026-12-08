@@ -819,7 +819,25 @@ export class MockifyerClass {
               const requestMethod = (request.method || 'GET').toUpperCase();
               const mockMethod = (mockData.request.method || 'GET').toUpperCase();
               
-              if (mockPathname === requestPathname && mockMethod === requestMethod) {
+              // Check for exact pathname match
+              const exactPathnameMatch = mockPathname === requestPathname;
+              
+              // Check for pattern-based match (last-segment wildcard for similarMatchIgnoreAllQueryParams)
+              let patternMatch = false;
+              if (this.config.similarMatchIgnoreAllQueryParams && !exactPathnameMatch && mockMethod === requestMethod) {
+                const requestSegments = requestPathname.split('/').filter(s => s);
+                const mockSegments = mockPathname.split('/').filter(s => s);
+                
+                if (requestSegments.length === mockSegments.length && requestSegments.length > 0) {
+                  const requestBase = requestSegments.slice(0, -1);
+                  const mockBase = mockSegments.slice(0, -1);
+                  patternMatch = requestBase.join('/') === mockBase.join('/');
+                }
+              }
+              
+              const pathnameMatch = exactPathnameMatch || patternMatch;
+              
+              if (pathnameMatch && mockMethod === requestMethod) {
                 if (
                   mockShouldBeIncludedInRequestMatch(mockData, {
                     includePassthroughMocks,
