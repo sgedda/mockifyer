@@ -1942,35 +1942,40 @@ export class MockifyerClass {
       return url;
     }
 
-    try {
-      const urlObj = new URL(url);
-      const params = Array.from(urlObj.searchParams.entries());
-      urlObj.search = '';
-      
-      for (const [key, value] of params) {
-        let shouldKeep = true;
-        for (const pattern of ignoreList) {
-          if (typeof pattern === 'string') {
-            if (key === pattern) {
-              shouldKeep = false;
-              break;
-            }
-          } else if (pattern instanceof RegExp) {
-            if (pattern.test(key)) {
-              shouldKeep = false;
-              break;
-            }
-          }
-        }
-        if (shouldKeep) {
-          urlObj.searchParams.append(key, value);
-        }
-      }
-      
-      return urlObj.toString();
-    } catch {
+    const questionMarkIndex = url.indexOf('?');
+    if (questionMarkIndex === -1) {
       return url;
     }
+
+    const baseUrl = url.substring(0, questionMarkIndex);
+    const queryAndHash = url.substring(questionMarkIndex + 1);
+    const hashIndex = queryAndHash.indexOf('#');
+    const queryString = hashIndex !== -1 ? queryAndHash.substring(0, hashIndex) : queryAndHash;
+    const hashPart = hashIndex !== -1 ? queryAndHash.substring(hashIndex) : '';
+
+    if (!queryString) {
+      return baseUrl + hashPart;
+    }
+
+    const params = new URLSearchParams(queryString);
+    const paramsObject: Record<string, string> = {};
+    for (const [key, value] of params.entries()) {
+      paramsObject[key] = value;
+    }
+
+    const filteredParams = filterIgnoredQueryParams(paramsObject, ignoreList);
+    const keptEntries = Object.entries(filteredParams);
+    
+    if (keptEntries.length === 0) {
+      return baseUrl + hashPart;
+    }
+
+    const keptParams = new URLSearchParams();
+    for (const [key, value] of keptEntries) {
+      keptParams.append(key, value);
+    }
+
+    return baseUrl + '?' + keptParams.toString() + hashPart;
   }
 
   /**
