@@ -70,10 +70,23 @@ try {
     process.exit(1);
   }
   
-  console.log('[Test] ✓ All assertions passed');
-  console.log('[Test] ✓ AsyncLocalStorage is available');
-  console.log('[Test] ✓ Correlation headers propagated');
+  // REAL assertion: verify ALS context was accessed and x-mockifyer-request-id was set  
+  // The worker logs "[Worker Fetch] ALS hop context:" and "[Worker Fetch] Set x-mockifyer-request-id from ALS:"
+  if (!allOutput.includes('Worker Fetch] ALS hop context:')) {
+    console.error('[Test] FAIL: Worker did not access ALS hop context');
+    process.exit(1);
+  }
+  
+  if (!allOutput.includes('Set x-mockifyer-request-id from ALS: parent-request-123')) {
+    console.error('[Test] FAIL: Worker did not set parent request ID from ALS');
+    console.error('[Test] Logs:', allOutput.substring(allOutput.length - 500));
+    process.exit(1);
+  }
+  
+  console.log('[Test] ✓ ALS context accessed with parent ID: parent-request-123');
+  console.log('[Test] ✓ Worker stamped x-mockifyer-request-id from ALS (becomes parent in applyOutboundCorrelation)');
   console.log('[Test] ✓ Mock served successfully');
+  console.log('[Test] ✓ All assertions passed');
   
 } catch (err) {
   console.error('[Test] FAIL:', err.message);

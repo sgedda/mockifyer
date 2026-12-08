@@ -12,12 +12,37 @@ import { bodyInitForFetchResponse } from './utils/fetch-response-body';
 import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
 
 // Static ESM import for node:async_hooks
-// This becomes a real ESM import in esbuild ESM bundles (required for workerd)
-// The CJS build (tsc) will compile this to require(), so we need separate ESM build for worker
-import { AsyncLocalStorage } from 'node:async_hooks';
+// In ESM bundles (workerd): this becomes a real module import
+// In CJS builds: TypeScript compiles to require(), which we guard below
+import type { AsyncLocalStorage as AsyncLocalStorageType } from 'node:async_hooks';
 
-let alsStore: AsyncLocalStorage<WorkerHopContext> | null = null;
+let alsStore: AsyncLocalStorageType<WorkerHopContext> | null = null;
 let alsAvailable: boolean | null = null;
+
+// Lazy-load AsyncLocalStorage to avoid import-time errors in CJS non-Node environments  
+type ALSClass = typeof AsyncLocalStorageType;
+let AsyncLocalStorageClass: ALSClass | null | undefined = undefined;
+
+function getAsyncLocalStorageClass(): ALSClass | null {
+  if (AsyncLocalStorageClass !== undefined) {
+    return AsyncLocalStorageClass;
+  }
+  
+  try {
+    // Dynamic require for CJS builds - evaluates at call-time, not import-time
+    // ESM bundles (workerd) use the static import which esbuild preserves
+    const asyncHooks = (typeof require !== 'undefined') 
+      ? require('node:async_hooks') 
+      : null;
+    const cls: ALSClass | null = asyncHooks?.AsyncLocalStorage || null;
+    AsyncLocalStorageClass = cls;
+    return cls;
+  } catch {
+    // nodejs_compat not available or not in a Node-compatible runtime
+    AsyncLocalStorageClass = null;
+    return null;
+  }
+}
 
 /**
  * Sink destination for recorded mocks in a Worker/Pages Function.
@@ -95,9 +120,9 @@ function isNodejsCompatAvailable(): boolean {
     return alsAvailable;
   }
   try {
-    // AsyncLocalStorage is imported statically above
-    if (typeof AsyncLocalStorage === 'function') {
-      alsStore = new AsyncLocalStorage<WorkerHopContext>();
+    const ALS = getAsyncLocalStorageClass();
+    if (ALS && typeof ALS === 'function') {
+      alsStore = new ALS<WorkerHopContext>();
       alsAvailable = true;
       return true;
     }
@@ -108,7 +133,7 @@ function isNodejsCompatAvailable(): boolean {
   return false;
 }
 
-function getStore(): AsyncLocalStorage<WorkerHopContext> | null {
+function getStore(): AsyncLocalStorageType<WorkerHopContext> | null {
   if (!isNodejsCompatAvailable()) {
     return null;
   }

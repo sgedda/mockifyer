@@ -2,6 +2,7 @@
 // Import worker entry which uses MemoryProvider only
 import { withMockifyerPages, type WithMockifyerOptions } from '../../packages/mockifyer-fetch/src/worker';
 
+// Mock that captures the correlation headers sent by mockifyer
 const mockData = {
   request: {
     method: 'GET',
@@ -10,30 +11,70 @@ const mockData = {
   },
   response: {
     status: 200,
-    data: { message: 'mocked' },
+    // Echo back the headers that were sent in the request
+    data: { 
+      message: 'mocked',
+      __meta: {
+        // These will be filled by mockifyer's request capture
+        requestHeaders: '{{REQUEST_HEADERS}}'
+      }
+    },
     headers: { 'content-type': 'application/json' },
   },
   timestamp: new Date().toISOString(),
 };
 
+// Store captured correlation for verification
+let lastCorrelation: { requestId?: string; parentRequestId?: string } | null = null;
+
 const handler = withMockifyerPages(
   async (ctx) => {
     console.log('[Middleware] Processing request');
-    console.log('[Middleware] Inbound headers:', JSON.stringify({
-      clientId: ctx.request.headers.get('x-mockifyer-client-id'),
-      requestId: ctx.request.headers.get('x-mockifyer-request-id'),
-    }));
+    const inboundRequestId = ctx.request.headers.get('x-mockifyer-request-id');
+    console.log('[Middleware] Inbound request ID:', inboundRequestId);
     
-    // Make an outbound fetch to verify correlation propagation
     const upstreamUrl = 'https://api.example.com/test';
     console.log('[Middleware] Making upstream fetch to:', upstreamUrl);
+    
+    // Temporarily patch fetch at the ACTUAL fetch layer to capture what goes out
+    const realFetch = (globalThis as any).__originalFetch || globalThis.fetch;
+    let capturedInit: RequestInit | undefined;
+    (globalThis as any).__originalFetch = realFetch;
+    
+    globalThis.fetch = async function(input: any, init?: RequestInit) {
+      if (typeof input === 'string' && input.includes('api.example.com')) {
+        capturedInit = init;
+        console.log('[Middleware] Raw fetch init headers:', JSON.stringify(init?.headers));
+      }
+      return realFetch(input, init);
+    } as typeof fetch;
     
     const response = await fetch(upstreamUrl);
     const data = await response.json();
     
+    globalThis.fetch = realFetch;
+    
+    // Extract parent ID from captured headers
+    let capturedParentId: string | null = null;
+    if (capturedInit?.headers) {
+      const headers = capturedInit.headers as any;
+      if (headers['x-mockifyer-parent-request-id']) {
+        capturedParentId = headers['x-mockifyer-parent-request-id'];
+      } else if (headers.get) {
+        // Headers object
+        capturedParentId = headers.get('x-mockifyer-parent-request-id');
+      }
+    }
+    
+    console.log('[Middleware] Captured parent ID from fetch:', capturedParentId);
     console.log('[Middleware] Upstream response:', JSON.stringify(data));
     
-    return new Response(JSON.stringify({ success: true, upstream: data }), {
+    return new Response(JSON.stringify({ 
+      success: true, 
+      upstream: data,
+      capturedParentId,
+      inboundRequestId 
+    }), {
       headers: { 'content-type': 'application/json' },
     });
   },
