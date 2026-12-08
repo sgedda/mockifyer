@@ -76,14 +76,29 @@ function scheduleAfterResponse(task: () => Promise<void> | void): void {
   const hopContext = getHopContext?.();
   const waitUntil = hopContext?.executionContext?.waitUntil;
   
+  const debug = (globalThis as any).__mockifyer_debug;
+  if (debug) {
+    console.log('[Mockifyer-NetworkLog] scheduleAfterResponse', {
+      hasGetHopContext: !!getHopContext,
+      hasHopContext: !!hopContext,
+      hasWaitUntil: typeof waitUntil === 'function',
+    });
+  }
+  
   if (typeof waitUntil === 'function') {
     // Worker mode: execute now and pass promise to waitUntil
+    if (debug) {
+      console.log('[Mockifyer-NetworkLog] Using waitUntil (worker mode)');
+    }
     const promise = Promise.resolve(task());
     waitUntil(promise);
     return;
   }
   
   // Browser mode: defer to avoid blocking response
+  if (debug) {
+    console.log('[Mockifyer-NetworkLog] Using setTimeout (browser mode)');
+  }
   const immediate = (globalThis as { setImmediate?: (fn: () => void) => void }).setImmediate;
   if (typeof immediate === 'function') {
     immediate(() => task());
@@ -122,6 +137,18 @@ function bodyToPreview(value: unknown, maxBytes: number): string | undefined {
 
 function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): Promise<void> | void {
   const dashboardBaseUrl = resolveNetworkLogDashboardUrl(params.config);
+  const debug = (params.config.networkLog as any)?.debug;
+  
+  if (debug) {
+    console.log('[Mockifyer-NetworkLog] emitMockifyerNetworkEventNow called', {
+      hasDashboardBaseUrl: !!dashboardBaseUrl,
+      dashboardBaseUrl,
+      source: params.event?.source,
+      requestId: params.event?.requestId,
+      parentRequestId: params.event?.parentRequestId,
+    });
+  }
+  
   if (!dashboardBaseUrl) return;
 
   const scenario = params.scenario ?? 'default';
@@ -164,6 +191,13 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
   const body = JSON.stringify({ event: sanitized });
 
   const fetchFn = getOriginalFetch();
+  if (debug) {
+    console.log('[Mockifyer-NetworkLog] About to POST to dashboard', {
+      url,
+      hasFetchFn: !!fetchFn,
+      eventId: sanitized.id,
+    });
+  }
   if (!fetchFn) return;
 
   // Browsers reject keepalive with bodies over ~64 KiB
@@ -172,8 +206,17 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
   const useKeepalive = bodySizeBytes < 60 * 1024;
 
   // Return promise for worker waitUntil, void for browser fire-and-forget
+  if (debug) {
+    console.log('[Mockifyer-NetworkLog] Creating promise for fetch POST');
+  }
   const promise = (async (): Promise<void> => {
+    if (debug) {
+      console.log('[Mockifyer-NetworkLog] Promise body START');
+    }
     try {
+      if (debug) {
+        console.log('[Mockifyer-NetworkLog] Executing fetch POST');
+      }
       await fetchFn(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -181,7 +224,13 @@ function emitMockifyerNetworkEventNow(params: EmitMockifyerNetworkEventParams): 
         keepalive: useKeepalive, // Avoid ERR_ABORTED on page unload, but disable for large bodies
         // No signal - never abort the report POST
       });
-    } catch {
+      if (debug) {
+        console.log('[Mockifyer-NetworkLog] POST completed');
+      }
+    } catch (err) {
+      if (debug) {
+        console.error('[Mockifyer-NetworkLog] POST failed:', err);
+      }
       // Silently swallow errors - observability must not break app requests
     }
   })();

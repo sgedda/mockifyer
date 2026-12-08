@@ -1197,6 +1197,13 @@ export class MockifyerClass {
           // Emit network event for mock hits (when dashboardBaseUrl is set)
           if (this.config.networkLog?.dashboardBaseUrl) {
             const mockHitDurationMs = Date.now() - ((config as any).__mockifyer_startTime || Date.now());
+            if ((this.config.networkLog as any)?.debug) {
+              console.log('[Mockifyer-Fetch] Emitting mock hit event', {
+                requestId: correlation?.requestId,
+                parentRequestId: correlation?.parentRequestId,
+                url: request.url,
+              });
+            }
             emitMockifyerNetworkEvent({
               config: this.config,
               scenario: this.capabilities.getCurrentScenario(

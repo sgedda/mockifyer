@@ -420,6 +420,11 @@ export async function setupMockifyerForWeb(
       : userConfig.networkLog,
   };
   
+  // Set debug flag globally for network-log-browser
+  if ((mergedUserConfig.networkLog as any)?.debug) {
+    (globalThis as any).__mockifyer_debug = true;
+  }
+  
   const config: MockifyerConfig = {
     mockDataPath,
     failOnMissingMock,
