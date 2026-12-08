@@ -76,10 +76,10 @@ jobs:
                   test -d public/assets
                   echo "Installing root dependencies for prerender scripts (tsx, etc.)..."
                   npm install --legacy-peer-deps --no-audit --no-fund
-                echo "Running static HTML generation for SEO (no Chromium)..."
-                npm run prerender
-                npm run generate:sitemap
-                npm run verify:prerender || echo "⚠️ Prerender verification warnings (non-blocking)"
+                  echo "Running static HTML generation for SEO (no Chromium)..."
+                  npm run prerender
+                  npm run generate:sitemap
+                  npm run verify:prerender || echo "⚠️ Prerender verification warnings (non-blocking)"
                   echo "Verifying per-route HTML files..."
                   test -f public/features.html
                   test -f public/faq.html
