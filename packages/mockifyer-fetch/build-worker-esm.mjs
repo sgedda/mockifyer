@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Build ESM version of worker.ts for workerd runtime.
- * Uses esbuild to preserve static ESM imports (import from 'node:async_hooks')
- * which are required for workerd - require() gets turned into __require shim.
+ * Keeps `import('node:async_hooks')` dynamic. A static import fails Worker
+ * startup when nodejs_compat is off. require() is turned into a __require shim
+ * that workerd cannot evaluate, so the ESM build aliases the CJS loader away.
  */
 import * as esbuild from 'esbuild';
 import { fileURLToPath } from 'url';
@@ -33,4 +34,4 @@ await esbuild.build({
   plugins: [alsLoaderPlugin],
 });
 
-console.log('✓ Built dist/worker.mjs (ESM with static node:async_hooks import)');
+console.log('✓ Built dist/worker.mjs (ESM with dynamic node:async_hooks import)');

@@ -1,8 +1,9 @@
 /**
  * Cloudflare Workers / Pages Functions entry for `@sgedda/mockifyer-fetch`.
  *
- * Static import of node:async_hooks works in bundled workerd (esbuild --conditions=workerd)
- * when nodejs_compat is enabled. Gracefully degrades with a warning when not available.
+ * `node:async_hooks` is loaded with a dynamic import on the first request so the
+ * module still evaluates when `nodejs_compat` is off. Correlation is skipped in
+ * that case; the handler itself still runs.
  */
 
 import type { MockData } from '@sgedda/mockifyer-core';
@@ -11,10 +12,10 @@ import { setupMockifyerForWeb, type SetupMockifyerForWebOptions, type MockifyerW
 import { bodyInitForFetchResponse } from './utils/fetch-response-body';
 import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
 
-// ALS loader: separate files for ESM (static import) and CJS (guarded require)
-// build-worker-esm.mjs aliases this to als-loader.esm.ts for the ESM build
-// tsc uses als-loader.cjs.ts for the CJS build (via tsconfig paths or default resolution)
-import { getAsyncLocalStorage, type AsyncLocalStorage } from './als-loader.cjs';
+// ALS loader: ESM build dynamically imports node:async_hooks; CJS uses a guarded require.
+// build-worker-esm.mjs aliases this to als-loader.esm.ts for the workerd bundle.
+// tsc uses als-loader.cjs.ts (Node / Jest).
+import { loadAsyncLocalStorage, type AsyncLocalStorage } from './als-loader.cjs';
 
 let alsStore: AsyncLocalStorage<WorkerHopContext> | null = null;
 let alsAvailable: boolean | null = null;
@@ -101,34 +102,28 @@ interface WorkerHopContext {
   executionContext?: ExecutionContext | { waitUntil: (p: Promise<unknown>) => void };
 }
 
-function isNodejsCompatAvailable(): boolean {
-  if (alsAvailable !== null) {
-    return alsAvailable;
-  }
+let alsInitPromise: Promise<boolean> | null = null;
+
+async function initNodejsCompat(): Promise<boolean> {
   try {
-    const ALS = getAsyncLocalStorage();
+    const ALS = await loadAsyncLocalStorage();
     if (ALS && typeof ALS === 'function') {
       alsStore = new ALS<WorkerHopContext>();
-      alsAvailable = true;
-      
+
       // Register hop context provider so network-log-browser can access waitUntil
-      try {
-        setHopContextProvider(() => {
-          const store = alsStore?.getStore();
-          if (!store) return undefined;
-          return {
-            inboundClientId: store.inboundClientId,
-            correlation: store.requestId
-              ? { requestId: store.requestId }
-              : undefined,
-            executionContext: store.executionContext,
-          };
-        });
-      } catch (providerError) {
-        console.error('[Mockifyer Worker] CRITICAL: Failed to register hop context provider:', providerError);
-        throw providerError;
-      }
-      
+      setHopContextProvider(() => {
+        const store = alsStore?.getStore();
+        if (!store) return undefined;
+        return {
+          inboundClientId: store.inboundClientId,
+          correlation: store.requestId
+            ? { requestId: store.requestId }
+            : undefined,
+          executionContext: store.executionContext,
+        };
+      });
+
+      alsAvailable = true;
       return true;
     }
   } catch (err) {
@@ -139,8 +134,19 @@ function isNodejsCompatAvailable(): boolean {
   return false;
 }
 
-function getStore(): AsyncLocalStorage<WorkerHopContext> | null {
-  if (!isNodejsCompatAvailable()) {
+function ensureNodejsCompat(): Promise<boolean> {
+  if (alsAvailable !== null) {
+    return Promise.resolve(alsAvailable);
+  }
+  if (!alsInitPromise) {
+    alsInitPromise = initNodejsCompat();
+  }
+  return alsInitPromise;
+}
+
+async function getStore(): Promise<AsyncLocalStorage<WorkerHopContext> | null> {
+  const available = await ensureNodejsCompat();
+  if (!available) {
     return null;
   }
   return alsStore;
@@ -314,7 +320,7 @@ async function setupGlobalMockifyer(options: WithMockifyerOptions): Promise<Mock
         originalSave(mock, options);
         
         // Send to sink in background
-        const ctx = getStore()?.getStore()?.executionContext;
+        const ctx = alsStore?.getStore()?.executionContext;
         const scenario = result.instance!.getScenario();
         
         if (globalSinkConfig!.type === 'http') {
@@ -331,7 +337,7 @@ async function setupGlobalMockifyer(options: WithMockifyerOptions): Promise<Mock
   return globalMockifyerInstance;
 }
 
-function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
+async function patchGlobalFetchOnce(instance: MockifyerWebInstance): Promise<void> {
   if (globalFetchPatched) {
     return;
   }
@@ -342,7 +348,7 @@ function patchGlobalFetchOnce(instance: MockifyerWebInstance): void {
   const httpClient = instance as unknown as { _originalFetch?: typeof fetch };
   httpClient._originalFetch = originalFetch;
   
-  const store = getStore();
+  const store = await getStore();
 
   if (!store) {
     console.warn(
@@ -446,7 +452,7 @@ export function withMockifyer<Env = unknown>(
     const instance = await instancePromise;
 
     // Patch fetch once per isolate
-    patchGlobalFetchOnce(instance);
+    await patchGlobalFetchOnce(instance);
 
     // Extract inbound correlation headers and add execution context
     const hopContext: WorkerHopContext = {
@@ -454,13 +460,10 @@ export function withMockifyer<Env = unknown>(
       executionContext: ctx,
     };
 
-    // Run handler inside ALS context if available
-    const store = getStore();
-    if (store && (hopContext.inboundClientId || hopContext.requestId)) {
-      return store.run(hopContext, () => handler(request, env, ctx));
-    }
-
-    // No ALS or no correlation headers - run handler directly (but still set context for sinks)
+    // Run handler inside ALS context when nodejs_compat provided it.
+    // Always enter the store so sink writes and network-log POSTs can see waitUntil,
+    // including requests that did not arrive with correlation headers.
+    const store = await getStore();
     if (store) {
       return store.run(hopContext, () => handler(request, env, ctx));
     }
@@ -503,7 +506,7 @@ export function withMockifyerPages<Env = unknown>(
     const instance = await instancePromise;
 
     // Patch fetch once per isolate
-    patchGlobalFetchOnce(instance);
+    await patchGlobalFetchOnce(instance);
 
     // Extract inbound correlation headers and add execution context
     const hopContext: WorkerHopContext = {
@@ -511,13 +514,7 @@ export function withMockifyerPages<Env = unknown>(
       executionContext: { waitUntil: context.waitUntil.bind(context) },
     };
 
-    // Run handler inside ALS context if available
-    const store = getStore();
-    if (store && (hopContext.inboundClientId || hopContext.requestId)) {
-      return store.run(hopContext, () => handler(context));
-    }
-
-    // No ALS or no correlation headers - run handler directly (but still set context for sinks)
+    const store = await getStore();
     if (store) {
       return store.run(hopContext, () => handler(context));
     }

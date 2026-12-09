@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### @sgedda/mockifyer-fetch 1.11.1
+
+#### Fixed
+- `@sgedda/mockifyer-fetch/worker` loads `node:async_hooks` with a dynamic import on the first request. The workerd bundle previously had a top-level import, so a Worker or Pages Function without `nodejs_compat` failed to start. Correlation is still skipped in that case; the handler runs. With `nodejs_compat`, AsyncLocalStorage still propagates request ids and `waitUntil`.
+
 ## [core 1.13.0 / fetch 1.11.0 / axios 1.12.0] - 2026-12-08
 
 Batched minor release. Versions follow honest semver (behavior changes = minor).

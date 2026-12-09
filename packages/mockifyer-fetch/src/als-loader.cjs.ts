@@ -27,3 +27,11 @@ export function getAsyncLocalStorage(): ALSType | null {
     return null;
   }
 }
+
+/**
+ * Same contract as the ESM loader used in the workerd bundle.
+ * Resolves null when `node:async_hooks` cannot be loaded.
+ */
+export function loadAsyncLocalStorage(): Promise<ALSType | null> {
+  return Promise.resolve(getAsyncLocalStorage());
+}
