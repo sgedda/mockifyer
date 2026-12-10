@@ -57,3 +57,5 @@ example-projects/capp-react-native/
 **/.drift/
 **/drift-report/
 **/drift-report.json
+.atlas-diff-sample/
+.atlas-history-sample/

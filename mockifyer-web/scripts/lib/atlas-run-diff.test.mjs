@@ -11,6 +11,7 @@ import {
   mergeAtlasChangelog,
   renderAtlasChangesPanelHtml,
   scrubUrlSecrets,
+  serializeDeterministicSnapshot,
   summarizeAtlasDiff,
 } from './atlas-run-diff.mjs';
 
@@ -81,6 +82,21 @@ describe('scrubUrlSecrets', () => {
       scrubUrlSecrets('https://user:pass@api.example.com/x'),
       'https://<redacted>@api.example.com/x'
     );
+  });
+});
+
+describe('serializeDeterministicSnapshot', () => {
+  it('strips volatile fields so two runs with the same traffic match', () => {
+    const events = [
+      { method: 'GET', url: 'https://api.example.com/x', status: 200, durationMs: 10, requestId: 'a' },
+    ];
+    const a = serializeDeterministicSnapshot(
+      buildAtlasRunSnapshot({ events, generatedAt: '2026-01-01T00:00:00.000Z', runId: '1' })
+    );
+    const b = serializeDeterministicSnapshot(
+      buildAtlasRunSnapshot({ events, generatedAt: '2099-06-01T00:00:00.000Z', runId: '2' })
+    );
+    assert.equal(a, b);
   });
 });
 
@@ -302,5 +318,7 @@ describe('mergeAtlasChangelog + panel', () => {
     assert.match(panel, /extra\.example\.com\/x/);
     assert.match(panel, /atlas-diff-list added/);
     assert.match(panel, /Recent changes/);
+    assert.match(panel, /Browse run history/);
+    assert.match(panel, /Request \/ response review/);
   });
 });

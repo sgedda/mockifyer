@@ -484,7 +484,7 @@ jobs:
           if [ ! -f "pages-root/atlas/wanderweird/atlas.html" ]; then
             echo "⚠ No wanderweird public package in this Atlas artifact — preserving from live Pages if available"
             mkdir -p pages-root/atlas/wanderweird
-            for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md snapshot.json latest-diff.json changelog.json; do
+            for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md snapshot.json latest-diff.json changelog.json requests.json history.html atlas-history-app.js review.html atlas-review-app.js; do
               curl -fsSL "https://sgedda.github.io/mockifyer/atlas/wanderweird/$f" \
                 -o "pages-root/atlas/wanderweird/$f" 2>/dev/null || true
             done
@@ -670,8 +670,113 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- 🗺️ [Atlas Architecture](${PAGE_URL}atlas/)" >> $GITHUB_STEP_SUMMARY
           echo "- 🗺️ [WanderWeird public Atlas](${PAGE_URL}atlas/wanderweird/) (mockifyer.dev source)" >> $GITHUB_STEP_SUMMARY
+          echo "- 🗺️ [WanderWeird Atlas history UI](${PAGE_URL}atlas/wanderweird/history.html)" >> $GITHUB_STEP_SUMMARY
           if [ -d "drift-report" ] && [ -n "$(ls -A drift-report 2>/dev/null)" ]; then
             echo "- 🎭 [Drift Check Showcase](${PAGE_URL}drift/)" >> $GITHUB_STEP_SUMMARY
           fi
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "_Updated from \`main\` branch_" >> $GITHUB_STEP_SUMMARY
+
+  # Append keep-all run archives to the orphan atlas-history branch (not main).
+  # Large files are gzip-compressed; mockifyer.dev fetches + gunzips them.
+  archive-atlas-history:
+    needs: e2e
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-history
+      cancel-in-progress: false
+    steps:
+      - name: Checkout main (scripts)
+        uses: actions/checkout@v4
+        with:
+          path: repo
+
+      - name: Download Atlas artifact
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: atlas-architecture
+          path: atlas-report
+
+      - name: Skip if no public package
+        id: gate
+        run: |
+          if [ ! -f atlas-report/wanderweird/atlas.html ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "No prepared wanderweird package — skipping archive"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout or create atlas-history orphan branch
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf atlas-history
+          REMOTE="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$REMOTE" atlas-history >/dev/null 2>&1; then
+            git clone --depth 20 --branch atlas-history "$REMOTE" atlas-history
+          else
+            mkdir atlas-history
+            cd atlas-history
+            git init
+            git checkout --orphan atlas-history
+            git commit --allow-empty -m "init atlas-history"
+            git remote add origin "$REMOTE"
+          fi
+
+      - name: Archive run onto atlas-history
+        if: steps.gate.outputs.skip != 'true'
+        id: archive
+        run: |
+          set -euo pipefail
+          node repo/mockifyer-web/scripts/archive-atlas-history.mjs \
+            --package atlas-report/wanderweird \
+            --source atlas-report \
+            --history-dir atlas-history \
+            --run-id "${{ github.run_id }}" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          MSG=$(node -e "const r=require('./atlas-history/.archive-result.json'); process.stdout.write(r.commitMessage)")
+          echo "commit_message<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$MSG" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+          rm -f atlas-history/.archive-result.json
+          echo "$MSG"
+
+      - name: Commit and push atlas-history
+        if: steps.gate.outputs.skip != 'true'
+        working-directory: atlas-history
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_MESSAGE: ${{ steps.archive.outputs.commit_message }}
+        run: |
+          set -euo pipefail
+          git add -A
+          if git diff --cached --quiet; then
+            echo "ℹ Nothing to commit"
+            exit 0
+          fi
+          git commit -m "${COMMIT_MESSAGE:-atlas history update}"
+          for i in 1 2 3 4; do
+            if git push -u origin HEAD:atlas-history; then
+              echo "✓ Pushed atlas-history"
+              echo "## Atlas history" >> "$GITHUB_STEP_SUMMARY"
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+              echo "- Branch: \`atlas-history\`" >> "$GITHUB_STEP_SUMMARY"
+              echo "- ${COMMIT_MESSAGE}" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Push failed (attempt $i) — rebase and retry"
+            git pull --rebase origin atlas-history || true
+            sleep $((i * 4))
+          done
+          echo "✗ Failed to push atlas-history after retries"
+          exit 1

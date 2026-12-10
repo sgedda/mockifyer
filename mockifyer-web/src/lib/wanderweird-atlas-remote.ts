@@ -2,22 +2,34 @@
  * Serve /atlas/wanderweird/* from the latest scrubbed GitHub Pages package,
  * with an in-memory cache and filesystem fallback to the committed copy.
  *
- * Pages URL (published by e2e/drift deploy-pages after prepare-public-wanderweird-atlas):
- *   https://sgedda.github.io/mockifyer/atlas/wanderweird/
+ * Archived runs and the history index come from the orphan `atlas-history`
+ * branch (raw.githubusercontent.com), gunzipping `.gz` objects on the fly.
  *
- * Failed/empty remote refreshes never replace a good cache or the committed fallback.
+ * Why raw git instead of publishing every run on Pages?
+ * - Pages stays a thin "latest" package (~1 MB) for fast deploy-pages.
+ * - Keep-all archives (~0.17 MiB gzip / night ≈ 60 MiB/year) live on
+ *   atlas-history where `git log -p` / compare work.
+ * - mockifyer.dev already uses fetch+cache; Express sets content types.
+ *
+ * Pages URL (latest):
+ *   https://sgedda.github.io/mockifyer/atlas/wanderweird/
+ * History branch (archives):
+ *   https://raw.githubusercontent.com/sgedda/mockifyer/atlas-history/wanderweird/
  */
 
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 import type { NextFunction, Request, Response } from 'express';
 
 const DEFAULT_REMOTE_BASE = 'https://sgedda.github.io/mockifyer/atlas/wanderweird';
+const DEFAULT_HISTORY_BASE =
+  'https://raw.githubusercontent.com/sgedda/mockifyer/atlas-history/wanderweird';
 const CACHE_TTL_MS = 30 * 60 * 1000; // ~30 minutes — within the "about an hour" SLA
 const FETCH_TIMEOUT_MS = 12_000;
 const WRAPPER_MARKER = 'atlas-origin-banner';
 
-/** Files fetched from Pages when refreshing the cache. */
+/** Files fetched from Pages when refreshing the latest package cache. */
 const REMOTE_FILES = [
   'index.html',
   'atlas.html',
@@ -26,6 +38,11 @@ const REMOTE_FILES = [
   'snapshot.json',
   'latest-diff.json',
   'changelog.json',
+  'requests.json',
+  'history.html',
+  'atlas-history-app.js',
+  'review.html',
+  'atlas-review-app.js',
   'preview.jpg',
   'README.md',
 ] as const;
@@ -44,9 +61,16 @@ interface AtlasCache {
   source: 'remote' | 'fallback';
 }
 
+interface HistoryFileCache {
+  body: Buffer;
+  contentType: string;
+  fetchedAt: number;
+}
+
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.md': 'text/markdown; charset=utf-8',
@@ -73,6 +97,22 @@ export function resolveWanderweirdAtlasRemoteBase(
   // Production Railway (and similar) should pull from Pages; local/test stay on disk.
   if (env.NODE_ENV === 'production' || env.WANDERWEIRD_ATLAS_REMOTE === '1') {
     return DEFAULT_REMOTE_BASE;
+  }
+  return null;
+}
+
+export function resolveWanderweirdAtlasHistoryBase(
+  env: NodeJS.ProcessEnv = process.env
+): string | null {
+  const explicit = env.WANDERWEIRD_ATLAS_HISTORY_URL?.trim();
+  if (explicit === '' || explicit === 'off' || explicit === 'false') {
+    return null;
+  }
+  if (explicit) {
+    return explicit.replace(/\/$/, '');
+  }
+  if (env.NODE_ENV === 'production' || env.WANDERWEIRD_ATLAS_REMOTE === '1') {
+    return DEFAULT_HISTORY_BASE;
   }
   return null;
 }
@@ -149,34 +189,86 @@ function loadFallbackFiles(fallbackDir: string): AtlasCache {
   };
 }
 
-async function fetchRemoteFile(
-  baseUrl: string,
-  fileName: RemoteFileName,
+async function fetchRemoteBytes(
+  url: string,
   fetchImpl: typeof fetch
-): Promise<CachedFile | null> {
+): Promise<Buffer | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const response = await fetchImpl(`${baseUrl}/${fileName}`, {
+    const response = await fetchImpl(url, {
       signal: controller.signal,
       headers: { Accept: '*/*' },
     });
     if (response.status === 404) return null;
     if (!response.ok) {
-      throw new Error(`GET ${fileName} → ${response.status}`);
+      throw new Error(`GET ${url} → ${response.status}`);
     }
-    const arrayBuffer = await response.arrayBuffer();
-    return {
-      body: Buffer.from(arrayBuffer),
-      contentType: contentTypeFor(fileName),
-    };
+    return Buffer.from(await response.arrayBuffer());
   } finally {
     clearTimeout(timer);
   }
 }
 
+async function fetchRemoteFile(
+  baseUrl: string,
+  fileName: RemoteFileName,
+  fetchImpl: typeof fetch
+): Promise<CachedFile | null> {
+  const body = await fetchRemoteBytes(`${baseUrl}/${fileName}`, fetchImpl);
+  if (!body) return null;
+  return {
+    body,
+    contentType: contentTypeFor(fileName),
+  };
+}
+
+/**
+ * Try logical name, then `.gz` sibling (history branch stores large files gzipped).
+ */
+export async function fetchHistoryLogicalFile(
+  historyBase: string,
+  relativePath: string,
+  fetchImpl: typeof fetch
+): Promise<CachedFile | null> {
+  const plain = await fetchRemoteBytes(`${historyBase}/${relativePath}`, fetchImpl);
+  if (plain) {
+    return { body: plain, contentType: contentTypeFor(relativePath) };
+  }
+  const gz = await fetchRemoteBytes(`${historyBase}/${relativePath}.gz`, fetchImpl);
+  if (!gz) return null;
+  return {
+    body: zlib.gunzipSync(gz),
+    contentType: contentTypeFor(relativePath),
+  };
+}
+
+/**
+ * Read a logical file from a local atlas-history checkout (tests / offline).
+ */
+export function readHistoryLogicalFileFromDisk(
+  historyRoot: string,
+  relativePath: string
+): CachedFile | null {
+  const plain = path.join(historyRoot, relativePath);
+  const gz = `${plain}.gz`;
+  if (fs.existsSync(plain) && fs.statSync(plain).isFile()) {
+    return { body: fs.readFileSync(plain), contentType: contentTypeFor(relativePath) };
+  }
+  if (fs.existsSync(gz) && fs.statSync(gz).isFile()) {
+    return {
+      body: zlib.gunzipSync(fs.readFileSync(gz)),
+      contentType: contentTypeFor(relativePath),
+    };
+  }
+  return null;
+}
+
 export interface WanderweirdAtlasRemoteOptions {
   remoteBase?: string | null;
+  historyBase?: string | null;
+  /** Local atlas-history/wanderweird checkout for tests / offline. */
+  historyDir?: string | null;
   fallbackDir?: string;
   cacheTtlMs?: number;
   fetchImpl?: typeof fetch;
@@ -195,6 +287,11 @@ export function createWanderweirdAtlasRemoteMiddleware(
     options.remoteBase === undefined
       ? resolveWanderweirdAtlasRemoteBase()
       : options.remoteBase;
+  const historyBase =
+    options.historyBase === undefined
+      ? resolveWanderweirdAtlasHistoryBase()
+      : options.historyBase;
+  const historyDir = options.historyDir ?? null;
   const fallbackDir = options.fallbackDir ?? getFallbackDir();
   const cacheTtlMs = options.cacheTtlMs ?? CACHE_TTL_MS;
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -202,6 +299,7 @@ export function createWanderweirdAtlasRemoteMiddleware(
 
   let cache: AtlasCache = loadFallbackFiles(fallbackDir);
   let refreshPromise: Promise<void> | null = null;
+  const historyCache = new Map<string, HistoryFileCache>();
 
   async function refreshFromRemote(): Promise<void> {
     if (!remoteBase) return;
@@ -217,6 +315,11 @@ export function createWanderweirdAtlasRemoteMiddleware(
       'snapshot.json',
       'latest-diff.json',
       'changelog.json',
+      'requests.json',
+      'history.html',
+      'atlas-history-app.js',
+      'review.html',
+      'atlas-review-app.js',
     ] as const) {
       if (!files.has(optional) && cache.files.has(optional)) {
         files.set(optional, cache.files.get(optional)!);
@@ -247,6 +350,23 @@ export function createWanderweirdAtlasRemoteMiddleware(
       });
   }
 
+  async function loadHistoryFile(relativePath: string): Promise<CachedFile | null> {
+    const cached = historyCache.get(relativePath);
+    if (cached && now() - cached.fetchedAt < cacheTtlMs) {
+      return { body: cached.body, contentType: cached.contentType };
+    }
+    let file: CachedFile | null = null;
+    if (historyDir) {
+      file = readHistoryLogicalFileFromDisk(historyDir, relativePath);
+    } else if (historyBase) {
+      file = await fetchHistoryLogicalFile(historyBase, relativePath, fetchImpl);
+    }
+    if (file) {
+      historyCache.set(relativePath, { ...file, fetchedAt: now() });
+    }
+    return file;
+  }
+
   // Kick an initial refresh in production without blocking listen().
   scheduleRefresh();
 
@@ -263,15 +383,81 @@ export function createWanderweirdAtlasRemoteMiddleware(
     scheduleRefresh();
 
     let rel = decodeURIComponent(match[1] || '');
-    if (rel === '' || rel.endsWith('/')) {
+    if (rel === '' || rel === '/') {
       rel = 'index.html';
+    } else if (rel.endsWith('/')) {
+      rel = `${rel}index.html`;
     }
+
     // Path traversal guard
     if (rel.includes('..') || path.isAbsolute(rel)) {
       return res.status(400).send('Invalid path');
     }
 
-    const fileName = rel.split('/')[0] ?? '';
+    // History index proxy
+    if (rel === 'history/index.json' || rel === 'history.json') {
+      void (async () => {
+        try {
+          const file = await loadHistoryFile('index.json');
+          if (!file) {
+            res.status(404).json({ error: 'Atlas history index not available yet' });
+            return;
+          }
+          res.setHeader('Content-Type', file.contentType);
+          res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+          res.setHeader('X-Wanderweird-Atlas-Source', historyDir ? 'history-disk' : 'history-remote');
+          if (req.method === 'HEAD') {
+            res.status(200).end();
+            return;
+          }
+          res.status(200).send(file.body);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          console.warn(`[wanderweird-atlas] history index failed: ${message}`);
+          res.status(502).json({ error: 'Failed to load atlas history index' });
+        }
+      })();
+      return;
+    }
+
+    // Archived run: /runs/<id>/ or /runs/<id>/<file>
+    const runMatch = rel.match(/^runs\/([^/]+)\/(.+)$/);
+    if (runMatch) {
+      const runId = runMatch[1];
+      const fileName = runMatch[2];
+      if (!runId || !fileName || fileName.includes('/')) {
+        return res.status(400).send('Invalid archived path');
+      }
+      void (async () => {
+        try {
+          const file = await loadHistoryFile(`runs/${runId}/${fileName}`);
+          if (!file) {
+            res.status(404).send('Archived Atlas run file not found');
+            return;
+          }
+          res.setHeader('Content-Type', file.contentType);
+          res.setHeader('Cache-Control', 'public, max-age=300');
+          res.setHeader('X-Wanderweird-Atlas-Source', historyDir ? 'history-disk' : 'history-remote');
+          if (req.method === 'HEAD') {
+            res.status(200).end();
+            return;
+          }
+          res.status(200).send(file.body);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          console.warn(`[wanderweird-atlas] archived run fetch failed: ${message}`);
+          res.status(502).send('Failed to load archived Atlas run');
+        }
+      })();
+      return;
+    }
+
+    // Latest package files (single path segment only)
+    if (rel.includes('/')) {
+      return next();
+    }
+
+    const fileName = rel;
     const cached = cache.files.get(fileName);
     if (!cached) {
       // Fall through to express.static / 404 for unexpected names.

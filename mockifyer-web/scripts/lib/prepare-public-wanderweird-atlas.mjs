@@ -14,6 +14,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import {
   ATLAS_DIFF_PANEL_STYLES,
   CHANGELOG_HISTORY_LIMIT,
@@ -23,12 +24,22 @@ import {
   renderAtlasChangesPanelHtml,
   summarizeAtlasDiff,
 } from './atlas-run-diff.mjs';
+import { buildExchangeSnapshot, serializeExchangeSnapshot } from './atlas-exchange.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ASSETS_DIR = path.join(__dirname, '../assets');
 
 export const WRAPPER_MARKER = 'atlas-origin-banner';
 export const DEST_INTERACTIVE = 'atlas.html';
 export const REQUIRED_SOURCE_FILES = ['index.html', 'bodies-search.json'];
 export const OPTIONAL_OMIT = ['atlas.har', 'atlas-events.json'];
 export const PUBLIC_DIFF_FILES = ['snapshot.json', 'latest-diff.json', 'changelog.json'];
+export const HISTORY_UI_FILES = [
+  ['atlas-history.html', 'history.html'],
+  ['atlas-history-app.js', 'atlas-history-app.js'],
+  ['atlas-review.html', 'review.html'],
+  ['atlas-review-app.js', 'atlas-review-app.js'],
+];
 
 /**
  * @param {string} html
@@ -354,6 +365,30 @@ export function preparePublicWanderweirdAtlas(options) {
   fs.writeFileSync(path.join(destDir, 'latest-diff.json'), `${JSON.stringify(diff, null, 2)}\n`);
   fs.writeFileSync(path.join(destDir, 'changelog.json'), `${JSON.stringify(changelog, null, 2)}\n`);
 
+  // Exchange snapshot for the review UI (also archived on atlas-history).
+  let bodiesSearch = {};
+  try {
+    bodiesSearch = JSON.parse(fs.readFileSync(path.join(destDir, 'bodies-search.json'), 'utf8'));
+  } catch {
+    bodiesSearch = {};
+  }
+  const exchange = buildExchangeSnapshot({
+    html,
+    events: eventsFromFile || undefined,
+    bodiesSearch,
+    runId,
+    runUrl,
+    generatedAt: syncedAt,
+  });
+  fs.writeFileSync(path.join(destDir, 'requests.json'), serializeExchangeSnapshot(exchange));
+
+  for (const [srcName, destName] of HISTORY_UI_FILES) {
+    const src = path.join(ASSETS_DIR, srcName);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, path.join(destDir, destName));
+    }
+  }
+
   if (writeWrapper) {
     fs.writeFileSync(
       path.join(destDir, 'index.html'),
@@ -408,13 +443,17 @@ export function preparePublicWanderweirdAtlas(options) {
         entries: changelog.length,
         retain: CHANGELOG_HISTORY_LIMIT,
       },
+      'requests.json': { bytes: fs.statSync(path.join(destDir, 'requests.json')).size },
+      'history.html': { note: 'run history UI (index from atlas-history branch)' },
+      'review.html': { note: 'request/response review UI' },
       'preview.jpg': fs.existsSync(previewPath) ? { bytes: fs.statSync(previewPath).size } : null,
     },
     omitted: OPTIONAL_OMIT,
     omitReason:
-      'Hop events are embedded in atlas.html; HAR is unused by the interactive page. Keeps the static asset small. Snapshot/diff JSON replace raw events for run-to-run compare.',
+      'Hop events are embedded in atlas.html; HAR is unused by the interactive page. Keeps the static asset small. Snapshot/diff JSON replace raw events for run-to-run compare. Full run archives live on the atlas-history branch.',
+    historyBranch: 'atlas-history',
   };
   fs.writeFileSync(path.join(destDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
-  return { stats, overview, manifest, snapshot, diff, changelog };
+  return { stats, overview, manifest, snapshot, diff, changelog, exchange };
 }

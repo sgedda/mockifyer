@@ -5,9 +5,11 @@
  * atlas-vs-atlas helper in mockifyer-core (drift/ compares mocks to live APIs), so
  * this module owns the run-to-run comparison used by prepare-public-wanderweird-atlas.
  *
- * Snapshots and changelog history are published to GitHub Pages beside the Atlas
- * (not committed to git).
+ * Latest snapshot/diff/changelog stay on GitHub Pages beside the Atlas (not on main).
+ * Full run history + deterministic snapshots live on the orphan `atlas-history` branch.
  */
+
+import { sortKeysDeep, stableStringify } from './stable-json.mjs';
 
 /** Max changelog entries retained on Pages. */
 export const CHANGELOG_HISTORY_LIMIT = 14;
@@ -450,6 +452,25 @@ function snapshotMeta(snap) {
 }
 
 /**
+ * Strip volatile run metadata for deterministic git diffs / content hashing.
+ * @param {object} snapshot
+ */
+export function toDeterministicSnapshotContent(snapshot) {
+  const clone = JSON.parse(JSON.stringify(snapshot));
+  delete clone.generatedAt;
+  delete clone.runId;
+  delete clone.runUrl;
+  return sortKeysDeep(clone);
+}
+
+/**
+ * @param {object} snapshot
+ */
+export function serializeDeterministicSnapshot(snapshot) {
+  return stableStringify(toDeterministicSnapshotContent(snapshot));
+}
+
+/**
  * One-line summary for changelog list.
  * @param {ReturnType<typeof diffAtlasRunSnapshots>} diff
  */
@@ -631,9 +652,16 @@ export function renderAtlasChangesPanelHtml(options) {
     })
     .join('');
 
-  const historyBlock = historyItems
+  const historyItemsList = historyItems
     ? `<details class="atlas-diff-history"><summary>Recent changes (last ${CHANGELOG_HISTORY_LIMIT})</summary><ol>${historyItems}</ol></details>`
     : '';
+
+  const nav = `
+    <p class="atlas-diff-nav">
+      <a href="/atlas/wanderweird/history.html">Browse run history</a>
+      <span class="sep">·</span>
+      <a href="/atlas/wanderweird/review.html">Request / response review</a>
+    </p>`;
 
   return `
 <section class="atlas-diff-panel" id="atlas-run-diff" aria-label="Changes since previous Atlas run">
@@ -641,7 +669,8 @@ export function renderAtlasChangesPanelHtml(options) {
     <summary>Changes since ${escapeHtml(fromDate)}${fromLink}</summary>
     <div class="atlas-diff-body">
       ${body}
-      ${historyBlock}
+      ${nav}
+      ${historyItemsList}
     </div>
   </details>
 </section>`;
@@ -700,6 +729,8 @@ export const ATLAS_DIFF_PANEL_STYLES = `
     .atlas-diff-history ol { margin: 0.35rem 0 0; padding-left: 1.2rem; }
     .atlas-diff-history li { margin: 0.2rem 0; color: hsl(var(--muted-foreground)); }
     .atlas-diff-panel a { color: hsl(var(--primary)); }
+    .atlas-diff-nav { margin: 0.65rem 0 0; font-size: 0.75rem; }
+    .atlas-diff-nav .sep { margin: 0 0.35rem; opacity: 0.55; }
     @media (max-width: 720px) {
       .atlas-diff-panel > details > summary,
       .atlas-diff-body { padding-left: 1rem; padding-right: 1rem; }

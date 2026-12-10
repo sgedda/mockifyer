@@ -13,10 +13,14 @@ the WanderWeird demo (`observedRequests > 0`), not a code-only scan. Light mode 
 | `snapshot.json` | Scrubbed machine-readable endpoint/host/edge summary for this run |
 | `latest-diff.json` | Diff vs previous published snapshot |
 | `changelog.json` | Last 14 run diffs (newest first) |
+| `requests.json` | Scrubbed per-endpoint exchange snapshot (review UI) |
+| `history.html` | Run history list + snapshot compare |
+| `review.html` | Request/response review (code-review style) |
 | `preview.jpg` | Cropped overview + diagram for the home page |
 | `manifest.json` | Provenance + endpoint/request counts |
 
-Served at `/atlas/wanderweird/` on mockifyer-web.
+Served at `/atlas/wanderweird/` on mockifyer-web. Archived runs:
+`/atlas/wanderweird/runs/<YYYY-MM-DD>-<runId>/` (from the orphan `atlas-history` branch).
 
 ## How it stays up to date (automatic)
 
@@ -25,14 +29,20 @@ Served at `/atlas/wanderweird/` on mockifyer-web.
 3. CI loads the previous Pages `snapshot.json` / `changelog.json` (if any), runs
    `prepare-public-wanderweird-atlas.mjs`, and writes the public package under
    `e2e/atlas-report/wanderweird/` (wrapper with changes panel, `atlas.html`, snapshot,
-   latest-diff, changelog, manifest).
-4. `deploy-pages` publishes that folder to GitHub Pages at
+   latest-diff, changelog, requests, history/review UI, manifest).
+4. `deploy-pages` publishes the **latest** package to GitHub Pages at
    `https://sgedda.github.io/mockifyer/atlas/wanderweird/`.
-5. **mockifyer.dev** (Express) fetches that Pages package at runtime (~30 min cache) and
-   falls back to this committed directory if remote is empty, failed, or unscubbed.
+5. `archive-atlas-history` commits the exact scrubbed files (gzip for large assets) onto
+   the orphan **`atlas-history`** branch under `wanderweird/runs/<date>-<runId>/`, plus
+   deterministic `wanderweird/snapshot.json` and `wanderweird/index.json`. Identical
+   content is recorded as `unchanged` without duplicating files. Main’s git history stays
+   small (~0.13 MiB gzip/run ≈ **~50–60 MiB/year** compressed — under the 200 MiB budget).
+6. **mockifyer.dev** fetches latest from Pages (~30 min cache) and archives from
+   `raw.githubusercontent.com/.../atlas-history/...` (gunzip + content types). Falls back
+   to this committed directory if remote is empty, failed, or unscubbed.
 
 Failed or empty e2e runs never replace the last good Pages copy (deploy is skipped or the
-previous `/atlas/wanderweird/` is preserved). No nightly git commits of the ~1 MB HTML.
+previous `/atlas/wanderweird/` is preserved). No nightly commits of Atlas HTML onto `main`.
 
 Guide: `/guides/atlas-from-playwright`
 

@@ -2,11 +2,13 @@
  * Runtime WanderWeird Atlas remote cache: validation + middleware fallback.
  */
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import express from 'express';
 import request from 'supertest';
 import {
   createWanderweirdAtlasRemoteMiddleware,
+  resolveWanderweirdAtlasHistoryBase,
   resolveWanderweirdAtlasRemoteBase,
   validateWanderweirdAtlasPackageForTests,
 } from '../lib/wanderweird-atlas-remote';
@@ -168,5 +170,60 @@ describe('createWanderweirdAtlasRemoteMiddleware', () => {
     expect(response.headers['x-wanderweird-atlas-source']).toBe('remote');
     expect(response.headers['x-wanderweird-atlas-synced-at']).toBe('2099-06-01T12:00:00.000Z');
     expect(response.text).toMatch(/9999 requests/i);
+  });
+
+  it('serves archived runs from a local history dir and gunzips atlas.html', async () => {
+    const historyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-hist-'));
+    const runDir = path.join(historyDir, 'runs', '2026-12-09-1');
+    fs.mkdirSync(runDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(historyDir, 'index.json'),
+      JSON.stringify({
+        version: 1,
+        scrubbed: true,
+        runs: [{ id: '2026-12-09-1', date: '2026-12-09', summary: 'sample' }],
+      })
+    );
+    fs.writeFileSync(
+      path.join(runDir, 'index.html'),
+      '<div id="atlas-archive-banner">archived</div><iframe src="./atlas.html"></iframe>'
+    );
+    const zlib = await import('zlib');
+    fs.writeFileSync(
+      path.join(runDir, 'atlas.html.gz'),
+      zlib.gzipSync(Buffer.from('<html>archived-atlas-body</html>'))
+    );
+
+    const app = express();
+    app.use(
+      createWanderweirdAtlasRemoteMiddleware({
+        remoteBase: null,
+        historyBase: null,
+        historyDir,
+        fallbackDir: FALLBACK_DIR,
+      })
+    );
+
+    const index = await request(app).get('/atlas/wanderweird/history/index.json');
+    expect(index.status).toBe(200);
+    expect(index.body.runs[0].id).toBe('2026-12-09-1');
+
+    const wrapper = await request(app).get('/atlas/wanderweird/runs/2026-12-09-1/');
+    expect(wrapper.status).toBe(200);
+    expect(wrapper.text).toMatch(/atlas-archive-banner/);
+
+    const atlas = await request(app).get('/atlas/wanderweird/runs/2026-12-09-1/atlas.html');
+    expect(atlas.status).toBe(200);
+    expect(atlas.text).toMatch(/archived-atlas-body/);
+    expect(atlas.headers['content-type']).toMatch(/text\/html/);
+  });
+});
+
+describe('resolveWanderweirdAtlasHistoryBase', () => {
+  it('defaults to raw atlas-history in production', () => {
+    expect(resolveWanderweirdAtlasHistoryBase({ NODE_ENV: 'production' })).toMatch(
+      /atlas-history\/wanderweird$/
+    );
+    expect(resolveWanderweirdAtlasHistoryBase({ WANDERWEIRD_ATLAS_HISTORY_URL: 'off' })).toBeNull();
   });
 });
