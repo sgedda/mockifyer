@@ -679,9 +679,10 @@ jobs:
 
   # Append keep-all run archives to the orphan atlas-history branch (not main).
   # Large files are gzip-compressed; mockifyer.dev fetches + gunzips them.
+  # Waits on video publish (always()) so test-videos.json can be merged when present.
   archive-atlas-history:
-    needs: e2e
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    needs: [e2e, publish-atlas-videos]
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -702,6 +703,13 @@ jobs:
           name: atlas-architecture
           path: atlas-report
 
+      - name: Download prepared test-videos manifest
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: atlas-test-videos
+          path: atlas-test-videos
+
       - name: Skip if no public package
         id: gate
         run: |
@@ -710,6 +718,10 @@ jobs:
             echo "No prepared wanderweird package — skipping archive"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -f atlas-test-videos/test-videos.json ]; then
+            cp atlas-test-videos/test-videos.json atlas-report/wanderweird/test-videos.json
+            echo "✓ Merged test-videos.json into public package for archive"
           fi
 
       - name: Checkout or create atlas-history orphan branch
@@ -780,3 +792,117 @@ jobs:
           done
           echo "✗ Failed to push atlas-history after retries"
           exit 1
+
+  # Publish Playwright videos as a prerelease (not git). Failed e2e can still
+  # publish videos for debugging; it never replaces the latest Atlas package.
+  publish-atlas-videos:
+    needs: e2e
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-videos-${{ github.run_id }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install ffmpeg + tesseract
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg tesseract-ocr
+
+      - name: Download Playwright results / videos
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: e2e-videos
+          path: e2e
+
+      - name: Download GUI videos artifact
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: e2e-gui-videos
+          path: e2e/gui-videos-artifact
+
+      - name: Download Atlas package (optional traffic link)
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: atlas-architecture
+          path: atlas-report
+
+      - name: Locate results.json
+        id: gate
+        run: |
+          if [ -f e2e/test-results/results.json ]; then
+            echo "results=e2e/test-results/results.json" >> "$GITHUB_OUTPUT"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          elif [ -f e2e/results.json ]; then
+            echo "results=e2e/results.json" >> "$GITHUB_OUTPUT"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "No results.json — skipping video release"
+          fi
+
+      - name: Prepare scrubbed video assets
+        if: steps.gate.outputs.skip != 'true'
+        id: prep
+        env:
+          # Secret env values are scanned by name heuristics; values never printed.
+          FOOTBALL_API_KEY: ${{ secrets.FOOTBALL_API_KEY }}
+          WEATHER_API_KEY: ${{ secrets.WEATHER_API_KEY }}
+        run: |
+          set -euo pipefail
+          DATE=$(date -u +%F)
+          ATLAS_HTML=""
+          if [ -f atlas-report/wanderweird/atlas.html ]; then
+            ATLAS_HTML="--atlas-html atlas-report/wanderweird/atlas.html"
+          elif [ -f atlas-report/index.html ]; then
+            ATLAS_HTML="--atlas-html atlas-report/index.html"
+          fi
+          node mockifyer-web/scripts/publish-atlas-test-videos.mjs \
+            --results "${{ steps.gate.outputs.results }}" \
+            --out /tmp/atlas-video-assets \
+            --run-id "${{ github.run_id }}" \
+            --date "$DATE" \
+            $ATLAS_HTML
+          TAG="atlas-run-${DATE}-${{ github.run_id }}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          PUBLISHED=$(node -e "console.log(require('/tmp/atlas-video-assets/publish-summary.json').publishedVideos)")
+          echo "published=$PUBLISHED" >> "$GITHUB_OUTPUT"
+          MiB=$(node -e "console.log(require('/tmp/atlas-video-assets/publish-summary.json').projectedYearMiB)")
+          echo "year_mib=$MiB" >> "$GITHUB_OUTPUT"
+          cat /tmp/atlas-video-assets/publish-summary.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test-videos artifact for archive job
+        if: steps.gate.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-test-videos
+          path: /tmp/atlas-video-assets/test-videos.json
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Create prerelease with video assets
+        if: steps.gate.outputs.skip != 'true' && steps.prep.outputs.published != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.prep.outputs.tag }}"
+          gh release create "$TAG" /tmp/atlas-video-assets/* \
+            --repo "${{ github.repository }}" \
+            --prerelease \
+            --title "Atlas run videos ${TAG}" \
+            --notes "Playwright videos for WanderWeird Atlas run ${{ github.run_id }}. Scrubbed via ffmpeg frame OCR. Not a product release. Projected video growth ~${{ steps.prep.outputs.year_mib }} MiB/year at this run's size."
+          echo "Release: https://github.com/${{ github.repository }}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"

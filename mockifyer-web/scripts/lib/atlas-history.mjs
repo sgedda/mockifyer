@@ -28,6 +28,7 @@ import {
   toDeterministicExchangeContent,
 } from './atlas-exchange.mjs';
 import { stableStringify, stableStringifyCompact } from './stable-json.mjs';
+import { renderTestRunsPanelHtml, ATLAS_TEST_RUNS_STYLES } from './atlas-test-videos.mjs';
 
 /** Files copied verbatim into a run archive (may be gzipped). */
 export const ARCHIVE_PLAIN_FILES = ['index.html', 'manifest.json', 'snapshot.json'];
@@ -153,6 +154,25 @@ export function writeRunArchive(options) {
   const atlasHtml = fs.readFileSync(path.join(packageDir, 'atlas.html'));
   const bodies = fs.readFileSync(path.join(packageDir, 'bodies-search.json'));
   let wrapper = fs.readFileSync(path.join(packageDir, 'index.html'), 'utf8');
+
+  // Merge Test runs panel when test-videos.json was attached (from Release publish job).
+  const testVideosPath = path.join(packageDir, 'test-videos.json');
+  if (fs.existsSync(testVideosPath) && !wrapper.includes('atlas-test-runs')) {
+    try {
+      const manifest = JSON.parse(fs.readFileSync(testVideosPath, 'utf8'));
+      const panel = renderTestRunsPanelHtml({ manifest });
+      if (!wrapper.includes('atlas-tests-panel')) {
+        wrapper = wrapper.replace('</style>', `${ATLAS_TEST_RUNS_STYLES}\n  </style>`);
+      }
+      wrapper = wrapper.replace(
+        /(<div class="frame-wrap">)/,
+        `${panel}\n  $1`
+      );
+    } catch {
+      /* keep wrapper */
+    }
+  }
+
   if (injectBanner) {
     const date = (snapshot.generatedAt || '').slice(0, 10) || 'unknown';
     wrapper = injectArchivedRunBanner(wrapper, {
@@ -161,6 +181,10 @@ export function writeRunArchive(options) {
       runUrl: snapshot.runUrl,
       latestHref: '/atlas/wanderweird/',
     });
+  }
+
+  if (fs.existsSync(testVideosPath)) {
+    fs.copyFileSync(testVideosPath, path.join(archiveRunDir, 'test-videos.json'));
   }
 
   fs.writeFileSync(path.join(archiveRunDir, 'index.html'), wrapper, 'utf8');

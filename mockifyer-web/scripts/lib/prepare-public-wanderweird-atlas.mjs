@@ -25,6 +25,10 @@ import {
   summarizeAtlasDiff,
 } from './atlas-run-diff.mjs';
 import { buildExchangeSnapshot, serializeExchangeSnapshot } from './atlas-exchange.mjs';
+import {
+  ATLAS_TEST_RUNS_STYLES,
+  renderTestRunsPanelHtml,
+} from './atlas-test-videos.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS_DIR = path.join(__dirname, '../assets');
@@ -88,14 +92,23 @@ export function extractOverview(html) {
  *   runDate: string,
  *   runUrl?: string | null,
  *   changesPanelHtml?: string,
+ *   testRunsPanelHtml?: string,
  * }} opts
  */
 export function buildProvenanceWrapperHtml(opts) {
-  const { totalRequests, observedEndpoints, runDate, runUrl, changesPanelHtml = '' } = opts;
+  const {
+    totalRequests,
+    observedEndpoints,
+    runDate,
+    runUrl,
+    changesPanelHtml = '',
+    testRunsPanelHtml = '',
+  } = opts;
   const runLink = runUrl
     ? `<a class="primary" href="${escapeHtml(runUrl)}" rel="noopener noreferrer">CI run →</a>`
     : '';
-  const frameOffset = changesPanelHtml ? '7.5rem' : '2.75rem';
+  const extraPanels = Boolean(changesPanelHtml || testRunsPanelHtml);
+  const frameOffset = extraPanels ? '7.5rem' : '2.75rem';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -201,10 +214,11 @@ export function buildProvenanceWrapperHtml(opts) {
       display: block;
     }
     ${ATLAS_DIFF_PANEL_STYLES}
+    ${ATLAS_TEST_RUNS_STYLES}
     @media (max-width: 720px) {
       .banner { padding: 0.55rem 1rem; }
       .banner-inner { align-items: flex-start; }
-      .frame-wrap { height: calc(100% - ${changesPanelHtml ? '9.5rem' : '4.25rem'}); }
+      .frame-wrap { height: calc(100% - ${extraPanels ? '9.5rem' : '4.25rem'}); }
     }
   </style>
 </head>
@@ -225,6 +239,7 @@ export function buildProvenanceWrapperHtml(opts) {
     </div>
   </header>
   ${changesPanelHtml}
+  ${testRunsPanelHtml}
   <div class="frame-wrap">
     <iframe
       title="Interactive WanderWeird Atlas"
@@ -270,6 +285,7 @@ function escapeHtml(value) {
  * @param {string | null} [options.previousDir] - dir with prior snapshot.json + changelog.json (from Pages)
  * @param {object | null} [options.previousSnapshot]
  * @param {unknown[] | null} [options.previousChangelog]
+ * @param {object | null} [options.testVideosManifest]
  * @returns {{ stats: { observedEndpoints: number, totalRequests: number }, overview: Record<string, unknown> | null, manifest: Record<string, unknown>, snapshot: object, diff: object, changelog: unknown[] }}
  */
 export function preparePublicWanderweirdAtlas(options) {
@@ -284,6 +300,7 @@ export function preparePublicWanderweirdAtlas(options) {
     previousDir = null,
     previousSnapshot: previousSnapshotOpt = null,
     previousChangelog: previousChangelogOpt = null,
+    testVideosManifest = null,
   } = options;
 
   for (const name of REQUIRED_SOURCE_FILES) {
@@ -351,6 +368,9 @@ export function preparePublicWanderweirdAtlas(options) {
   );
 
   const changesPanelHtml = renderAtlasChangesPanelHtml({ diff, changelog });
+  const testRunsPanelHtml = testVideosManifest
+    ? renderTestRunsPanelHtml({ manifest: testVideosManifest })
+    : '';
 
   fs.mkdirSync(destDir, { recursive: true });
   fs.copyFileSync(path.join(sourceDir, 'index.html'), path.join(destDir, DEST_INTERACTIVE));
@@ -381,6 +401,12 @@ export function preparePublicWanderweirdAtlas(options) {
     generatedAt: syncedAt,
   });
   fs.writeFileSync(path.join(destDir, 'requests.json'), serializeExchangeSnapshot(exchange));
+  if (testVideosManifest) {
+    fs.writeFileSync(
+      path.join(destDir, 'test-videos.json'),
+      `${JSON.stringify(testVideosManifest, null, 2)}\n`
+    );
+  }
 
   for (const [srcName, destName] of HISTORY_UI_FILES) {
     const src = path.join(ASSETS_DIR, srcName);
@@ -398,6 +424,7 @@ export function preparePublicWanderweirdAtlas(options) {
         runDate,
         runUrl,
         changesPanelHtml,
+        testRunsPanelHtml,
       }),
       'utf8'
     );
