@@ -122,12 +122,21 @@ export function getFallbackDir(env: NodeJS.ProcessEnv = process.env): string {
   if (env.WANDERWEIRD_ATLAS_FALLBACK_DIR) {
     return path.resolve(env.WANDERWEIRD_ATLAS_FALLBACK_DIR);
   }
-  // dist/lib → ../public/atlas/wanderweird (built layout) or src/lib → ../../frontend/public/...
-  const fromDist = path.join(__dirname, '../public/atlas/wanderweird');
-  if (fs.existsSync(path.join(fromDist, 'index.html'))) {
-    return fromDist;
+  // Prefer candidates that exist. From dist/lib, repo public/ is ../../public
+  // (same tree express.static uses from dist/index.js via ../public).
+  const candidates = [
+    path.join(__dirname, '../../public/atlas/wanderweird'), // dist/lib → public/
+    path.join(__dirname, '../public/atlas/wanderweird'), // accidental dist/public/
+    path.join(process.cwd(), 'public/atlas/wanderweird'),
+    path.join(__dirname, '../../frontend/public/atlas/wanderweird'), // src/lib or monorepo
+    path.join(__dirname, '../../../frontend/public/atlas/wanderweird'),
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'index.html')) && fs.existsSync(path.join(dir, 'atlas.html'))) {
+      return dir;
+    }
   }
-  return path.join(__dirname, '../../frontend/public/atlas/wanderweird');
+  return candidates[0];
 }
 
 function assertUsablePackage(files: Map<string, CachedFile>): string | null {
@@ -298,7 +307,21 @@ export function createWanderweirdAtlasRemoteMiddleware(
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? Date.now;
 
-  let cache: AtlasCache = loadFallbackFiles(fallbackDir);
+  let cache: AtlasCache;
+  try {
+    cache = loadFallbackFiles(fallbackDir);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(
+      `[wanderweird-atlas] fallback package missing under ${fallbackDir} (${message}); serving empty until remote refresh`
+    );
+    cache = {
+      files: new Map(),
+      syncedAt: null,
+      fetchedAt: 0,
+      source: 'fallback',
+    };
+  }
   let refreshPromise: Promise<void> | null = null;
   const historyCache = new Map<string, HistoryFileCache>();
 

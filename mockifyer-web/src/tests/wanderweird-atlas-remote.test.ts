@@ -227,3 +227,23 @@ describe('resolveWanderweirdAtlasHistoryBase', () => {
     expect(resolveWanderweirdAtlasHistoryBase({ WANDERWEIRD_ATLAS_HISTORY_URL: 'off' })).toBeNull();
   });
 });
+
+describe('createWanderweirdAtlasRemoteMiddleware resilience', () => {
+  it('does not throw when fallback dir is missing (keeps /health alive)', async () => {
+    const missing = path.join(os.tmpdir(), `ww-missing-${Date.now()}`);
+    const app = express();
+    expect(() =>
+      app.use(
+        createWanderweirdAtlasRemoteMiddleware({
+          remoteBase: null,
+          historyBase: null,
+          fallbackDir: missing,
+        })
+      )
+    ).not.toThrow();
+    app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+    const health = await request(app).get('/health');
+    expect(health.status).toBe(200);
+    expect(health.body.status).toBe('ok');
+  });
+});
