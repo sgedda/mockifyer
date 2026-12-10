@@ -1,0 +1,945 @@
+{
+  "endpointsSeenInTests": {
+    "GET 127.0.0.1:4200/api/discover": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET 127.0.0.1:4202/passport/u-wanderer": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET 127.0.0.1:4202/trips": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET 127.0.0.1:4203/discover": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET 127.0.0.1:4204/navigation": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET 127.0.0.1:4205/navigation": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET 127.0.0.1:4400/umbraco/delivery/api/v2/content": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET api.adviceslip.com/advice": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET api.frankfurter.app/latest": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET api.open-meteo.com/v1/forecast": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET bored-api.appbrewery.com/random": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET www.apicountries.com/countries/name/greece": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET www.apicountries.com/countries/name/switzerland": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "GET www.apicountries.com/countries/name/united kingdom": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "POST 127.0.0.1:4200/graphql": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ],
+    "POST 127.0.0.1:4206/graphql": [
+      "t42-gui-tracing-walkthrough-network-trace-and-details-fo"
+    ]
+  },
+  "generatedAt": "2026-12-10T09:29:30.527Z",
+  "kind": "test-videos",
+  "releaseTag": "atlas-run-2026-12-10-48510409106",
+  "releaseUrl": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106",
+  "runId": "48510409106",
+  "scrubbed": true,
+  "tests": [
+    {
+      "describe": "dashboard: listing",
+      "durationMs": 30,
+      "file": "dashboard.spec.ts",
+      "id": "t0-chromium-lists-the-demo-scenarios-with-the-base-scenario-",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "lists the demo scenarios with the base scenario active",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "dashboard: listing",
+      "durationMs": 13,
+      "file": "dashboard.spec.ts",
+      "id": "t1-chromium-lists-mocks-including-the-open-meteo-athens-fore",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "lists mocks, including the Open-Meteo Athens forecast, and returns its body",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "dashboard: listing",
+      "durationMs": 19,
+      "file": "dashboard.spec.ts",
+      "id": "t2-chromium-lists-the-demo-client-lane",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "lists the demo client lane",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "dashboard: listing",
+      "durationMs": 559,
+      "file": "dashboard.spec.ts",
+      "id": "t3-chromium-settings-ui-shows-the-client-lane-with-a-scenari",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "Settings UI shows the client lane with a scenario select",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": "01-video-video.webm",
+          "mp4Url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/01-video-video.mp4",
+          "reason": null,
+          "role": "app",
+          "status": "published",
+          "url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/01-video-video.webm"
+        }
+      ]
+    },
+    {
+      "describe": "dashboard: listing",
+      "durationMs": 10,
+      "file": "dashboard.spec.ts",
+      "id": "t4-chromium-rejects-a-mock-put-with-no-updatable-fields-400",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "rejects a mock PUT with no updatable fields (400)",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "dates: overrides",
+      "durationMs": 7,
+      "file": "dates.spec.ts",
+      "id": "t5-chromium-scenario-fixeddate-is-stored-and-returned-as-the",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "scenario fixedDate is stored and returned as the current date",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "dates: overrides",
+      "durationMs": 3,
+      "file": "dates.spec.ts",
+      "id": "t6-chromium-invalid-fixeddate-is-rejected-with-400",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "invalid fixedDate is rejected with 400",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "dates: overrides",
+      "durationMs": 6,
+      "file": "dates.spec.ts",
+      "id": "t7-chromium-clearing-the-scenario-date-removes-the-override",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "clearing the scenario date removes the override",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "dates: overrides",
+      "durationMs": 9,
+      "file": "dates.spec.ts",
+      "id": "t8-chromium-client-lane-fixeddate-can-be-set-and-cleared",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "client lane fixedDate can be set and cleared",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "main dashboard build",
+      "durationMs": 14,
+      "file": "main-features.spec.ts",
+      "id": "t9-chromium-main-dashboard-url-serves-476-statusoverride-and",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "MAIN_DASHBOARD_URL serves #476 (statusOverride) and #477 (explain-value)",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "main: status/delay overrides (#476)",
+      "durationMs": 12,
+      "file": "main-features.spec.ts",
+      "id": "t10-chromium-put-statusoverride-responsedelayms-is-stored-and",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "PUT statusOverride + responseDelayMs is stored and cleared with null",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "main: status/delay overrides (#476)",
+      "durationMs": 7,
+      "file": "main-features.spec.ts",
+      "id": "t11-chromium-invalid-values-are-rejected-with-400",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "invalid values are rejected with 400",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "main: status/delay overrides (#476)",
+      "durationMs": 325,
+      "file": "main-features.spec.ts",
+      "id": "t12-chromium-mcp-mockifyer-set-mock-behavior-sets-and-clears-",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "MCP mockifyer_set_mock_behavior sets and clears the override (no agent)",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "main: status/delay overrides (#476)",
+      "durationMs": 814,
+      "file": "main-features.spec.ts",
+      "id": "t13-chromium-proxy-runtime-returns-the-statusoverride-and-app",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "proxy runtime returns the statusOverride and applies the delay",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "main: explain-value (#477)",
+      "durationMs": 4,
+      "file": "main-features.spec.ts",
+      "id": "t14-chromium-missing-lookup-params-return-400",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "missing lookup params return 400",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "main: explain-value (#477)",
+      "durationMs": 10,
+      "file": "main-features.spec.ts",
+      "id": "t15-chromium-traces-a-value-to-its-mock-file-and-reports-a-fi",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "traces a value to its mock file and reports a field override",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "main: explain-value (#477)",
+      "durationMs": 305,
+      "file": "main-features.spec.ts",
+      "id": "t16-chromium-mcp-mockifyer-explain-value-answers-the-same-que",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "MCP mockifyer_explain_value answers the same question (no agent)",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "offline: wander-api down",
+      "durationMs": 125,
+      "file": "offline.spec.ts",
+      "id": "t17-chromium-gateway-answers-5xx-json-no-crash-when-wander-ap",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "gateway answers 5xx JSON (no crash) when wander-api is down and the hop is on live API",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "offline: wander-api down",
+      "durationMs": 14707,
+      "file": "offline.spec.ts",
+      "id": "t18-chromium-app-keeps-rendering-discover-from-saved-hop-mock",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "app keeps rendering Discover from saved hop mocks when wander-api is down",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": "02-video-video.webm",
+          "mp4Url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/02-video-video.mp4",
+          "reason": null,
+          "role": "app",
+          "status": "published",
+          "url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/02-video-video.webm"
+        }
+      ]
+    },
+    {
+      "describe": "overrides: dashboard edits reach the app",
+      "durationMs": 3209,
+      "file": "overrides.spec.ts",
+      "id": "t19-chromium-responsedata-edit-via-put-api-mocks-shows-in-the",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "responseData edit via PUT /api/mocks shows in the app",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": "03-video-video.webm",
+          "mp4Url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/03-video-video.mp4",
+          "reason": null,
+          "role": "app",
+          "status": "published",
+          "url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/03-video-video.webm"
+        }
+      ]
+    },
+    {
+      "describe": "overrides: dashboard edits reach the app",
+      "durationMs": 1891,
+      "file": "overrides.spec.ts",
+      "id": "t20-chromium-field-override-via-patch-field-overrides-shows-i",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "field override via PATCH field-overrides shows in the app, stored body unchanged",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": "04-video-video.webm",
+          "mp4Url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/04-video-video.mp4",
+          "reason": null,
+          "role": "app",
+          "status": "published",
+          "url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/04-video-video.webm"
+        }
+      ]
+    },
+    {
+      "describe": "overrides: dashboard edits reach the app",
+      "durationMs": 2508,
+      "file": "overrides.spec.ts",
+      "id": "t21-chromium-mcp-tool-mockifyer-set-field-overrides-no-agent-",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "MCP tool mockifyer_set_field_overrides (no agent) changes the app value",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": "05-video-video.webm",
+          "mp4Url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/05-video-video.mp4",
+          "reason": null,
+          "role": "app",
+          "status": "published",
+          "url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/05-video-video.webm"
+        }
+      ]
+    },
+    {
+      "describe": "scenarios: client lane vs global",
+      "durationMs": 4866,
+      "file": "scenarios.spec.ts",
+      "id": "t22-chromium-switching-the-lane-moves-the-app-heatwave-44-rai",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "switching the lane moves the app: heatwave 44 -> rainy-weekend 11 -> base 99",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": "06-video-video.webm",
+          "mp4Url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/06-video-video.mp4",
+          "reason": null,
+          "role": "app",
+          "status": "published",
+          "url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/06-video-video.webm"
+        }
+      ]
+    },
+    {
+      "describe": "scenarios: client lane vs global",
+      "durationMs": 1674,
+      "file": "scenarios.spec.ts",
+      "id": "t23-chromium-the-lane-wins-over-the-global-scenario-resolutio",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "the lane wins over the global scenario (resolutionSource lane_redis)",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": "07-video-video.webm",
+          "mp4Url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/07-video-video.mp4",
+          "reason": null,
+          "role": "app",
+          "status": "published",
+          "url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/07-video-video.webm"
+        }
+      ]
+    },
+    {
+      "describe": "scenarios: client lane vs global",
+      "durationMs": 7364,
+      "file": "scenarios.spec.ts",
+      "id": "t24-chromium-a-pinned-service-ignores-its-lane-resolutionsour",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "a pinned service ignores its lane (resolutionSource body_override)",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "scenarios: client lane vs global",
+      "durationMs": 424,
+      "file": "scenarios.spec.ts",
+      "id": "t25-chromium-strict-lane-default-the-header-picker-does-not-m",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "strict lane default: the header picker does not move a client with a clientId but no lane",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "scenarios: client lane vs global",
+      "durationMs": 205,
+      "file": "scenarios.spec.ts",
+      "id": "t26-chromium-header-picker-global-scenario-moves-a-client-wit",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "header picker (global scenario) moves a client without a lane when the lane global fallback is on",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "scenarios: create and clone",
+      "durationMs": 55,
+      "file": "scenarios.spec.ts",
+      "id": "t27-chromium-post-api-scenario-config-create-clones-mocks-res",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "POST /api/scenario-config/create clones mocks, resets them to live API, and switches global",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "scenarios: create and clone",
+      "durationMs": 11,
+      "file": "scenarios.spec.ts",
+      "id": "t28-chromium-use-saved-mock-sets-replaymode-stored-on-the-cop",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "\"Use saved mock\" sets replayMode stored on the copy only",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "scenarios: create and clone",
+      "durationMs": 8,
+      "file": "scenarios.spec.ts",
+      "id": "t29-chromium-deleting-the-scenario-removes-it",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "deleting the scenario removes it",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "trace: network log",
+      "durationMs": 1898,
+      "file": "trace.spec.ts",
+      "id": "t30-chromium-an-app-discover-load-logs-a-mock-hit-for-open-me",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "an app Discover load logs a mock-hit for Open-Meteo and an upstream hop for wander-api",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": "08-video-video.webm",
+          "mp4Url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/08-video-video.mp4",
+          "reason": null,
+          "role": "app",
+          "status": "published",
+          "url": "https://github.com/sgedda/mockifyer/releases/download/atlas-run-2026-12-10-48510409106/08-video-video.webm"
+        }
+      ]
+    },
+    {
+      "describe": "trace: network log",
+      "durationMs": 196,
+      "file": "trace.spec.ts",
+      "id": "t31-chromium-the-mock-hit-hop-links-to-its-parent-request-par",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "the mock-hit hop links to its parent request (parentRequestId)",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "trace: network log",
+      "durationMs": 952,
+      "file": "trace.spec.ts",
+      "id": "t32-chromium-mcp-mockifyer-list-network-events-returns-the-sa",
+      "outcome": "expected",
+      "project": "chromium",
+      "status": "passed",
+      "title": "MCP mockifyer_list_network_events returns the same traffic (no agent)",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": []
+    },
+    {
+      "describe": "Atlas architecture map GUI",
+      "durationMs": 56856,
+      "file": "dashboard-gui-atlas.spec.ts",
+      "id": "t33-gui-interactive-atlas-architecture-map-diagram-endpo",
+      "outcome": "expected",
+      "project": "gui",
+      "status": "passed",
+      "title": "interactive Atlas architecture map: diagram, endpoint row, and detail pane",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "app",
+          "status": "missing-check",
+          "url": null
+        },
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "dashboard",
+          "status": "missing-check",
+          "url": null
+        }
+      ]
+    },
+    {
+      "describe": "offline replay GUI: wander-api down",
+      "durationMs": 75704,
+      "file": "dashboard-gui-offline.spec.ts",
+      "id": "t34-gui-discover-still-renders-from-hop-mocks-while-wand",
+      "outcome": "expected",
+      "project": "gui",
+      "status": "passed",
+      "title": "Discover still renders from hop mocks while wander-api is stopped",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "app",
+          "status": "missing-check",
+          "url": null
+        },
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "dashboard",
+          "status": "missing-check",
+          "url": null
+        }
+      ]
+    },
+    {
+      "describe": "dashboard GUI from scratch",
+      "durationMs": 267320,
+      "file": "dashboard-gui-scratch.spec.ts",
+      "id": "t35-gui-from-scratch-mock-only-the-open-meteo-endpoint-t",
+      "outcome": "expected",
+      "project": "gui",
+      "status": "passed",
+      "title": "from scratch: mock only the Open-Meteo endpoint, then create and switch scenarios",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "app",
+          "status": "missing-check",
+          "url": null
+        },
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "dashboard",
+          "status": "missing-check",
+          "url": null
+        }
+      ]
+    },
+    {
+      "describe": "dashboard GUI drives the app",
+      "durationMs": 43749,
+      "file": "dashboard-gui.spec.ts",
+      "id": "t36-gui-mock-editor-saving-a-new-response-body-value-sho",
+      "outcome": "expected",
+      "project": "gui",
+      "status": "passed",
+      "title": "mock editor: saving a new response body value shows it in the app",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "app",
+          "status": "missing-check",
+          "url": null
+        },
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "dashboard",
+          "status": "missing-check",
+          "url": null
+        }
+      ]
+    },
+    {
+      "describe": "dashboard GUI drives the app",
+      "durationMs": 52015,
+      "file": "dashboard-gui.spec.ts",
+      "id": "t37-gui-overrides-page-a-field-override-shows-in-the-app",
+      "outcome": "expected",
+      "project": "gui",
+      "status": "passed",
+      "title": "overrides page: a field override shows in the app while the stored body keeps its value",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "app",
+          "status": "missing-check",
+          "url": null
+        },
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "dashboard",
+          "status": "missing-check",
+          "url": null
+        }
+      ]
+    },
+    {
+      "describe": "dashboard GUI drives the app",
+      "durationMs": 187788,
+      "file": "dashboard-gui.spec.ts",
+      "id": "t38-gui-mock-editor-response-delay-and-status-override-o",
+      "outcome": "expected",
+      "project": "gui",
+      "status": "passed",
+      "title": "mock editor: response delay and status override on the Open-Meteo endpoint only",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "app",
+          "status": "missing-check",
+          "url": null
+        },
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "dashboard",
+          "status": "missing-check",
+          "url": null
+        }
+      ]
+    },
+    {
+      "describe": "dashboard GUI drives the app",
+      "durationMs": 53128,
+      "file": "dashboard-gui.spec.ts",
+      "id": "t39-gui-settings-client-lane-heatwave-44-rainy-weekend-1",
+      "outcome": "expected",
+      "project": "gui",
+      "status": "passed",
+      "title": "Settings client lane: heatwave 44 -> rainy-weekend 11 -> base 99 in the app",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "app",
+          "status": "missing-check",
+          "url": null
+        },
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "dashboard",
+          "status": "missing-check",
+          "url": null
+        }
+      ]
+    },
+    {
+      "describe": "dashboard GUI drives the app",
+      "durationMs": 47264,
+      "file": "dashboard-gui.spec.ts",
+      "id": "t40-gui-header-scenario-picker-strict-lane-default-ignor",
+      "outcome": "expected",
+      "project": "gui",
+      "status": "passed",
+      "title": "header Scenario picker: strict lane default ignores it, the lane global fallback moves the app to heatwave 44",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "app",
+          "status": "missing-check",
+          "url": null
+        },
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "dashboard",
+          "status": "missing-check",
+          "url": null
+        }
+      ]
+    },
+    {
+      "describe": "dashboard GUI drives the app",
+      "durationMs": 66881,
+      "file": "dashboard-gui.spec.ts",
+      "id": "t41-gui-network-view-an-app-load-shows-the-open-meteo-mo",
+      "outcome": "expected",
+      "project": "gui",
+      "status": "passed",
+      "title": "Network view: an app load shows the Open-Meteo mock hit and the wander-api hop",
+      "traffic": {
+        "endpoints": [],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "app",
+          "status": "missing-check",
+          "url": null
+        },
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "dashboard",
+          "status": "missing-check",
+          "url": null
+        }
+      ]
+    },
+    {
+      "describe": "dashboard GUI drives the app",
+      "durationMs": 266758,
+      "file": "dashboard-gui.spec.ts",
+      "id": "t42-gui-tracing-walkthrough-network-trace-and-details-fo",
+      "outcome": "expected",
+      "project": "gui",
+      "status": "passed",
+      "title": "tracing walkthrough: Network trace and Details for a mock hit, a lane switch and a 503 fallback",
+      "traffic": {
+        "endpoints": [
+          "GET 127.0.0.1:4200/api/discover",
+          "GET 127.0.0.1:4202/passport/u-wanderer",
+          "GET 127.0.0.1:4202/trips",
+          "GET 127.0.0.1:4203/discover",
+          "GET 127.0.0.1:4204/navigation",
+          "GET 127.0.0.1:4205/navigation",
+          "GET 127.0.0.1:4400/umbraco/delivery/api/v2/content",
+          "GET api.adviceslip.com/advice",
+          "GET api.frankfurter.app/latest",
+          "GET api.open-meteo.com/v1/forecast",
+          "GET bored-api.appbrewery.com/random",
+          "GET www.apicountries.com/countries/name/greece",
+          "GET www.apicountries.com/countries/name/switzerland",
+          "GET www.apicountries.com/countries/name/united kingdom",
+          "POST 127.0.0.1:4200/graphql",
+          "POST 127.0.0.1:4206/graphql"
+        ],
+        "quality": "approximate"
+      },
+      "videos": [
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "app",
+          "status": "missing-check",
+          "url": null
+        },
+        {
+          "assetName": null,
+          "reason": "scrub check not run",
+          "role": "dashboard",
+          "status": "missing-check",
+          "url": null
+        }
+      ]
+    }
+  ],
+  "version": 1
+}
