@@ -1,6 +1,6 @@
 {
   "counts": {
-    "avgResponseTime": 261,
+    "avgResponseTime": 275,
     "edges": 14,
     "errorRate": 0.12,
     "hosts": 11,
@@ -89,7 +89,7 @@
       "key": "GET 127.0.0.1:4200/api/discover",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 513,
+      "p50Ms": 525,
       "path": "/api/discover",
       "requestShape": null,
       "responseShape": {
@@ -155,7 +155,7 @@
       "key": "GET 127.0.0.1:4202/passport/u-wanderer",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 11,
+      "p50Ms": 29,
       "path": "/passport/u-wanderer",
       "requestShape": null,
       "responseShape": {
@@ -179,7 +179,7 @@
       "key": "GET 127.0.0.1:4202/trips",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 3,
+      "p50Ms": 9,
       "path": "/trips",
       "requestShape": null,
       "responseShape": {
@@ -199,14 +199,15 @@
           "trips[].packingList[].label": "string",
           "trips[].packingList[].packed": "boolean",
           "trips[].stampEarned": "boolean",
-          "trips[].startDate": "string",
+          "trips[].startsAt": "string",
           "trips[].status": "string",
           "trips[].title": "string",
           "trips[].updatedAt": "string",
           "trips[].userId": "string",
-          "trips[].vibe": "string"
+          "trips[].vibe": "string",
+          "trips[].weatherHint": "string"
         },
-        "hash": "050c894f349e3327"
+        "hash": "c707fba5af943512"
       },
       "statusMix": {
         "200": 2
@@ -219,7 +220,7 @@
       "key": "GET 127.0.0.1:4203/discover",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 454,
+      "p50Ms": 458,
       "path": "/discover",
       "requestShape": null,
       "responseShape": {
@@ -285,7 +286,7 @@
       "key": "GET 127.0.0.1:4204/navigation",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 31,
+      "p50Ms": 36,
       "path": "/navigation",
       "requestShape": null,
       "responseShape": {
@@ -305,7 +306,7 @@
       "key": "GET 127.0.0.1:4205/navigation",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 542,
+      "p50Ms": 554,
       "path": "/navigation",
       "requestShape": null,
       "responseShape": {
@@ -325,7 +326,7 @@
       "key": "GET 127.0.0.1:4400/umbraco/delivery/api/v2/content",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 3,
+      "p50Ms": 6,
       "path": "/umbraco/delivery/api/v2/content",
       "requestShape": null,
       "responseShape": null,
@@ -340,7 +341,7 @@
       "key": "GET api.adviceslip.com/advice",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 425,
+      "p50Ms": 430,
       "path": "/advice",
       "requestShape": null,
       "responseShape": {
@@ -377,7 +378,7 @@
       "key": "GET bored-api.appbrewery.com/random",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 134,
+      "p50Ms": 151,
       "path": "/random",
       "requestShape": null,
       "responseShape": {
@@ -405,7 +406,7 @@
       "key": "GET www.apicountries.com/countries/name/{country}",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 271,
+      "p50Ms": 290,
       "path": "/countries/name/{country}",
       "requestShape": null,
       "responseShape": {
@@ -467,6 +468,7 @@
           "travelerDashboard.nextTrip.id",
           "travelerDashboard.nextTrip.packingProgress",
           "travelerDashboard.nextTrip.title",
+          "travelerDashboard.nextTrip.weatherHint",
           "travelerDashboard.tripCount",
           "travelerDashboard.trips.chaosBand",
           "travelerDashboard.trips.chaosScore",
@@ -486,21 +488,22 @@
           "travelerDashboard.trips.packingList.packed",
           "travelerDashboard.trips.packingProgress",
           "travelerDashboard.trips.stampEarned",
-          "travelerDashboard.trips.startDate",
+          "travelerDashboard.trips.startsAt",
           "travelerDashboard.trips.status",
           "travelerDashboard.trips.title",
           "travelerDashboard.trips.updatedAt",
           "travelerDashboard.trips.userId",
           "travelerDashboard.trips.vibe",
+          "travelerDashboard.trips.weatherHint",
           "travelerDashboard.userId"
         ],
-        "selectedFieldsHash": "a74d65245f3fde2f"
+        "selectedFieldsHash": "dc0ecb0030897dfd"
       },
       "host": "127.0.0.1:4200",
       "key": "POST 127.0.0.1:4200/graphql#TravelerDashboard",
       "method": "POST",
       "operationName": "TravelerDashboard",
-      "p50Ms": 579,
+      "p50Ms": 604,
       "path": "/graphql",
       "requestShape": null,
       "responseShape": {
@@ -520,6 +523,7 @@
           "data.travelerDashboard.nextTrip.id": "string",
           "data.travelerDashboard.nextTrip.packingProgress": "number",
           "data.travelerDashboard.nextTrip.title": "string",
+          "data.travelerDashboard.nextTrip.weatherHint": "string",
           "data.travelerDashboard.tripCount": "number",
           "data.travelerDashboard.trips[].chaosBand": "string",
           "data.travelerDashboard.trips[].chaosScore": "number",
@@ -539,15 +543,16 @@
           "data.travelerDashboard.trips[].packingList[].packed": "boolean",
           "data.travelerDashboard.trips[].packingProgress": "number",
           "data.travelerDashboard.trips[].stampEarned": "boolean",
-          "data.travelerDashboard.trips[].startDate": "string",
+          "data.travelerDashboard.trips[].startsAt": "string",
           "data.travelerDashboard.trips[].status": "string",
           "data.travelerDashboard.trips[].title": "string",
           "data.travelerDashboard.trips[].updatedAt": "string",
           "data.travelerDashboard.trips[].userId": "string",
           "data.travelerDashboard.trips[].vibe": "string",
+          "data.travelerDashboard.trips[].weatherHint": "string",
           "data.travelerDashboard.userId": "string"
         },
-        "hash": "d0e6be16e060f7ca"
+        "hash": "d7f61024f5500717"
       },
       "statusMix": {
         "200": 1
@@ -573,6 +578,7 @@
           "travelerDashboard.nextTrip.id",
           "travelerDashboard.nextTrip.packingProgress",
           "travelerDashboard.nextTrip.title",
+          "travelerDashboard.nextTrip.weatherHint",
           "travelerDashboard.tripCount",
           "travelerDashboard.trips.chaosBand",
           "travelerDashboard.trips.chaosScore",
@@ -592,21 +598,22 @@
           "travelerDashboard.trips.packingList.packed",
           "travelerDashboard.trips.packingProgress",
           "travelerDashboard.trips.stampEarned",
-          "travelerDashboard.trips.startDate",
+          "travelerDashboard.trips.startsAt",
           "travelerDashboard.trips.status",
           "travelerDashboard.trips.title",
           "travelerDashboard.trips.updatedAt",
           "travelerDashboard.trips.userId",
           "travelerDashboard.trips.vibe",
+          "travelerDashboard.trips.weatherHint",
           "travelerDashboard.userId"
         ],
-        "selectedFieldsHash": "a74d65245f3fde2f"
+        "selectedFieldsHash": "dc0ecb0030897dfd"
       },
       "host": "127.0.0.1:4206",
       "key": "POST 127.0.0.1:4206/graphql#TravelerDashboard",
       "method": "POST",
       "operationName": "TravelerDashboard",
-      "p50Ms": 569,
+      "p50Ms": 591,
       "path": "/graphql",
       "requestShape": null,
       "responseShape": {
@@ -626,6 +633,7 @@
           "data.travelerDashboard.nextTrip.id": "string",
           "data.travelerDashboard.nextTrip.packingProgress": "number",
           "data.travelerDashboard.nextTrip.title": "string",
+          "data.travelerDashboard.nextTrip.weatherHint": "string",
           "data.travelerDashboard.tripCount": "number",
           "data.travelerDashboard.trips[].chaosBand": "string",
           "data.travelerDashboard.trips[].chaosScore": "number",
@@ -645,15 +653,16 @@
           "data.travelerDashboard.trips[].packingList[].packed": "boolean",
           "data.travelerDashboard.trips[].packingProgress": "number",
           "data.travelerDashboard.trips[].stampEarned": "boolean",
-          "data.travelerDashboard.trips[].startDate": "string",
+          "data.travelerDashboard.trips[].startsAt": "string",
           "data.travelerDashboard.trips[].status": "string",
           "data.travelerDashboard.trips[].title": "string",
           "data.travelerDashboard.trips[].updatedAt": "string",
           "data.travelerDashboard.trips[].userId": "string",
           "data.travelerDashboard.trips[].vibe": "string",
+          "data.travelerDashboard.trips[].weatherHint": "string",
           "data.travelerDashboard.userId": "string"
         },
-        "hash": "d0e6be16e060f7ca"
+        "hash": "d7f61024f5500717"
       },
       "statusMix": {
         "200": 1
@@ -674,7 +683,7 @@
     "www.apicountries.com"
   ],
   "overview": {
-    "avgResponseTime": 261,
+    "avgResponseTime": 275,
     "codeOnlyEndpoints": 3,
     "errorRate": 0.12,
     "observedEndpoints": 13,
