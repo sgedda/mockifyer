@@ -29,11 +29,11 @@ function packingProgress(packingList: unknown[]): number {
   return Math.round((packed / packingList.length) * 100);
 }
 
-function daysUntil(startDate: string): number | null {
-  if (!startDate) {
+function daysUntil(startsAt: string): number | null {
+  if (!startsAt) {
     return null;
   }
-  const start = Date.parse(startDate);
+  const start = Date.parse(startsAt);
   if (Number.isNaN(start)) {
     return null;
   }
@@ -80,14 +80,15 @@ export function mapTrip(raw: unknown) {
     };
   });
   const chaosScore = numberField(trip, 'chaosScore');
-  const startDate = stringField(trip, 'startDate');
+  const startsAt =
+    stringField(trip, 'startsAt') || stringField(trip, 'startDate');
   return {
     id: stringField(trip, 'id'),
     userId: stringField(trip, 'userId'),
     title: stringField(trip, 'title'),
     destination: stringField(trip, 'destination'),
     destinationKey: stringField(trip, 'destinationKey'),
-    startDate,
+    startsAt,
     endDate: stringField(trip, 'endDate'),
     status: stringField(trip, 'status', 'dreaming'),
     vibe: stringField(trip, 'vibe'),
@@ -97,7 +98,7 @@ export function mapTrip(raw: unknown) {
     stampEarned: boolField(trip, 'stampEarned'),
     packingList,
     packingProgress: packingProgress(packingList),
-    daysUntil: daysUntil(startDate),
+    daysUntil: daysUntil(startsAt),
     itinerary: asArray(trip.itinerary).map((item) => {
       const row = asRecord(item) ?? {};
       return {
@@ -106,6 +107,7 @@ export function mapTrip(raw: unknown) {
         detail: stringField(row, 'detail'),
       };
     }),
+    weatherHint: stringField(trip, 'weatherHint', 'Bring a cape just in case.'),
     createdAt: stringField(trip, 'createdAt'),
     updatedAt: stringField(trip, 'updatedAt'),
   };

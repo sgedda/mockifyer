@@ -136,7 +136,7 @@ export const resolvers = {
       const trips = asArray(asRecord(tripsResult.body)?.trips)
         .map((trip) => mapTrip(trip))
         .filter((trip): trip is NonNullable<ReturnType<typeof mapTrip>> => trip != null)
-        .sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate));
+        .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
 
       const discover =
         discoverResult.status < 400 ? mapDiscover(discoverResult.body) : null;

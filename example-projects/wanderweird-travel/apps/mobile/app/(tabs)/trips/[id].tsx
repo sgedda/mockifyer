@@ -151,8 +151,9 @@ export default function TripDetailScreen() {
         <Button label="← Back to trips" variant="ghost" onPress={() => router.back()} />
         <Title>{trip.title}</Title>
         <Subtitle>
-          {trip.destination} · {trip.startDate} → {trip.endDate}
+          {trip.destination} · {trip.startsAt} → {trip.endDate}
         </Subtitle>
+        {trip.weatherHint ? <Text style={styles.meta}>{trip.weatherHint}</Text> : null}
 
         <View style={styles.row}>
           <Chip

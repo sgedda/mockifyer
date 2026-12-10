@@ -21,7 +21,8 @@ interface Trip {
   title: string;
   destination: string;
   destinationKey: string;
-  startDate: string;
+  /** Trip departure day (renamed from startDate for Atlas demo). */
+  startsAt: string;
   endDate: string;
   status: TripStatus;
   vibe: string;
@@ -30,8 +31,23 @@ interface Trip {
   stampEarned: boolean;
   packingList: PackingItem[];
   itinerary: Array<{ day: number; title: string; detail: string }>;
+  /** Short packing/weather cue for the destination. */
+  weatherHint: string;
   createdAt: string;
   updatedAt: string;
+}
+
+const WEATHER_HINTS: Record<string, string> = {
+  atlantis: 'Pack a dry bag — boardwalk spray is optimistic.',
+  moonbase: 'Low-g brunch: clip your mimosa, expect dust glitter.',
+  narnia: 'Queue weather: damp wool and prophecy fog.',
+  upside: 'Ceiling drafts; bring grip socks for produce aisles.',
+  bermuda: 'Buffet microclimates: cold salads, warm vanishing.',
+  cloudnine: 'Soft landings; fog spa visibility optional.',
+};
+
+function weatherHintFor(destinationKey: string): string {
+  return WEATHER_HINTS[destinationKey] ?? 'Bring a cape just in case.';
 }
 
 const DESTINATION_CATALOG = [
@@ -122,7 +138,7 @@ function seedTrips(): Trip[] {
       title: 'Weekend under the boardwalk',
       destination: 'Atlantis Boardwalk',
       destinationKey: 'atlantis',
-      startDate: '2026-11-12',
+      startsAt: '2026-11-12',
       endDate: '2026-11-15',
       status: 'booked',
       vibe: 'Submerged neon nostalgia',
@@ -135,6 +151,7 @@ function seedTrips(): Trip[] {
         packed: item.absurdity < 50,
       })),
       itinerary: [...DESTINATION_CATALOG[0].defaultItinerary],
+      weatherHint: weatherHintFor('atlantis'),
       createdAt: stamp,
       updatedAt: stamp,
     },
@@ -144,7 +161,7 @@ function seedTrips(): Trip[] {
       title: 'Brunch beyond orbit',
       destination: 'Moon Base Brunch Bar',
       destinationKey: 'moonbase',
-      startDate: '2027-01-10',
+      startsAt: '2027-01-10',
       endDate: '2027-01-13',
       status: 'dreaming',
       vibe: 'Low-gravity mimosas',
@@ -157,6 +174,7 @@ function seedTrips(): Trip[] {
         packed: false,
       })),
       itinerary: [...DESTINATION_CATALOG[1].defaultItinerary],
+      weatherHint: weatherHintFor('moonbase'),
       createdAt: stamp,
       updatedAt: stamp,
     },
@@ -166,7 +184,7 @@ function seedTrips(): Trip[] {
       title: 'Express customs day trip',
       destination: 'Narnia Customs Queue',
       destinationKey: 'narnia',
-      startDate: '2026-10-15',
+      startsAt: '2026-10-15',
       endDate: '2026-10-17',
       status: 'legendary',
       vibe: 'Bureaucratic magic',
@@ -179,6 +197,7 @@ function seedTrips(): Trip[] {
         packed: true,
       })),
       itinerary: [...DESTINATION_CATALOG[2].defaultItinerary],
+      weatherHint: weatherHintFor('narnia'),
       createdAt: stamp,
       updatedAt: stamp,
     },
@@ -244,7 +263,7 @@ async function main(): Promise<void> {
       title: String(body.title ?? `Trip to ${catalog.name}`).trim() || `Trip to ${catalog.name}`,
       destination: catalog.name,
       destinationKey: catalog.key,
-      startDate: String(body.startDate ?? '2026-12-01'),
+      startsAt: String(body.startsAt ?? body.startDate ?? '2026-12-01'),
       endDate: String(body.endDate ?? '2026-12-04'),
       status: (body.status as TripStatus) ?? 'dreaming',
       vibe: catalog.vibe,
@@ -257,6 +276,10 @@ async function main(): Promise<void> {
         packed: false,
       })),
       itinerary: [...catalog.defaultItinerary],
+      weatherHint:
+        typeof body.weatherHint === 'string' && body.weatherHint.trim()
+          ? body.weatherHint.trim()
+          : weatherHintFor(catalog.key),
       createdAt: stamp,
       updatedAt: stamp,
     };
@@ -279,11 +302,16 @@ async function main(): Promise<void> {
     if (typeof body.notes === 'string') {
       trip.notes = body.notes;
     }
-    if (typeof body.startDate === 'string') {
-      trip.startDate = body.startDate;
+    if (typeof body.startsAt === 'string') {
+      trip.startsAt = body.startsAt;
+    } else if (typeof body.startDate === 'string') {
+      trip.startsAt = body.startDate;
     }
     if (typeof body.endDate === 'string') {
       trip.endDate = body.endDate;
+    }
+    if (typeof body.weatherHint === 'string') {
+      trip.weatherHint = body.weatherHint;
     }
     if (body.status === 'dreaming' || body.status === 'booked' || body.status === 'in_progress' || body.status === 'legendary') {
       trip.status = body.status;

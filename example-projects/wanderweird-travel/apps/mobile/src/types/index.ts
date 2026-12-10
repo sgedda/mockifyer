@@ -28,7 +28,7 @@ export interface Trip {
   title: string;
   destination: string;
   destinationKey: string;
-  startDate: string;
+  startsAt: string;
   endDate: string;
   status: 'dreaming' | 'booked' | 'in_progress' | 'legendary';
   vibe: string;
@@ -37,6 +37,7 @@ export interface Trip {
   stampEarned: boolean;
   packingList: PackingItem[];
   itinerary: Array<{ day: number; title: string; detail: string }>;
+  weatherHint: string;
   createdAt: string;
   updatedAt: string;
 }

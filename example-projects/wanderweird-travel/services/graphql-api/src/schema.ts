@@ -44,7 +44,8 @@ export const typeDefs = /* GraphQL */ `
     title: String!
     destination: String!
     destinationKey: String!
-    startDate: String!
+    """Trip departure day (renamed from startDate)."""
+    startsAt: String!
     endDate: String!
     status: TripStatus!
     vibe: String!
@@ -58,6 +59,8 @@ export const typeDefs = /* GraphQL */ `
     packingProgress: Int!
     daysUntil: Int
     itinerary: [ItineraryDay!]!
+    """Short packing/weather cue from trips-api."""
+    weatherHint: String!
     createdAt: String!
     updatedAt: String!
   }
@@ -234,7 +237,7 @@ export const typeDefs = /* GraphQL */ `
     userId: ID!
     title: String
     destinationKey: String!
-    startDate: String
+    startsAt: String
     endDate: String
     notes: String
     vibe: String
@@ -245,7 +248,7 @@ export const typeDefs = /* GraphQL */ `
     status: TripStatus
     notes: String
     vibe: String
-    startDate: String
+    startsAt: String
     endDate: String
   }
 

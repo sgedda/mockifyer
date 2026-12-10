@@ -41,7 +41,7 @@ export default function NewTripScreen() {
         destinationKey,
         title: title.trim() || undefined,
         notes,
-        startDate,
+        startsAt: startDate,
         endDate,
       });
       router.replace(`/(tabs)/trips/${trip.id}`);

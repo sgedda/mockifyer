@@ -54,7 +54,7 @@ function daysUntilValue(trip: GraphQlTrip): number {
   if (typeof trip.daysUntil === 'number') {
     return trip.daysUntil;
   }
-  const start = Date.parse(trip.startDate);
+  const start = Date.parse(trip.startsAt);
   if (Number.isNaN(start)) {
     return 0;
   }
@@ -95,13 +95,14 @@ function TripCard({ trip, onPress }: { trip: GraphQlTrip; onPress: () => void })
       </View>
       <Text style={styles.destination}>{trip.destination}</Text>
       <Text style={styles.meta}>
-        {trip.startDate} → {trip.endDate}
+        {trip.startsAt} → {trip.endDate}
         {formatCountdown(trip.daysUntil)}
       </Text>
       <Text style={styles.meta}>
         Packed {trip.packingProgress}%
         {trip.vibe ? ` · ${trip.vibe}` : ''}
       </Text>
+      {trip.weatherHint ? <Text style={styles.meta}>{trip.weatherHint}</Text> : null}
     </Pressable>
   );
 }
