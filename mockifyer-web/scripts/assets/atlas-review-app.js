@@ -21,10 +21,14 @@
   let index = { runs: [] };
   /** @type {Record<string, any>} */
   const exchangeCache = {};
+  /** @type {Record<string, any>} */
+  const testVideosCache = {};
   let activeTab = params.get('tab') === 'response' ? 'response' : 'request';
   let selectedKey = params.get('endpoint') || '';
   /** @type {any[]} */
   let changeOrder = [];
+  /** @type {Record<string, string[]> } */
+  let seenInTests = {};
 
   function esc(s) {
     return String(s)
@@ -271,6 +275,32 @@
     return exchangeCache[runId];
   }
 
+  async function loadTestVideos(runId) {
+    if (testVideosCache[runId]) return testVideosCache[runId];
+    if (sampleMode) {
+      testVideosCache[runId] = {
+        endpointsSeenInTests: {
+          'GET api.example.com/v1/trips': ['t0-gui-shows-trips'],
+          'POST api.example.com/v1/book': ['t0-gui-shows-trips'],
+        },
+        tests: [{ id: 't0-gui-shows-trips', title: 'shows trips on the dashboard', project: 'gui' }],
+      };
+      return testVideosCache[runId];
+    }
+    try {
+      const res = await fetch(`/atlas/wanderweird/runs/${encodeURIComponent(runId)}/test-videos.json`);
+      if (!res.ok) {
+        testVideosCache[runId] = { endpointsSeenInTests: {}, tests: [] };
+        return testVideosCache[runId];
+      }
+      testVideosCache[runId] = await res.json();
+      return testVideosCache[runId];
+    } catch {
+      testVideosCache[runId] = { endpointsSeenInTests: {}, tests: [] };
+      return testVideosCache[runId];
+    }
+  }
+
   function syncUrl() {
     const next = new URLSearchParams(location.search);
     if (runA.value) next.set('a', runA.value);
@@ -379,13 +409,48 @@
         <div><div class="group-title">Run B</div>${rightLines || '<div class="empty">(empty)</div>'}</div>
       </div>`;
     }
-    statusEl.textContent = `${item.key} · ${activeTab}${item.badges.length ? ' · ' + item.badges.join(', ') : ''}`;
+    const seenIds = seenInTests[item.key] || [];
+    const seenLabel = seenIds.length
+      ? ` · seen in tests (approximate): ${seenIds
+          .map((id) => {
+            const t = (window.__atlasTestById || {})[id];
+            return t ? t.title : id;
+          })
+          .join(', ')}`
+      : '';
+    statusEl.textContent = `${item.key} · ${activeTab}${item.badges.length ? ' · ' + item.badges.join(', ') : ''}${seenLabel}`;
+
+    let seenEl = document.getElementById('seen-in-tests');
+    if (!seenEl) {
+      seenEl = document.createElement('p');
+      seenEl.id = 'seen-in-tests';
+      seenEl.className = 'hint';
+      statusEl.insertAdjacentElement('afterend', seenEl);
+    }
+    if (seenIds.length) {
+      const titles = seenIds.map((id) => {
+        const t = (window.__atlasTestById || {})[id];
+        return t ? `${t.title} (${t.project || 'test'})` : id;
+      });
+      seenEl.innerHTML = `<span class="approx-label">approximate</span> seen in tests: ${titles
+        .map((t) => esc(t))
+        .join(' · ')}`;
+      seenEl.hidden = false;
+    } else {
+      seenEl.hidden = true;
+      seenEl.textContent = '';
+    }
   }
 
   async function refresh() {
     statusEl.textContent = 'Loading exchanges…';
     const prev = await loadExchange(runA.value);
     const curr = await loadExchange(runB.value);
+    const videos = await loadTestVideos(runB.value);
+    seenInTests = videos.endpointsSeenInTests || {};
+    window.__atlasTestById = Object.fromEntries(
+      (videos.tests || []).map((t) => [t.id, t])
+    );
     // showIgnored is reserved for server-normalised snapshots; sample data already normalised
     void showIgnored.checked;
     const groups = groupEndpoints(prev, curr);

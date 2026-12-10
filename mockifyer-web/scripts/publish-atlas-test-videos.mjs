@@ -92,6 +92,36 @@ function transcodeWebm(src, dest) {
   return { method: 'vp9' };
 }
 
+/** H.264/AAC mp4 for Safari (optional companion to webm). */
+function transcodeMp4(src, dest) {
+  const result = spawnSync(
+    'ffmpeg',
+    [
+      '-y',
+      '-i',
+      src,
+      '-c:v',
+      'libx264',
+      '-b:v',
+      '700k',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '96k',
+      '-movflags',
+      '+faststart',
+      dest,
+    ],
+    { encoding: 'utf8' }
+  );
+  if (result.status !== 0) {
+    return { ok: false, error: (result.stderr || '').slice(0, 200) };
+  }
+  return { ok: true, method: 'h264' };
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
   if (!args.results || !args.outDir || !args.runId) {
@@ -161,8 +191,21 @@ function main() {
       const dest = path.join(args.outDir, safeName);
       const tx = transcodeWebm(src, dest);
       sizeBytes.push(fs.statSync(dest).size);
-      videoChecks.push({ localPath: src, assetName: safeName, check, transcode: tx });
-      console.log(`✓ ${safeName} (${(fs.statSync(dest).size / 1024).toFixed(0)} KiB, ${tx.method})`);
+      const mp4Name = safeName.replace(/\.webm$/i, '.mp4');
+      const mp4 = transcodeMp4(src, path.join(args.outDir, mp4Name));
+      if (mp4.ok) {
+        sizeBytes.push(fs.statSync(path.join(args.outDir, mp4Name)).size);
+      }
+      videoChecks.push({
+        localPath: src,
+        assetName: safeName,
+        mp4AssetName: mp4.ok ? mp4Name : null,
+        check,
+        transcode: tx,
+      });
+      console.log(
+        `✓ ${safeName} (${(fs.statSync(dest).size / 1024).toFixed(0)} KiB, ${tx.method})${mp4.ok ? ` + ${mp4Name}` : ''}`
+      );
     }
   }
 

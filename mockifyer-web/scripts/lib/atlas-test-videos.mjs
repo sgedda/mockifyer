@@ -124,7 +124,7 @@ export function indexEndpointsSeenInTests(tests) {
  * @param {string | null} [options.runId]
  * @param {string | null} [options.releaseTag]
  * @param {string | null} [options.releaseUrl]
- * @param {Array<{ localPath: string, assetName: string, check: { ok: boolean, withheld?: boolean, reason?: string | null } }>} [options.videoChecks]
+ * @param {Array<{ localPath: string, assetName: string, mp4AssetName?: string | null, check: { ok: boolean, withheld?: boolean, reason?: string | null } }>} [options.videoChecks]
  */
 export function buildTestVideosManifest(options = {}) {
   const report = options.report || { suites: [], stats: {} };
@@ -158,14 +158,15 @@ export function buildTestVideosManifest(options = {}) {
           url: null,
         });
       } else if (check && check.check.ok) {
+        const base = options.releaseUrl ? options.releaseUrl.replace(/\/$/, '') : null;
         videos.push({
           role,
           status: 'published',
           reason: null,
           assetName: check.assetName,
-          url: options.releaseUrl
-            ? `${options.releaseUrl.replace(/\/$/, '')}/${check.assetName}`
-            : null,
+          url: base ? `${base}/${check.assetName}` : null,
+          mp4Url:
+            base && check.mp4AssetName ? `${base}/${check.mp4AssetName}` : null,
         });
       } else if (!check) {
         videos.push({
@@ -269,11 +270,18 @@ export function renderTestRunsPanelHtml(options) {
             return `<span class="withheld" title="${escapeHtml(v.reason || '')}">${escapeHtml(v.role)}: withheld</span>`;
           }
           if (v.status === 'published' && v.url) {
+            const mp4 = v.mp4Url
+              ? `<source data-src-mp4="${escapeHtml(v.mp4Url)}" type="video/mp4" />`
+              : '';
+            const dlMp4 = v.mp4Url
+              ? ` · <a href="${escapeHtml(v.mp4Url)}" download>mp4</a>`
+              : '';
             return `<div class="vid">
-              <video controls preload="none" poster="" data-src="${escapeHtml(v.url)}">
+              <video controls preload="none" poster="" data-src="${escapeHtml(v.url)}"${v.mp4Url ? ` data-src-mp4="${escapeHtml(v.mp4Url)}"` : ''}>
                 <source data-src="${escapeHtml(v.url)}" type="video/webm" />
+                ${mp4}
               </video>
-              <a href="${escapeHtml(v.url)}" download>Download ${escapeHtml(v.role)}</a>
+              <a href="${escapeHtml(v.url)}" download>Download ${escapeHtml(v.role)} (webm)</a>${dlMp4}
             </div>`;
           }
           return `<span class="muted">${escapeHtml(v.role)}: ${escapeHtml(v.status)}</span>`;
@@ -322,9 +330,16 @@ export function renderTestRunsPanelHtml(options) {
       if (v.dataset.loaded) return;
       v.dataset.loaded = '1';
       var src = v.getAttribute('data-src');
-      var source = v.querySelector('source');
-      if (source) source.src = src;
-      v.src = src;
+      var mp4 = v.getAttribute('data-src-mp4');
+      v.querySelectorAll('source').forEach(function(source){
+        if (source.getAttribute('type') === 'video/mp4' && mp4) source.src = mp4;
+        else if (source.getAttribute('data-src')) source.src = source.getAttribute('data-src');
+      });
+      if (mp4 && /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent)) {
+        v.src = mp4;
+      } else {
+        v.src = src;
+      }
       v.load();
     };
     v.addEventListener('pointerenter', load, { once: true });
