@@ -485,7 +485,7 @@ jobs:
           if [ ! -f "pages-root/atlas/wanderweird/atlas.html" ]; then
             echo "⚠ No wanderweird public package in this Atlas artifact — preserving from live Pages if available"
             mkdir -p pages-root/atlas/wanderweird
-            for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md snapshot.json latest-diff.json changelog.json requests.json history.html atlas-history-app.js review.html atlas-review-app.js; do
+            for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md snapshot.json latest-diff.json changelog.json requests.json test-videos.json history.html atlas-history-app.js review.html atlas-review-app.js; do
               curl -fsSL "https://sgedda.github.io/mockifyer/atlas/wanderweird/$f" \
                 -o "pages-root/atlas/wanderweird/$f" 2>/dev/null || true
             done
@@ -497,6 +497,22 @@ jobs:
             fi
           else
             echo "✓ Public WanderWeird package present at /atlas/wanderweird/"
+          fi
+
+          # Never wipe the Android package when a web-only deploy runs.
+          if [ ! -f "pages-root/atlas/wanderweird/android/atlas.html" ]; then
+            echo "ℹ Preserving Android Atlas from live Pages (web deploy does not rebuild it)"
+            mkdir -p pages-root/atlas/wanderweird/android
+            for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md snapshot.json latest-diff.json changelog.json requests.json test-videos.json history.html atlas-history-app.js review.html atlas-review-app.js; do
+              curl -fsSL "https://sgedda.github.io/mockifyer/atlas/wanderweird/android/$f" \
+                -o "pages-root/atlas/wanderweird/android/$f" 2>/dev/null || true
+            done
+            if [ ! -f "pages-root/atlas/wanderweird/android/atlas.html" ]; then
+              echo "ℹ No Android package on Pages yet — skipping"
+              rm -rf pages-root/atlas/wanderweird/android
+            else
+              echo "✓ Preserved /atlas/wanderweird/android/ from live Pages"
+            fi
           fi
           
           # Copy Drift report to /drift/

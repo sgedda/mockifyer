@@ -5,6 +5,10 @@
 (function () {
   const params = new URLSearchParams(location.search);
   const sampleMode = params.get('sample') === '1';
+  const ATLAS_BASE = /\/atlas\/wanderweird\/android(\/|$)/.test(location.pathname)
+    ? '/atlas/wanderweird/android'
+    : '/atlas/wanderweird';
+  const PLATFORM_LABEL = ATLAS_BASE.endsWith('/android') ? 'Android' : 'Web';
 
   const statusEl = document.getElementById('status');
   const sidebar = document.getElementById('sidebar');
@@ -16,6 +20,25 @@
   const unified = document.getElementById('unified');
 
   if (sampleMode) document.getElementById('sample-banner').classList.add('show');
+  const titleEl = document.querySelector('header h1');
+  if (titleEl) {
+    titleEl.textContent = `WanderWeird Atlas — ${PLATFORM_LABEL} request / response review`;
+  }
+  document.querySelectorAll('a[data-atlas-home]').forEach((a) => {
+    a.setAttribute('href', `${ATLAS_BASE}/`);
+  });
+  document.querySelectorAll('a[data-atlas-history]').forEach((a) => {
+    a.setAttribute('href', `${ATLAS_BASE}/history.html`);
+  });
+  document.querySelectorAll('a[data-atlas-web]').forEach((a) => {
+    a.setAttribute('href', '/atlas/wanderweird/');
+  });
+  document.querySelectorAll('a[data-atlas-android]').forEach((a) => {
+    a.setAttribute('href', '/atlas/wanderweird/android/');
+  });
+  document.querySelectorAll('a[data-atlas-playground]').forEach((a) => {
+    a.setAttribute('href', `${ATLAS_BASE}/playground.html`);
+  });
 
   /** @type {{ runs: any[] }} */
   let index = { runs: [] };
@@ -258,7 +281,7 @@
       index = sampleIndex();
       return;
     }
-    const res = await fetch('/atlas/wanderweird/history/index.json');
+    const res = await fetch(`${ATLAS_BASE}/history/index.json`);
     if (!res.ok) throw new Error(`index HTTP ${res.status}`);
     index = await res.json();
   }
@@ -269,7 +292,7 @@
       exchangeCache[runId] = sampleExchange(runId);
       return exchangeCache[runId];
     }
-    const res = await fetch(`/atlas/wanderweird/runs/${encodeURIComponent(runId)}/requests.json`);
+    const res = await fetch(`${ATLAS_BASE}/runs/${encodeURIComponent(runId)}/requests.json`);
     if (!res.ok) throw new Error(`requests ${runId} HTTP ${res.status}`);
     exchangeCache[runId] = await res.json();
     return exchangeCache[runId];
@@ -288,7 +311,7 @@
       return testVideosCache[runId];
     }
     try {
-      const res = await fetch(`/atlas/wanderweird/runs/${encodeURIComponent(runId)}/test-videos.json`);
+      const res = await fetch(`${ATLAS_BASE}/runs/${encodeURIComponent(runId)}/test-videos.json`);
       if (!res.ok) {
         testVideosCache[runId] = { endpointsSeenInTests: {}, tests: [] };
         return testVideosCache[runId];

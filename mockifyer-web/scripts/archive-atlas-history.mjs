@@ -30,6 +30,7 @@ function parseArgs(argv) {
     historyDir: null,
     runId: null,
     runUrl: null,
+    platform: 'web',
     generatedAt: new Date().toISOString(),
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -50,6 +51,9 @@ function parseArgs(argv) {
     } else if (a === '--run-url' && next) {
       out.runUrl = next;
       i += 1;
+    } else if (a === '--platform' && next) {
+      out.platform = next;
+      i += 1;
     } else if (a === '--generated-at' && next) {
       out.generatedAt = next;
       i += 1;
@@ -64,8 +68,9 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help || !args.packageDir || !args.historyDir) {
     console.log(`Usage: node archive-atlas-history.mjs --package <dir> --history-dir <dir> [options]
-  --package       Prepared public package (wanderweird/)
+  --package       Prepared public package (wanderweird/ or wanderweird/android/)
   --history-dir   Checkout of atlas-history branch (or empty dir for first run)
+  --platform      web (default) | android — selects history key (wanderweird vs wanderweird-android)
   --source        Optional e2e atlas-report (for atlas-events.json headers/bodies)
   --run-id / --run-url / --generated-at`);
     process.exit(args.help ? 0 : 1);
@@ -84,6 +89,7 @@ function main() {
     runId: args.runId,
     runUrl: args.runUrl,
     generatedAt: args.generatedAt,
+    platform: args.platform,
   });
 
   const message = formatHistoryCommitMessage(result.entry);

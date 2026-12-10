@@ -1,9 +1,12 @@
 {
-  "source": "github-actions artifact atlas-architecture",
-  "artifactId": 14808509167,
-  "artifactCreatedAt": "2026-11-23T10:37:52Z",
-  "workflow": "E2E (WanderWeird + Mockifyer)",
-  "generatedVia": "Playwright E2E (e2e/global-teardown.ts) \u2192 scrubNetworkEvent + buildAtlasDocHtmlFiles",
+  "source": "committed seed (web)",
+  "artifactId": null,
+  "runId": null,
+  "runUrl": null,
+  "platform": "web",
+  "publicPath": "/atlas/wanderweird/",
+  "historyKey": "wanderweird",
+  "generatedVia": "e2e/global-teardown.ts → scrubNetworkEvent + buildAtlasDocHtmlFiles",
   "scenario": "WanderWeird E2E Run",
   "overview": {
     "summary": "Application with 25 endpoints across 15 hosts",
@@ -15,20 +18,40 @@
     "avgResponseTime": 156,
     "errorRate": 0.02
   },
-  "uniqueMethodPaths": 19,
   "scrubbed": true,
   "colorScheme": "light",
-  "syncedAt": "2026-11-23T10:41:02.870722+00:00",
+  "syncedAt": "2026-12-10T08:25:42.310Z",
+  "diffSummary": "no previous run to compare",
+  "diffKind": "no_previous",
   "files": {
-    "index.html": {
-      "note": "provenance wrapper (banner + iframe to atlas.html)"
-    },
     "atlas.html": {
-      "bytes": 1075230,
-      "sha256": "6d3fef0953779f6de2c0f238057385c599bfe7b44391a3b80f39659977f5d539"
+      "bytes": 1075230
+    },
+    "index.html": {
+      "note": "provenance wrapper (banner + platform switch + changes panel + iframe); regenerated each publish"
     },
     "bodies-search.json": {
       "bytes": 1920
+    },
+    "snapshot.json": {
+      "bytes": 8834
+    },
+    "latest-diff.json": {
+      "bytes": 630
+    },
+    "changelog.json": {
+      "bytes": 1302,
+      "entries": 1,
+      "retain": 14
+    },
+    "requests.json": {
+      "bytes": 16692
+    },
+    "history.html": {
+      "note": "run history UI (index from atlas-history branch)"
+    },
+    "review.html": {
+      "note": "request/response review UI"
     },
     "preview.jpg": {
       "bytes": 64823
@@ -38,5 +61,6 @@
     "atlas.har",
     "atlas-events.json"
   ],
-  "omitReason": "Hop events are embedded in index.html; HAR is unused by the interactive page. Keeps the static asset small."
+  "omitReason": "Hop events are embedded in atlas.html; HAR is unused by the interactive page. Keeps the static asset small. Snapshot/diff JSON replace raw events for run-to-run compare. Full run archives live on the atlas-history branch.",
+  "historyBranch": "atlas-history"
 }

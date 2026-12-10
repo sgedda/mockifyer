@@ -1,0 +1,383 @@
+{
+  "version": 1,
+  "scrubbed": true,
+  "generatedAt": "2026-12-10T08:25:42.387Z",
+  "runId": null,
+  "runUrl": null,
+  "scenario": "WanderWeird E2E Run",
+  "scenarios": [
+    "WanderWeird E2E Run"
+  ],
+  "overview": {
+    "summary": "Application with 25 endpoints across 15 hosts",
+    "totalEndpoints": 25,
+    "observedEndpoints": 21,
+    "codeOnlyEndpoints": 3,
+    "unresolvedEndpoints": 1,
+    "totalRequests": 1205,
+    "avgResponseTime": 156,
+    "errorRate": 0.02
+  },
+  "hosts": [
+    "127.0.0.1:4200",
+    "127.0.0.1:4201",
+    "127.0.0.1:4202",
+    "127.0.0.1:4203",
+    "127.0.0.1:4204",
+    "127.0.0.1:4205",
+    "127.0.0.1:4206",
+    "127.0.0.1:4400",
+    "api.adviceslip.com",
+    "api.frankfurter.app",
+    "api.open-meteo.com",
+    "bored-api.appbrewery.com",
+    "www.apicountries.com"
+  ],
+  "endpoints": [
+    {
+      "key": "GET 127.0.0.1:4200/api/discover",
+      "method": "GET",
+      "host": "127.0.0.1:4200",
+      "path": "/api/discover",
+      "callCount": 1,
+      "statusMix": {
+        "200": 1
+      },
+      "p50Ms": 324
+    },
+    {
+      "key": "GET 127.0.0.1:4201/me",
+      "method": "GET",
+      "host": "127.0.0.1:4201",
+      "path": "/me",
+      "callCount": 1,
+      "statusMix": {
+        "200": 1
+      },
+      "p50Ms": null
+    },
+    {
+      "key": "GET 127.0.0.1:4202/passport/u-wanderer",
+      "method": "GET",
+      "host": "127.0.0.1:4202",
+      "path": "/passport/u-wanderer",
+      "callCount": 49,
+      "statusMix": {
+        "200": 49
+      },
+      "p50Ms": 8
+    },
+    {
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "host": "127.0.0.1:4202",
+      "path": "/trips",
+      "callCount": 114,
+      "statusMix": {
+        "200": 114
+      },
+      "p50Ms": 3
+    },
+    {
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "host": "127.0.0.1:4203",
+      "path": "/discover",
+      "callCount": 174,
+      "statusMix": {
+        "200": 174
+      },
+      "p50Ms": 12
+    },
+    {
+      "key": "GET 127.0.0.1:4204/navigation",
+      "method": "GET",
+      "host": "127.0.0.1:4204",
+      "path": "/navigation",
+      "callCount": 65,
+      "statusMix": {
+        "200": 65
+      },
+      "p50Ms": 11
+    },
+    {
+      "key": "GET 127.0.0.1:4205/navigation",
+      "method": "GET",
+      "host": "127.0.0.1:4205",
+      "path": "/navigation",
+      "callCount": 64,
+      "statusMix": {
+        "200": 64
+      },
+      "p50Ms": 409
+    },
+    {
+      "key": "GET 127.0.0.1:4400/umbraco/delivery/api/v2/content",
+      "method": "GET",
+      "host": "127.0.0.1:4400",
+      "path": "/umbraco/delivery/api/v2/content",
+      "callCount": 1,
+      "statusMix": {
+        "500": 1
+      },
+      "p50Ms": 1
+    },
+    {
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "host": "api.adviceslip.com",
+      "path": "/advice",
+      "callCount": 155,
+      "statusMix": {
+        "200": 155
+      },
+      "p50Ms": 269
+    },
+    {
+      "key": "GET api.frankfurter.app/latest",
+      "method": "GET",
+      "host": "api.frankfurter.app",
+      "path": "/latest",
+      "callCount": 60,
+      "statusMix": {
+        "200": 46,
+        "404": 14
+      },
+      "p50Ms": 272
+    },
+    {
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "host": "api.open-meteo.com",
+      "path": "/v1/forecast",
+      "callCount": 156,
+      "statusMix": {
+        "200": 149,
+        "412": 1,
+        "503": 6
+      },
+      "p50Ms": 7
+    },
+    {
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "host": "bored-api.appbrewery.com",
+      "path": "/random",
+      "callCount": 155,
+      "statusMix": {
+        "200": 155
+      },
+      "p50Ms": 78
+    },
+    {
+      "key": "GET www.apicountries.com/countries/name/bermuda",
+      "method": "GET",
+      "host": "www.apicountries.com",
+      "path": "/countries/name/bermuda",
+      "callCount": 14,
+      "statusMix": {
+        "200": 14
+      },
+      "p50Ms": 343
+    },
+    {
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "host": "www.apicountries.com",
+      "path": "/countries/name/greece",
+      "callCount": 78,
+      "statusMix": {
+        "200": 78
+      },
+      "p50Ms": 270
+    },
+    {
+      "key": "GET www.apicountries.com/countries/name/iceland",
+      "method": "GET",
+      "host": "www.apicountries.com",
+      "path": "/countries/name/iceland",
+      "callCount": 13,
+      "statusMix": {
+        "200": 13
+      },
+      "p50Ms": null
+    },
+    {
+      "key": "GET www.apicountries.com/countries/name/portugal",
+      "method": "GET",
+      "host": "www.apicountries.com",
+      "path": "/countries/name/portugal",
+      "callCount": 17,
+      "statusMix": {
+        "200": 17
+      },
+      "p50Ms": null
+    },
+    {
+      "key": "GET www.apicountries.com/countries/name/switzerland",
+      "method": "GET",
+      "host": "www.apicountries.com",
+      "path": "/countries/name/switzerland",
+      "callCount": 15,
+      "statusMix": {
+        "200": 15
+      },
+      "p50Ms": null
+    },
+    {
+      "key": "GET www.apicountries.com/countries/name/united kingdom",
+      "method": "GET",
+      "host": "www.apicountries.com",
+      "path": "/countries/name/united kingdom",
+      "callCount": 18,
+      "statusMix": {
+        "200": 18
+      },
+      "p50Ms": null
+    },
+    {
+      "key": "POST 127.0.0.1:4200/graphql",
+      "method": "POST",
+      "host": "127.0.0.1:4200",
+      "path": "/graphql",
+      "callCount": 1,
+      "statusMix": {
+        "200": 1
+      },
+      "p50Ms": 446
+    },
+    {
+      "key": "POST 127.0.0.1:4201/login",
+      "method": "POST",
+      "host": "127.0.0.1:4201",
+      "path": "/login",
+      "callCount": 14,
+      "statusMix": {
+        "200": 14
+      },
+      "p50Ms": null
+    },
+    {
+      "key": "POST 127.0.0.1:4206/graphql",
+      "method": "POST",
+      "host": "127.0.0.1:4206",
+      "path": "/graphql",
+      "callCount": 40,
+      "statusMix": {
+        "200": 40
+      },
+      "p50Ms": 436
+    }
+  ],
+  "edges": [
+    {
+      "from": "GET 127.0.0.1:4200/api/discover",
+      "to": "GET 127.0.0.1:4203/discover",
+      "count": 2
+    },
+    {
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET api.adviceslip.com/advice",
+      "count": 151
+    },
+    {
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET api.frankfurter.app/latest",
+      "count": 60
+    },
+    {
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET api.open-meteo.com/v1/forecast",
+      "count": 151
+    },
+    {
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET bored-api.appbrewery.com/random",
+      "count": 151
+    },
+    {
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET www.apicountries.com/countries/name/bermuda",
+      "count": 14
+    },
+    {
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET www.apicountries.com/countries/name/greece",
+      "count": 74
+    },
+    {
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET www.apicountries.com/countries/name/iceland",
+      "count": 13
+    },
+    {
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET www.apicountries.com/countries/name/portugal",
+      "count": 17
+    },
+    {
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET www.apicountries.com/countries/name/switzerland",
+      "count": 15
+    },
+    {
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET www.apicountries.com/countries/name/united kingdom",
+      "count": 18
+    },
+    {
+      "from": "GET 127.0.0.1:4204/navigation",
+      "to": "GET 127.0.0.1:4400/umbraco/delivery/api/v2/content",
+      "count": 1
+    },
+    {
+      "from": "GET 127.0.0.1:4205/navigation",
+      "to": "GET 127.0.0.1:4202/trips",
+      "count": 64
+    },
+    {
+      "from": "GET 127.0.0.1:4205/navigation",
+      "to": "GET 127.0.0.1:4203/discover",
+      "count": 64
+    },
+    {
+      "from": "GET 127.0.0.1:4205/navigation",
+      "to": "GET 127.0.0.1:4204/navigation",
+      "count": 64
+    },
+    {
+      "from": "POST 127.0.0.1:4200/graphql",
+      "to": "POST 127.0.0.1:4206/graphql",
+      "count": 2
+    },
+    {
+      "from": "POST 127.0.0.1:4206/graphql",
+      "to": "GET 127.0.0.1:4202/passport/u-wanderer",
+      "count": 40
+    },
+    {
+      "from": "POST 127.0.0.1:4206/graphql",
+      "to": "GET 127.0.0.1:4202/trips",
+      "count": 40
+    },
+    {
+      "from": "POST 127.0.0.1:4206/graphql",
+      "to": "GET 127.0.0.1:4203/discover",
+      "count": 40
+    },
+    {
+      "from": "POST 127.0.0.1:4206/graphql",
+      "to": "GET 127.0.0.1:4205/navigation",
+      "count": 40
+    }
+  ],
+  "counts": {
+    "totalRequests": 1205,
+    "observedEndpoints": 21,
+    "totalEndpoints": 25,
+    "hosts": 13,
+    "edges": 20,
+    "avgResponseTime": 156,
+    "errorRate": 0.02
+  }
+}

@@ -8,12 +8,17 @@ import express from 'express';
 import request from 'supertest';
 import {
   createWanderweirdAtlasRemoteMiddleware,
+  createWanderweirdAtlasStackMiddleware,
   resolveWanderweirdAtlasHistoryBase,
   resolveWanderweirdAtlasRemoteBase,
   validateWanderweirdAtlasPackageForTests,
 } from '../lib/wanderweird-atlas-remote';
 
 const FALLBACK_DIR = path.join(__dirname, '../../frontend/public/atlas/wanderweird');
+const ANDROID_FALLBACK_DIR = path.join(
+  __dirname,
+  '../../frontend/public/atlas/wanderweird/android'
+);
 
 describe('resolveWanderweirdAtlasRemoteBase', () => {
   it('disables remote for off/false/empty', () => {
@@ -34,6 +39,9 @@ describe('resolveWanderweirdAtlasRemoteBase', () => {
     expect(resolveWanderweirdAtlasRemoteBase({ NODE_ENV: 'test' })).toBeNull();
     expect(resolveWanderweirdAtlasRemoteBase({ NODE_ENV: 'production' })).toBe(
       'https://sgedda.github.io/mockifyer/atlas/wanderweird'
+    );
+    expect(resolveWanderweirdAtlasRemoteBase({ NODE_ENV: 'production' }, 'android')).toBe(
+      'https://sgedda.github.io/mockifyer/atlas/wanderweird/android'
     );
   });
 });
@@ -224,6 +232,9 @@ describe('resolveWanderweirdAtlasHistoryBase', () => {
     expect(resolveWanderweirdAtlasHistoryBase({ NODE_ENV: 'production' })).toMatch(
       /atlas-history\/wanderweird$/
     );
+    expect(resolveWanderweirdAtlasHistoryBase({ NODE_ENV: 'production' }, 'android')).toMatch(
+      /atlas-history\/wanderweird-android$/
+    );
     expect(resolveWanderweirdAtlasHistoryBase({ WANDERWEIRD_ATLAS_HISTORY_URL: 'off' })).toBeNull();
   });
 });
@@ -245,5 +256,41 @@ describe('createWanderweirdAtlasRemoteMiddleware resilience', () => {
     const health = await request(app).get('/health');
     expect(health.status).toBe(200);
     expect(health.body.status).toBe('ok');
+  });
+});
+
+describe('Android Atlas middleware', () => {
+  it('serves committed Android fallback with platform header', async () => {
+    expect(fs.existsSync(path.join(ANDROID_FALLBACK_DIR, 'index.html'))).toBe(true);
+    const app = express();
+    app.use(
+      createWanderweirdAtlasRemoteMiddleware({
+        platform: 'android',
+        remoteBase: null,
+        fallbackDir: ANDROID_FALLBACK_DIR,
+      })
+    );
+
+    const response = await request(app).get('/atlas/wanderweird/android/');
+    expect(response.status).toBe(200);
+    expect(response.headers['x-wanderweird-atlas-source']).toBe('fallback');
+    expect(response.headers['x-wanderweird-atlas-platform']).toBe('android');
+    expect(response.text).toMatch(/atlas-platform-switch/);
+    expect(response.text).toMatch(/Android E2E/);
+  });
+
+  it('stack middleware keeps web and android packages separate', async () => {
+    const app = express();
+    app.use(createWanderweirdAtlasStackMiddleware({ remoteBase: null }));
+
+    const android = await request(app).get('/atlas/wanderweird/android/');
+    expect(android.status).toBe(200);
+    expect(android.headers['x-wanderweird-atlas-platform']).toBe('android');
+    expect(android.text).toMatch(/aria-current="page">Android</);
+
+    const web = await request(app).get('/atlas/wanderweird/');
+    expect(web.status).toBe(200);
+    expect(web.headers['x-wanderweird-atlas-platform']).toBe('web');
+    expect(web.text).toMatch(/aria-current="page">Web</);
   });
 });
