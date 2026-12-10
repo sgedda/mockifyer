@@ -179,13 +179,33 @@ export function normalizeExchangeValue(value, opts = {}) {
   return value;
 }
 
+/**
+ * Placeholder for a volatile key's value. Preserve array/object structure so
+ * shape extraction still sees `daily.time[]` (not a collapsed `daily.time` string).
+ * Collapsing arrays of ISO dates to `"<volatile>"` caused false shape renames
+ * between exchange-backfilled snapshots and event-based shapes.
+ * @param {unknown} value
+ */
 function pickPlaceholderForValue(value) {
+  if (Array.isArray(value)) {
+    if (!value.length) return [];
+    return value.map((item) => pickPlaceholderForValue(item));
+  }
+  if (value !== null && typeof value === 'object') {
+    /** @type {Record<string, unknown>} */
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = pickPlaceholderForValue(v);
+    }
+    return out;
+  }
   if (typeof value === 'string') {
     if (UUID_RE.test(value)) return '<uuid>';
     if (ISO_DATE_RE.test(value) || /^\d{10,13}$/.test(value)) return '<timestamp>';
     return '<volatile>';
   }
   if (typeof value === 'number') return '<timestamp>';
+  if (typeof value === 'boolean') return value;
   return '<volatile>';
 }
 
