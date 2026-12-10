@@ -63,10 +63,17 @@ start_service() {
   cd "$WW_DIR"
   local mode="unpinned (follows client lane)"
   [ -n "$scenario" ] && mode="pinned to $scenario"
-  echo "Starting $SERVICE $mode via $DASH${WW_RECORD:+, record env $WW_RECORD}"
+  # Pin discover's random country pick in e2e so Atlas run diffs stay comparable.
+  # Dev `npm run dev` outside this script leaves wander-api random (no seed).
+  local discover_seed_env=()
+  if [ "$SERVICE" = wander-api ]; then
+    discover_seed_env=(WANDER_DISCOVER_SEED="${WANDER_DISCOVER_SEED:-atlantis}")
+  fi
+  echo "Starting $SERVICE $mode via $DASH${WW_RECORD:+, record env $WW_RECORD}${discover_seed_env[*]:+, ${discover_seed_env[*]}}"
   env "${record_env[@]}" ${scenario:+MOCKIFYER_SCENARIO="$scenario"} \
     MOCKIFYER_RUNTIME=proxy MOCKIFYER_PROXY_URL="$DASH" MOCKIFYER_ACTIVATION_MODE=client_id_header \
     ${MOCKIFYER_DEBUG_PROXY_TIMING:+MOCKIFYER_DEBUG_PROXY_TIMING="$MOCKIFYER_DEBUG_PROXY_TIMING"} \
+    "${discover_seed_env[@]}" \
     setsid nohup npm run dev -w "@wanderweird/$SERVICE" > "$LOG_FILE" 2>&1 < /dev/null &
   for _ in $(seq "$START_WAIT_SECONDS"); do
     port_open && { echo "$SERVICE up on :$PORT"; return 0; }

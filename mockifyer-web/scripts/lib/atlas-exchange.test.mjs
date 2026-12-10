@@ -13,6 +13,7 @@ import {
   toDeterministicExchangeContent,
   toShapeOnly,
 } from './atlas-exchange.mjs';
+import { buildBodyShape } from './atlas-body-shape.mjs';
 
 describe('normalizeExchangeValue', () => {
   it('replaces UUIDs, timestamps, and volatile keys with placeholders', () => {
@@ -40,6 +41,24 @@ describe('normalizeExchangeValue', () => {
     const out = normalizeExchangeValue({ apiKey: 'super-secret-value', name: 'x' });
     assert.equal(out.apiKey, '<redacted>');
     assert.equal(out.name, 'x');
+  });
+
+  it('preserves array structure for volatile keys like daily.time (shape-stable)', () => {
+    const out = normalizeExchangeValue({
+      daily: {
+        time: ['2026-12-10', '2026-12-11', '2026-12-12'],
+        temperature_2m_max: [8.1, 8, 6],
+      },
+      current: { time: '2026-12-10T12:00', temperature_2m: 5.6 },
+    });
+    assert.ok(Array.isArray(out.daily.time), 'daily.time must stay an array');
+    assert.equal(out.daily.time.length, 3);
+    assert.equal(out.daily.time[0], '<timestamp>');
+    assert.equal(typeof out.current.time, 'string');
+    // Shape extraction must see daily.time[] not daily.time
+    const shape = buildBodyShape(out);
+    assert.equal(shape.fields['daily.time[]'], 'string');
+    assert.equal(shape.fields['daily.time'], undefined);
   });
 });
 

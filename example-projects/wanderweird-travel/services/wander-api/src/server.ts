@@ -169,12 +169,40 @@ const LUGGAGE_PRIZES = [
   { title: 'Queue skip for parallel realities', rarity: 'rare', note: 'Works once per prophecy.' },
 ];
 
+/**
+ * E2E / CI must not randomly pick a country — Atlas run diffs treat
+ * `/countries/name/<country>` path churn as topology noise.
+ * Override with `WANDER_DISCOVER_SEED=<anchor key>` (e.g. `atlantis`).
+ * Normal local/dev (no CI / E2E flag / seed) keeps the random serendipity.
+ */
+function isDeterministicDiscoverMode(): boolean {
+  if (process.env.WANDER_DISCOVER_SEED?.trim()) return true;
+  const ci = process.env.CI?.trim().toLowerCase();
+  if (ci === '1' || ci === 'true') return true;
+  if (process.env.E2E?.trim() === '1') return true;
+  if (process.env.WANDERWEIRD_E2E?.trim() === '1') return true;
+  if (process.env.EXPO_PUBLIC_E2E?.trim() === '1') return true;
+  return false;
+}
+
 function pickAnchor(key?: string): DestinationAnchor {
   if (key) {
     const found = ANCHORS.find((a) => a.key === key);
     if (found) {
       return found;
     }
+  }
+  const seed = process.env.WANDER_DISCOVER_SEED?.trim();
+  if (seed) {
+    const byKey = ANCHORS.find((a) => a.key === seed);
+    if (byKey) return byKey;
+    const byCountry = ANCHORS.find(
+      (a) => a.countryQuery.toLowerCase() === seed.toLowerCase()
+    );
+    if (byCountry) return byCountry;
+  }
+  if (isDeterministicDiscoverMode()) {
+    return ANCHORS[0];
   }
   return ANCHORS[Math.floor(Math.random() * ANCHORS.length)];
 }

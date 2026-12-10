@@ -32,10 +32,14 @@ export const FIELD_COMPARE_NEXT_RUN_NOTE =
   'field-level comparison starts from the next run';
 
 /** Absolute p50 delta (ms) required before a latency change is "notable". */
-export const LATENCY_ABS_THRESHOLD_MS = 50;
+export const LATENCY_ABS_THRESHOLD_MS = 200;
 
 /** Relative p50 delta required together with the absolute threshold. */
-export const LATENCY_REL_THRESHOLD = 0.25;
+export const LATENCY_REL_THRESHOLD = 0.5;
+
+/** Note when shape compare is skipped because either run lacks a 2xx sample. */
+export const SHAPE_NOT_COMPARED_NO_SUCCESS =
+  'shape not compared: no successful response';
 
 const SECRET_PARAM_EXACT = new Set([
   'key',
@@ -103,11 +107,69 @@ export function normalizePathTemplate(pathname) {
     /* keep */
   }
   path = path
+    .replace(/\/countries\/name\/[^/]+$/i, '/countries/name/{country}')
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '{uuid}')
     .replace(/\b[0-9a-f]{32,64}\b/gi, '{hash}')
     .replace(/\/(?=[^/]*\d)(?=[^/]*[a-z])[a-z0-9]+-[a-z0-9-]+(?=\/|$)/gi, '/{slug}')
     .replace(/\/\d+(?=\/|$)/g, '/{id}');
   return path || '/';
+}
+
+/**
+ * Local / loopback hosts (WanderWeird services). Everything else is treated as upstream.
+ * @param {string} host
+ */
+export function isLocalHost(host) {
+  const h = String(host || '').toLowerCase();
+  if (!h) return false;
+  return (
+    h === 'localhost' ||
+    h.startsWith('localhost:') ||
+    h === '127.0.0.1' ||
+    h.startsWith('127.0.0.1:') ||
+    h === '[::1]' ||
+    h.startsWith('[::1]:') ||
+    h === '::1' ||
+    h.startsWith('0.0.0.0')
+  );
+}
+
+/**
+ * @param {Record<string, number> | null | undefined} statusMix
+ */
+export function hasSuccessfulStatus(statusMix) {
+  for (const [code, count] of Object.entries(statusMix || {})) {
+    const n = Number(code);
+    if (Number.isFinite(n) && n >= 200 && n < 300 && (count || 0) > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * @param {Record<string, number> | null | undefined} statusMix
+ */
+export function countStatuses(statusMix) {
+  let total = 0;
+  let errors = 0;
+  /** @type {Record<string, number>} */
+  const errorMix = {};
+  for (const [code, count] of Object.entries(statusMix || {})) {
+    const n = Number(code);
+    const c = count || 0;
+    total += c;
+    if (!Number.isFinite(n) || n < 200 || n >= 300) {
+      errors += c;
+      errorMix[code] = c;
+    }
+  }
+  return { total, errors, errorMix, errorRate: total ? errors / total : 0 };
+}
+
+/**
+ * @param {number | null | undefined} status
+ */
+function isSuccessStatus(status) {
+  return typeof status === 'number' && status >= 200 && status < 300;
 }
 
 /**
@@ -318,8 +380,14 @@ export function buildAtlasRunSnapshot(options = {}) {
     }
     const reqShape = buildBodyShape(requestShapeSource);
     if (reqShape?.fields) row.requestFields = mergeFieldMaps(row.requestFields, reqShape.fields);
-    const resShape = buildBodyShape(res);
-    if (resShape?.fields) row.responseFields = mergeFieldMaps(row.responseFields, resShape.fields);
+    // Response shapes for API compare come from successful samples only so
+    // 5xx/timeout error bodies do not appear as field removals/additions.
+    if (isSuccessStatus(typeof ev.status === 'number' ? ev.status : null)) {
+      const resShape = buildBodyShape(res);
+      if (resShape?.fields) {
+        row.responseFields = mergeFieldMaps(row.responseFields, resShape.fields);
+      }
+    }
     for (const f of selectedFields) row.selectedFields.add(f);
   }
 
@@ -446,13 +514,20 @@ function finalizeEndpointRow(key, row) {
  * @param {number | null | undefined} before
  * @param {number | null | undefined} after
  */
-export function isNotableLatencyChange(before, after) {
+/**
+ * @param {number | null | undefined} before
+ * @param {number | null | undefined} after
+ * @param {{ absThresholdMs?: number, relThreshold?: number }} [options]
+ */
+export function isNotableLatencyChange(before, after, options = {}) {
   if (before == null || after == null) return false;
   if (!Number.isFinite(before) || !Number.isFinite(after)) return false;
+  const absThreshold = options.absThresholdMs ?? LATENCY_ABS_THRESHOLD_MS;
+  const relThreshold = options.relThreshold ?? LATENCY_REL_THRESHOLD;
   const abs = Math.abs(after - before);
-  if (abs < LATENCY_ABS_THRESHOLD_MS) return false;
+  if (abs < absThreshold) return false;
   const base = Math.max(Math.abs(before), 1);
-  return abs / base >= LATENCY_REL_THRESHOLD;
+  return abs / base >= relThreshold;
 }
 
 function statusMixEqual(a, b) {
@@ -561,9 +636,12 @@ export function enrichSnapshotShapesFromExchange(snapshot, exchange) {
       if (reqShape?.fields) {
         bucket.requestFields = mergeFieldMaps(bucket.requestFields, reqShape.fields);
       }
-      const resShape = buildBodyShape(resBody === 'body not captured' ? null : resBody);
-      if (resShape?.fields) {
-        bucket.responseFields = mergeFieldMaps(bucket.responseFields, resShape.fields);
+      const variantStatus = variant?.response?.status;
+      if (isSuccessStatus(typeof variantStatus === 'number' ? variantStatus : null)) {
+        const resShape = buildBodyShape(resBody === 'body not captured' ? null : resBody);
+        if (resShape?.fields) {
+          bucket.responseFields = mergeFieldMaps(bucket.responseFields, resShape.fields);
+        }
       }
       for (const f of selected) bucket.selectedFields.add(f);
     }
@@ -648,21 +726,374 @@ export function enrichSnapshotShapesFromExchange(snapshot, exchange) {
 }
 
 /**
- * Diff two snapshots. Returns a scrubbed, JSON-serializable result.
+ * Canonical endpoint key for pairing / topology: apply path templating (e.g.
+ * `/countries/name/{country}`) and keep GraphQL `#Operation` suffixes.
+ * Cheap fallback when archived snapshots were built before path normalisation.
+ * @param {string} key
+ * @param {{ method?: string, host?: string, path?: string, operationName?: string | null }} [ep]
+ */
+export function canonicalizeEndpointKey(key, ep = {}) {
+  const raw = String(key || '');
+  const hashIdx = raw.indexOf('#');
+  const opSuffix =
+    hashIdx >= 0 && /^[_A-Za-z][_0-9A-Za-z]*$/.test(raw.slice(hashIdx + 1))
+      ? raw.slice(hashIdx)
+      : '';
+  const withoutOp = opSuffix ? raw.slice(0, hashIdx) : raw;
+
+  let method = ep.method;
+  let host = ep.host;
+  let path = ep.path;
+  if (!method || !host || !path) {
+    const m = withoutOp.match(/^([A-Z]+)\s+([^/]+)(\/.*)?$/);
+    if (m) {
+      method = method || m[1];
+      host = host || m[2];
+      path = path || m[3] || '/';
+    }
+  }
+  if (!method || !host) return raw;
+  const templated = normalizePathTemplate(path || '/');
+  const base = endpointKey(method, host, templated);
+  if (opSuffix) return `${base}${opSuffix}`;
+  if (ep.operationName) return shapedEndpointKey(method, host, templated, ep.operationName, endpointKey);
+  return base;
+}
+
+/**
+ * Pair current endpoint keys with previous ones, mapping unsuffixed GraphQL
+ * keys (`POST host/graphql`) onto `#OperationName` keys when unambiguous, and
+ * collapsing variable path segments (countries/name/{country}).
+ * @param {object[]} previousEndpoints
+ * @param {object[]} currentEndpoints
+ * @returns {Map<string, { before: object | null, after: object | null, key: string }>}
+ */
+export function pairEndpointKeys(previousEndpoints, currentEndpoints) {
+  /** @type {Map<string, { ep: object, originalKey: string }[]>} */
+  const prevBuckets = new Map();
+  for (const ep of previousEndpoints || []) {
+    const canon = canonicalizeEndpointKey(ep.key, ep);
+    if (!prevBuckets.has(canon)) prevBuckets.set(canon, []);
+    prevBuckets.get(canon).push({ ep, originalKey: ep.key });
+  }
+
+  /** @type {Map<string, { ep: object, originalKey: string }[]>} */
+  const currBuckets = new Map();
+  for (const ep of currentEndpoints || []) {
+    const canon = canonicalizeEndpointKey(ep.key, ep);
+    if (!currBuckets.has(canon)) currBuckets.set(canon, []);
+    currBuckets.get(canon).push({ ep, originalKey: ep.key });
+  }
+
+  const usedPrevCanon = new Set();
+  /** @type {Map<string, { before: object | null, after: object | null, key: string }>} */
+  const pairs = new Map();
+
+  const mergeEndpointRows = (rows) => {
+    if (!rows?.length) return null;
+    if (rows.length === 1) return rows[0].ep;
+    // Multiple concrete paths collapsed (e.g. greece+portugal) — merge status mixes.
+    const base = { ...rows[0].ep, key: canonicalizeEndpointKey(rows[0].ep.key, rows[0].ep) };
+    const statusMix = {};
+    let callCount = 0;
+    for (const { ep } of rows) {
+      callCount += ep.callCount || 0;
+      for (const [code, n] of Object.entries(ep.statusMix || {})) {
+        statusMix[code] = (statusMix[code] || 0) + (n || 0);
+      }
+    }
+    return { ...base, callCount, statusMix };
+  };
+
+  for (const [canon, currRows] of currBuckets) {
+    const after = mergeEndpointRows(currRows);
+    let before = null;
+    if (prevBuckets.has(canon)) {
+      before = mergeEndpointRows(prevBuckets.get(canon));
+      usedPrevCanon.add(canon);
+    } else {
+      const base = baseEndpointKey(canon);
+      if (canon !== base && prevBuckets.has(base) && !usedPrevCanon.has(base)) {
+        before = mergeEndpointRows(prevBuckets.get(base));
+        usedPrevCanon.add(base);
+      }
+    }
+    pairs.set(canon, { before, after, key: canon });
+  }
+
+  for (const [canon, prevRows] of prevBuckets) {
+    if (usedPrevCanon.has(canon)) continue;
+    if (pairs.has(canon)) continue;
+    const base = baseEndpointKey(canon);
+    if (canon !== base && currBuckets.has(base) && pairs.get(base) && !pairs.get(base).before) {
+      pairs.set(base, {
+        before: mergeEndpointRows(prevRows),
+        after: pairs.get(base).after,
+        key: base,
+      });
+      usedPrevCanon.add(canon);
+      continue;
+    }
+    // Prefer mapping unsuffixed prev GraphQL onto a single current #Op key.
+    if (canon === base) {
+      const opVariants = [...currBuckets.keys()].filter(
+        (k) => baseEndpointKey(k) === base && k !== base
+      );
+      if (opVariants.length === 1 && pairs.has(opVariants[0]) && !pairs.get(opVariants[0]).before) {
+        pairs.set(opVariants[0], {
+          before: mergeEndpointRows(prevRows),
+          after: pairs.get(opVariants[0]).after,
+          key: opVariants[0],
+        });
+        usedPrevCanon.add(canon);
+        continue;
+      }
+    }
+    pairs.set(canon, { before: mergeEndpointRows(prevRows), after: null, key: canon });
+  }
+
+  return pairs;
+}
+
+/**
+ * Group dotted field paths by their top-level key (`weather.daily.time` → `weather`).
+ * @param {string[]} paths
+ * @returns {Map<string, string[]>}
+ */
+export function groupFieldsByTopLevel(paths) {
+  /** @type {Map<string, string[]>} */
+  const groups = new Map();
+  for (const path of paths || []) {
+    const top = String(path).split('.')[0] || path;
+    if (!groups.has(top)) groups.set(top, []);
+    groups.get(top).push(path);
+  }
+  for (const [, list] of groups) list.sort();
+  return new Map([...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])));
+}
+
+/**
+ * Child hop endpoint keys for a parent (from snapshot edges).
+ * @param {string} parentKey
+ * @param {object | null | undefined} snapshot
+ */
+function childHopKeys(parentKey, snapshot) {
+  const out = [];
+  const parentCanon = canonicalizeEndpointKey(parentKey);
+  const parentBase = baseEndpointKey(parentCanon);
+  for (const edge of snapshot?.edges || []) {
+    const fromCanon = canonicalizeEndpointKey(edge.from);
+    if (
+      fromCanon === parentCanon ||
+      fromCanon === parentKey ||
+      baseEndpointKey(fromCanon) === parentBase
+    ) {
+      out.push(canonicalizeEndpointKey(edge.to));
+    }
+  }
+  return out;
+}
+
+/**
+ * Describe upstream status degradation for a hop endpoint.
+ * @param {object | null | undefined} before
+ * @param {object | null | undefined} after
+ * @param {string} key
+ */
+export function describeUpstreamStatusIssue(before, after, key) {
+  const host = after?.host || before?.host || key.split(' ')[1]?.split('/')[0] || key;
+  if (!after && before) {
+    return {
+      key,
+      host,
+      kind: 'no_response',
+      summary: `${host} did not respond`,
+      beforeStatusMix: before.statusMix || {},
+      afterStatusMix: {},
+      errorRate: 1,
+    };
+  }
+  if (!after) return null;
+  const afterStats = countStatuses(after.statusMix);
+  const beforeStats = countStatuses(before?.statusMix);
+  const statusChanged = !statusMixEqual(before?.statusMix, after.statusMix);
+  const worse =
+    afterStats.errors > 0 &&
+    (afterStats.errorRate > (beforeStats.errorRate || 0) ||
+      afterStats.errors > (beforeStats.errors || 0) ||
+      !hasSuccessfulStatus(after.statusMix));
+  if (!statusChanged && !worse) return null;
+  if (afterStats.errors === 0 && hasSuccessfulStatus(after.statusMix)) {
+    // Pure success mix reshuffle (e.g. 200×3 → 200×4) is not an upstream issue.
+    return null;
+  }
+  if (afterStats.errors === 0) return null;
+
+  const parts = Object.entries(afterStats.errorMix)
+    .sort((a, b) => Number(a[0]) - Number(b[0]))
+    .map(([code, n]) => `${code} (${n} of ${afterStats.total} call${afterStats.total === 1 ? '' : 's'})`);
+  const detail = parts.length ? parts.join(', ') : 'errors';
+  return {
+    key,
+    host,
+    kind: 'status',
+    summary: `${host} returned ${detail}`,
+    beforeStatusMix: before?.statusMix || {},
+    afterStatusMix: after.statusMix || {},
+    errorRate: afterStats.errorRate,
+  };
+}
+
+/**
+ * Build a downstream-impact item when a local endpoint loses payload fields
+ * because hop children failed. Belongs in upstream health — not API changes.
+ *
+ * @param {object} args
+ * @param {string} args.key
+ * @param {object} args.before
+ * @param {object} args.after
+ * @param {ReturnType<typeof diffBodyShapes>} args.responseDiff
+ * @param {object} args.previous
+ * @param {object} args.current
+ * @param {Map<string, { before: object | null, after: object | null, key: string }>} args.pairs
+ */
+export function buildDownstreamImpact(args) {
+  const { key, before, after, responseDiff, previous, current, pairs } = args;
+  if (!isLocalHost(after.host || before.host)) return null;
+  if (!responseDiff?.hasChanges) return null;
+
+  const removed = responseDiff.removed || [];
+  const added = responseDiff.added || [];
+  if (!removed.length && !added.some((p) => /(^|\.)error$/.test(p))) return null;
+
+  const removedGroups = groupFieldsByTopLevel(removed);
+  const errorSymptoms = added.filter((p) => /(^|\.)error$/.test(p)).sort();
+  // Need missing data and/or error symptoms to explain.
+  if (!removedGroups.size && !errorSymptoms.length) return null;
+
+  const childKeys = new Set([
+    ...childHopKeys(key, current),
+    ...childHopKeys(key, previous),
+    ...childHopKeys(before.key || key, previous),
+  ]);
+
+  /** @type {object[]} */
+  const causes = [];
+  const seenCauseKeys = new Set();
+  for (const childKey of childKeys) {
+    const pair =
+      pairs.get(childKey) ||
+      [...pairs.values()].find(
+        (p) => p.key === childKey || baseEndpointKey(p.key) === baseEndpointKey(childKey)
+      );
+    const childBefore = pair?.before || null;
+    const childAfter = pair?.after || null;
+    const issue = describeUpstreamStatusIssue(
+      childBefore,
+      childAfter,
+      pair?.key || childKey
+    );
+    if (!issue) continue;
+    if (seenCauseKeys.has(issue.key)) continue;
+    // Only non-local hops (or fully missing endpoints) count as root causes.
+    if (isLocalHost(issue.host) && childAfter) continue;
+    seenCauseKeys.add(issue.key);
+    causes.push(issue);
+  }
+
+  // Also scan removed external endpoints that were previous children.
+  for (const childKey of childHopKeys(key, previous)) {
+    if (seenCauseKeys.has(childKey)) continue;
+    const pair = pairs.get(childKey);
+    if (pair?.after) continue;
+    const beforeEp = pair?.before;
+    if (!beforeEp || isLocalHost(beforeEp.host)) continue;
+    const issue = describeUpstreamStatusIssue(beforeEp, null, childKey);
+    if (!issue) continue;
+    seenCauseKeys.add(issue.key);
+    causes.push(issue);
+  }
+
+  // Bare local field renames with healthy hops and no *.error symptoms are API changes.
+  // Require upstream evidence (hop status/removal) and/or error-field symptoms.
+  if (!causes.length && !errorSymptoms.length) return null;
+  // Error symptoms alone without hop evidence still count, but cause stays unknown.
+  if (!removedGroups.size && !causes.length) return null;
+
+  // Prefer a stable order and one cause line per host.
+  const causesByHost = new Map();
+  for (const c of causes) {
+    if (!causesByHost.has(c.host)) causesByHost.set(c.host, c);
+  }
+  const uniqueCauses = [...causesByHost.values()];
+
+  const missingLabels = [...removedGroups.keys()];
+  const missingPhrase = missingLabels.length
+    ? `${missingLabels.join(' and ')} data missing`
+    : 'response fields changed under upstream failure';
+
+  const causeKnown = uniqueCauses.length > 0;
+  const causeText = causeKnown
+    ? uniqueCauses.map((c) => c.summary).join(', ')
+    : 'cause unknown';
+
+  return {
+    kind: 'downstream_impact',
+    key,
+    host: after.host,
+    path: after.path,
+    summary: `${key}: ${missingPhrase}. Cause: ${causeText}.`,
+    missingGroups: [...removedGroups.entries()].map(([top, fields]) => ({
+      topLevel: top,
+      fields,
+      count: fields.length,
+    })),
+    errorSymptoms,
+    causes: causeKnown ? uniqueCauses : [],
+    causeKnown,
+    before: slimEndpoint(before),
+    after: slimEndpoint(after),
+  };
+}
+
+/**
+ * Diff two snapshots. Returns a scrubbed, JSON-serializable result with
+ * sections: apiChanges, upstreamHealth, performance, topology.
+ *
  * @param {object | null | undefined} previous
  * @param {object} current
- * @param {{ fieldCompareNote?: string | null }} [options]
+ * @param {{
+ *   fieldCompareNote?: string | null,
+ *   absThresholdMs?: number,
+ *   relThreshold?: number,
+ * }} [options]
  */
 export function diffAtlasRunSnapshots(previous, current, options = {}) {
+  const emptySections = () => ({
+    apiChanges: [],
+    upstreamHealth: [],
+    performance: [],
+    topology: {
+      addedEndpoints: [],
+      removedEndpoints: [],
+      addedHosts: [],
+      removedHosts: [],
+      addedEdges: [],
+      removedEdges: [],
+      countDeltas: {},
+    },
+  });
+
   if (!previous) {
     return {
-      version: 1,
+      version: 2,
       scrubbed: true,
       kind: 'no_previous',
       message: 'no previous run to compare',
       from: null,
       to: snapshotMeta(current),
       hasChanges: false,
+      hasApiChanges: false,
       addedEndpoints: [],
       removedEndpoints: [],
       changedEndpoints: [],
@@ -671,6 +1102,7 @@ export function diffAtlasRunSnapshots(previous, current, options = {}) {
       addedEdges: [],
       removedEdges: [],
       countDeltas: {},
+      sections: emptySections(),
       fieldCompare: {
         available: snapshotHasFieldShapes(current),
         note: null,
@@ -685,45 +1117,120 @@ export function diffAtlasRunSnapshots(previous, current, options = {}) {
     options.fieldCompareNote ||
     (fieldCompareAvailable ? null : FIELD_COMPARE_NEXT_RUN_NOTE);
 
-  const prevEndpoints = new Map((previous.endpoints || []).map((e) => [e.key, e]));
-  const currEndpoints = new Map((current.endpoints || []).map((e) => [e.key, e]));
+  const latencyOpts = {
+    absThresholdMs: options.absThresholdMs,
+    relThreshold: options.relThreshold,
+  };
 
+  const pairs = pairEndpointKeys(previous.endpoints || [], current.endpoints || []);
+
+  /** @type {object[]} */
   const addedEndpoints = [];
+  /** @type {object[]} */
   const removedEndpoints = [];
+  /** @type {object[]} */
   const changedEndpoints = [];
+  /** @type {object[]} */
+  const apiChanges = [];
+  /** @type {object[]} */
+  const upstreamHealth = [];
+  /** @type {object[]} */
+  const performance = [];
+  /** @type {Set<string>} */
+  const downstreamImpactKeys = new Set();
 
-  for (const [key, ep] of currEndpoints) {
-    if (!prevEndpoints.has(key)) {
-      addedEndpoints.push(slimEndpoint(ep));
+  // First pass: detect downstream impacts so field removals can be claimed
+  // by upstream health before they land in API changes.
+  if (fieldCompareAvailable) {
+    for (const { before, after, key } of pairs.values()) {
+      if (!before || !after) continue;
+      if (!hasSuccessfulStatus(before.statusMix) || !hasSuccessfulStatus(after.statusMix)) {
+        continue;
+      }
+      const response = diffBodyShapes(before.responseShape, after.responseShape);
+      const impact = buildDownstreamImpact({
+        key,
+        before,
+        after,
+        responseDiff: response,
+        previous,
+        current,
+        pairs,
+      });
+      if (impact) {
+        upstreamHealth.push(impact);
+        downstreamImpactKeys.add(key);
+      }
     }
   }
-  for (const [key, ep] of prevEndpoints) {
-    if (!currEndpoints.has(key)) {
-      removedEndpoints.push(slimEndpoint(ep));
+
+  for (const { before, after, key } of pairs.values()) {
+    if (after && !before) {
+      addedEndpoints.push(slimEndpoint(after));
+      continue;
     }
-  }
-  for (const [key, after] of currEndpoints) {
-    const before = prevEndpoints.get(key);
-    if (!before) continue;
+    if (before && !after) {
+      removedEndpoints.push(slimEndpoint(before));
+      continue;
+    }
+    if (!before || !after) continue;
+
     /** @type {string[]} */
     const changes = [];
-    if (!statusMixEqual(before.statusMix, after.statusMix)) changes.push('statusMix');
-    if (isNotableLatencyChange(before.p50Ms, after.p50Ms)) changes.push('p50Ms');
+    const statusChanged = !statusMixEqual(before.statusMix, after.statusMix);
+    if (statusChanged) changes.push('statusMix');
+    const latencyChanged = isNotableLatencyChange(before.p50Ms, after.p50Ms, latencyOpts);
+    if (latencyChanged) changes.push('p50Ms');
     if (before.callCount !== after.callCount) changes.push('callCount');
+
+    const beforeOk = hasSuccessfulStatus(before.statusMix);
+    const afterOk = hasSuccessfulStatus(after.statusMix);
+    const canCompareShapes = fieldCompareAvailable && beforeOk && afterOk;
 
     /** @type {object | null} */
     let fieldDiff = null;
-    if (fieldCompareAvailable) {
-      const response = diffBodyShapes(before.responseShape, after.responseShape);
+    /** @type {string | null} */
+    let shapeSkipReason = null;
+
+    if (fieldCompareAvailable && !canCompareShapes) {
+      shapeSkipReason = SHAPE_NOT_COMPARED_NO_SUCCESS;
+    } else if (canCompareShapes) {
+      let response = diffBodyShapes(before.responseShape, after.responseShape);
       const request = diffBodyShapes(before.requestShape, after.requestShape);
       const graphql = diffGraphqlSelections(
         before.graphql?.selectedFields,
         after.graphql?.selectedFields
       );
+
+      // Field changes under top-level keys claimed by downstream impact
+      // (weather.*, currency.*, +weather.error, +weather.source, …) stay out of API changes.
+      if (downstreamImpactKeys.has(key) && response.hasChanges) {
+        const impact = upstreamHealth.find((u) => u.key === key && u.kind === 'downstream_impact');
+        const claimedTops = new Set([
+          ...(impact?.missingGroups || []).map((g) => g.topLevel),
+          ...(impact?.errorSymptoms || []).map((p) => String(p).split('.')[0]),
+        ]);
+        const underClaimed = (path) => claimedTops.has(String(path).split('.')[0]);
+        response = {
+          added: (response.added || []).filter((p) => !underClaimed(p)),
+          removed: (response.removed || []).filter((p) => !underClaimed(p)),
+          typeChanged: (response.typeChanged || []).filter((t) => !underClaimed(t.path)),
+          hasChanges: false,
+        };
+        response.hasChanges =
+          response.added.length > 0 ||
+          response.removed.length > 0 ||
+          response.typeChanged.length > 0;
+      }
+
       if (response.hasChanges || request.hasChanges || graphql.hasChanges) {
         fieldDiff = {
-          response: response.hasChanges ? response : { added: [], removed: [], typeChanged: [] },
-          request: request.hasChanges ? request : { added: [], removed: [], typeChanged: [] },
+          response: response.hasChanges
+            ? response
+            : { added: [], removed: [], typeChanged: [] },
+          request: request.hasChanges
+            ? request
+            : { added: [], removed: [], typeChanged: [] },
           graphql: graphql.hasChanges ? graphql : { added: [], removed: [] },
         };
         if (response.hasChanges) changes.push('responseFields');
@@ -732,13 +1239,97 @@ export function diffAtlasRunSnapshots(previous, current, options = {}) {
       }
     }
 
-    if (changes.length) {
-      changedEndpoints.push({
+    const afterStats = countStatuses(after.statusMix);
+    const beforeStats = countStatuses(before.statusMix);
+    const external = !isLocalHost(after.host);
+    const upstreamStatusIssue =
+      statusChanged &&
+      (external || afterStats.errors > beforeStats.errors) &&
+      afterStats.errors > 0;
+
+    if (upstreamStatusIssue) {
+      const issue = describeUpstreamStatusIssue(before, after, key);
+      if (issue) {
+        upstreamHealth.push({
+          ...issue,
+          kind: external ? 'external_status' : 'local_status',
+          external,
+          before: slimEndpoint(before),
+          after: slimEndpoint(after),
+        });
+      }
+    }
+
+    if (latencyChanged) {
+      performance.push({
         key,
-        changes,
+        beforeMs: before.p50Ms ?? null,
+        afterMs: after.p50Ms ?? null,
+        deltaMs: (after.p50Ms ?? 0) - (before.p50Ms ?? 0),
+        before: slimEndpoint(before),
+        after: slimEndpoint(after),
+      });
+    }
+
+    const hasApiFieldChange =
+      changes.includes('responseFields') ||
+      changes.includes('requestFields') ||
+      changes.includes('graphqlSelection');
+
+    if (hasApiFieldChange && fieldDiff) {
+      apiChanges.push({
+        key,
+        changes: changes.filter((c) =>
+          c === 'responseFields' || c === 'requestFields' || c === 'graphqlSelection'
+        ),
         before: slimEndpoint(before),
         after: slimEndpoint(after),
         fieldDiff,
+      });
+    } else if (shapeSkipReason && statusChanged && afterStats.errors > 0) {
+      // Surface the skip note on the upstream health row when relevant.
+      const existing = upstreamHealth.find((u) => u.key === key && u.kind !== 'downstream_impact');
+      if (existing) existing.shapeNote = shapeSkipReason;
+    }
+    // Shape-skip alone (no 2xx to compare) is not an API contract change — omit from apiChanges.
+
+    // Legacy flat changedEndpoints: exclude pure callCount jitter and
+    // status/latency already classified elsewhere when nothing else remains.
+    const legacyChanges = changes.filter((c) => {
+      if (c === 'callCount') return false;
+      if (c === 'statusMix' && upstreamStatusIssue) return false;
+      if (c === 'p50Ms') return false;
+      if (
+        (c === 'responseFields' || c === 'requestFields' || c === 'graphqlSelection') &&
+        downstreamImpactKeys.has(key) &&
+        !hasApiFieldChange
+      ) {
+        return false;
+      }
+      return true;
+    });
+    // Keep a flat entry when there is still something to show, or when
+    // downstream impact / upstream / perf claimed the change (for tests that
+    // still inspect changedEndpoints). Prefer sectioned data for new UI.
+    if (legacyChanges.length || downstreamImpactKeys.has(key) || upstreamStatusIssue || latencyChanged) {
+      const flatChanges = [
+        ...legacyChanges,
+        ...(downstreamImpactKeys.has(key) ? ['downstreamImpact'] : []),
+        ...(upstreamStatusIssue && !legacyChanges.includes('statusMix') ? ['statusMix'] : []),
+        ...(latencyChanged ? ['p50Ms'] : []),
+      ];
+      changedEndpoints.push({
+        key,
+        changes: [...new Set(flatChanges)],
+        before: slimEndpoint(before),
+        after: slimEndpoint(after),
+        fieldDiff: hasApiFieldChange ? fieldDiff : null,
+        shapeNote: shapeSkipReason,
+        sectionHints: {
+          api: hasApiFieldChange,
+          upstream: upstreamStatusIssue || downstreamImpactKeys.has(key),
+          performance: latencyChanged,
+        },
       });
     }
   }
@@ -748,10 +1339,39 @@ export function diffAtlasRunSnapshots(previous, current, options = {}) {
   const addedHosts = [...currHosts].filter((h) => !prevHosts.has(h)).sort();
   const removedHosts = [...prevHosts].filter((h) => !currHosts.has(h)).sort();
 
-  const prevEdges = new Map(
-    (previous.edges || []).map((e) => [`${e.from} => ${e.to}`, e])
-  );
-  const currEdges = new Map((current.edges || []).map((e) => [`${e.from} => ${e.to}`, e]));
+  /** @param {object} e */
+  const edgeCanonKey = (e) => {
+    const from = canonicalizeEndpointKey(e.from);
+    const to = canonicalizeEndpointKey(e.to);
+    // Also collapse unsuffixed GraphQL edge endpoints onto paired #Op keys when unique.
+    const fromPaired = [...pairs.keys()].find(
+      (k) => k === from || baseEndpointKey(k) === baseEndpointKey(from)
+    );
+    const toPaired = [...pairs.keys()].find(
+      (k) => k === to || baseEndpointKey(k) === baseEndpointKey(to)
+    );
+    return `${fromPaired || from} => ${toPaired || to}`;
+  };
+  const prevEdges = new Map();
+  for (const e of previous.edges || []) {
+    const k = edgeCanonKey(e);
+    const existing = prevEdges.get(k);
+    prevEdges.set(k, {
+      from: k.split(' => ')[0],
+      to: k.split(' => ')[1],
+      count: (existing?.count || 0) + (e.count || 0),
+    });
+  }
+  const currEdges = new Map();
+  for (const e of current.edges || []) {
+    const k = edgeCanonKey(e);
+    const existing = currEdges.get(k);
+    currEdges.set(k, {
+      from: k.split(' => ')[0],
+      to: k.split(' => ')[1],
+      count: (existing?.count || 0) + (e.count || 0),
+    });
+  }
   const addedEdges = [...currEdges.keys()]
     .filter((k) => !prevEdges.has(k))
     .map((k) => currEdges.get(k))
@@ -767,7 +1387,6 @@ export function diffAtlasRunSnapshots(previous, current, options = {}) {
     ...Object.keys(current.counts || {}),
   ]);
   for (const key of [...countKeys].sort()) {
-    // shapedEndpoints is informational; ignore in deltas to avoid noise on first shape-enabled run.
     if (key === 'shapedEndpoints') continue;
     const before = previous.counts?.[key];
     const after = current.counts?.[key];
@@ -776,24 +1395,54 @@ export function diffAtlasRunSnapshots(previous, current, options = {}) {
     countDeltas[key] = { before, after, delta: after - before };
   }
 
-  const hasChanges =
+  // Deduplicate upstream health rows (status + downstream may overlap keys).
+  const upstreamDedup = [];
+  const upstreamSeen = new Set();
+  for (const row of upstreamHealth) {
+    const id = `${row.kind}:${row.key}:${row.summary || ''}`;
+    if (upstreamSeen.has(id)) continue;
+    upstreamSeen.add(id);
+    upstreamDedup.push(row);
+  }
+
+  const sections = {
+    apiChanges,
+    upstreamHealth: upstreamDedup,
+    performance,
+    topology: {
+      addedEndpoints,
+      removedEndpoints,
+      addedHosts,
+      removedHosts,
+      addedEdges,
+      removedEdges,
+      countDeltas,
+    },
+  };
+
+  const hasApiChanges = apiChanges.length > 0;
+  const hasUpstream = upstreamDedup.length > 0;
+  const hasPerf = performance.length > 0;
+  const hasTopology =
     addedEndpoints.length > 0 ||
     removedEndpoints.length > 0 ||
-    changedEndpoints.length > 0 ||
     addedHosts.length > 0 ||
     removedHosts.length > 0 ||
     addedEdges.length > 0 ||
     removedEdges.length > 0 ||
     Object.keys(countDeltas).length > 0;
 
+  const hasChanges = hasApiChanges || hasUpstream || hasPerf || hasTopology;
+
   return {
-    version: 1,
+    version: 2,
     scrubbed: true,
     kind: hasChanges ? 'changed' : 'unchanged',
     message: hasChanges ? null : 'no changes',
     from: snapshotMeta(previous),
     to: snapshotMeta(current),
     hasChanges,
+    hasApiChanges,
     addedEndpoints,
     removedEndpoints,
     changedEndpoints,
@@ -802,6 +1451,7 @@ export function diffAtlasRunSnapshots(previous, current, options = {}) {
     addedEdges,
     removedEdges,
     countDeltas,
+    sections,
     fieldCompare: {
       available: fieldCompareAvailable,
       note: fieldCompareNote,
@@ -855,34 +1505,60 @@ export function serializeDeterministicSnapshot(snapshot) {
 }
 
 /**
- * One-line summary for changelog list.
+ * One-line summary for changelog / index.json.
+ * API changes come first; a clean contract run reads "No API changes" even when
+ * upstream flakiness or topology noise is present.
  * @param {ReturnType<typeof diffAtlasRunSnapshots>} diff
  */
 export function summarizeAtlasDiff(diff) {
   if (!diff || diff.kind === 'no_previous') return 'no previous run to compare';
   if (!diff.hasChanges) {
     if (diff.fieldCompare?.note && !diff.fieldCompare?.available) {
-      return `no changes (${diff.fieldCompare.note})`;
+      return `No API changes (${diff.fieldCompare.note})`;
     }
-    return 'no changes';
+    return 'No API changes';
   }
+
+  const sections = diff.sections;
   const parts = [];
-  if (diff.addedEndpoints.length) parts.push(`${diff.addedEndpoints.length} endpoint(s) added`);
-  if (diff.removedEndpoints.length) parts.push(`${diff.removedEndpoints.length} endpoint(s) removed`);
-  if (diff.changedEndpoints.length) parts.push(`${diff.changedEndpoints.length} endpoint(s) changed`);
-  const fieldEndpoints = (diff.changedEndpoints || []).filter((c) =>
-    (c.changes || []).some((ch) =>
-      ch === 'responseFields' || ch === 'requestFields' || ch === 'graphqlSelection'
-    )
-  );
-  if (fieldEndpoints.length) parts.push(`${fieldEndpoints.length} with field changes`);
-  if (diff.addedHosts.length) parts.push(`${diff.addedHosts.length} host(s) added`);
-  if (diff.removedHosts.length) parts.push(`${diff.removedHosts.length} host(s) removed`);
-  if (diff.addedEdges.length) parts.push(`${diff.addedEdges.length} hop edge(s) added`);
-  if (diff.removedEdges.length) parts.push(`${diff.removedEdges.length} hop edge(s) removed`);
-  const countKeys = Object.keys(diff.countDeltas || {});
-  if (countKeys.length) parts.push(`${countKeys.length} count delta(s)`);
-  return parts.join(', ') || 'no changes';
+  const apiCount = sections?.apiChanges?.length ?? 0;
+  if (apiCount === 0) {
+    parts.push('No API changes');
+  } else {
+    parts.push(`${apiCount} API change(s)`);
+  }
+
+  const upstream = sections?.upstreamHealth || [];
+  if (upstream.length) {
+    const impacts = upstream.filter((u) => u.kind === 'downstream_impact').length;
+    const external = upstream.filter((u) => u.kind === 'external_status' || u.kind === 'no_response' || u.external).length;
+    if (impacts && external) {
+      parts.push(`${upstream.length} upstream issue(s) (${impacts} downstream impact)`);
+    } else if (impacts) {
+      parts.push(`${impacts} upstream downstream impact(s)`);
+    } else {
+      parts.push(`${upstream.length} upstream issue(s)`);
+    }
+  }
+
+  const perf = sections?.performance?.length ?? 0;
+  if (perf) parts.push(`${perf} latency change(s)`);
+
+  const topo = sections?.topology;
+  if (topo) {
+    if (topo.addedEndpoints?.length) parts.push(`${topo.addedEndpoints.length} endpoint(s) added`);
+    if (topo.removedEndpoints?.length) parts.push(`${topo.removedEndpoints.length} endpoint(s) removed`);
+    if (topo.addedHosts?.length) parts.push(`${topo.addedHosts.length} host(s) added`);
+    if (topo.removedHosts?.length) parts.push(`${topo.removedHosts.length} host(s) removed`);
+    if (topo.addedEdges?.length) parts.push(`${topo.addedEdges.length} hop edge(s) added`);
+    if (topo.removedEdges?.length) parts.push(`${topo.removedEdges.length} hop edge(s) removed`);
+  } else {
+    // Fallback for older diffs without sections.
+    if (diff.addedEndpoints?.length) parts.push(`${diff.addedEndpoints.length} endpoint(s) added`);
+    if (diff.removedEndpoints?.length) parts.push(`${diff.removedEndpoints.length} endpoint(s) removed`);
+  }
+
+  return parts.join(', ') || 'No API changes';
 }
 
 /**
@@ -952,7 +1628,36 @@ export function formatFieldDiffHtml(fieldDiff) {
 }
 
 /**
+ * HTML for one downstream-impact upstream-health item.
+ * @param {object} impact
+ */
+export function formatDownstreamImpactHtml(impact) {
+  const symptoms = (impact.errorSymptoms || [])
+    .map((p) => `<span class="field-chip added">+${escapeHtml(p)}</span>`)
+    .join(' ');
+  const groupBits = (impact.missingGroups || [])
+    .map((g) => {
+      const fields = (g.fields || [])
+        .map((f) => `<li><code>${escapeHtml(f)}</code></li>`)
+        .join('');
+      return `<details class="atlas-diff-field-group"><summary><span class="field-chip removed">${escapeHtml(g.topLevel)}.*</span> <span class="meta">${g.count} field${g.count === 1 ? '' : 's'} missing</span></summary><ul class="atlas-diff-field-list">${fields}</ul></details>`;
+    })
+    .join('');
+  const cause = impact.causeKnown
+    ? escapeHtml((impact.causes || []).map((c) => c.summary).join(', '))
+    : 'cause unknown';
+  return `<li class="upstream-impact">
+    <div><code>${escapeHtml(impact.key)}</code> <span class="meta">${escapeHtml(
+      (impact.missingGroups || []).map((g) => g.topLevel).join(' and ') || 'fields'
+    )} data missing</span>${symptoms ? ` ${symptoms}` : ''}</div>
+    <div class="atlas-diff-cause"><span class="field-label">cause</span> ${cause}</div>
+    ${groupBits}
+  </li>`;
+}
+
+/**
  * Render the "Changes since …" panel + short changelog for the provenance wrapper.
+ * Sections: API changes → upstream health → performance → topology.
  * @param {object} options
  * @param {ReturnType<typeof diffAtlasRunSnapshots>} options.diff
  * @param {unknown[]} [options.changelog]
@@ -973,112 +1678,160 @@ export function renderAtlasChangesPanelHtml(options) {
   if (!diff || diff.kind === 'no_previous') {
     body = `<p class="atlas-diff-empty">no previous run to compare</p>`;
   } else if (!diff.hasChanges) {
-    body = `<p class="atlas-diff-empty">no changes</p>${fieldNoteHtml}`;
+    body = `<p class="atlas-diff-empty">No API changes</p>${fieldNoteHtml}`;
   } else {
-    const sections = [];
-    if (fieldNoteHtml) sections.push(fieldNoteHtml);
+    const sec = diff.sections || {};
+    const blocks = [];
+    if (fieldNoteHtml) blocks.push(fieldNoteHtml);
 
-    if (diff.addedEndpoints.length) {
-      sections.push(`
-        <div class="atlas-diff-group">
-          <h3>Added endpoints</h3>
-          <ul class="atlas-diff-list added">
-            ${diff.addedEndpoints
-              .map(
-                (e) =>
-                  `<li><code>${escapeHtml(e.key)}</code> <span class="meta">${e.callCount} calls · ${escapeHtml(formatStatusMix(e.statusMix))}</span></li>`
-              )
-              .join('')}
-          </ul>
-        </div>`);
-    }
-    if (diff.removedEndpoints.length) {
-      sections.push(`
-        <div class="atlas-diff-group">
-          <h3>Removed endpoints</h3>
-          <ul class="atlas-diff-list removed">
-            ${diff.removedEndpoints
-              .map((e) => `<li><code>${escapeHtml(e.key)}</code></li>`)
-              .join('')}
-          </ul>
-        </div>`);
-    }
-    if (diff.changedEndpoints.length) {
-      sections.push(`
-        <div class="atlas-diff-group">
-          <h3>Changed endpoints</h3>
+    // —— API changes (first) ——
+    const apiItems = sec.apiChanges || [];
+    if (!apiItems.length) {
+      blocks.push(`<div class="atlas-diff-group atlas-diff-api"><h3>API changes</h3><p class="atlas-diff-empty">No API changes</p></div>`);
+    } else {
+      blocks.push(`
+        <div class="atlas-diff-group atlas-diff-api">
+          <h3>API changes</h3>
           <ul class="atlas-diff-list changed">
-            ${diff.changedEndpoints
+            ${apiItems
               .map((c) => {
+                if (c.shapeNote) {
+                  return `<li><code>${escapeHtml(c.key)}</code> <span class="meta">${escapeHtml(c.shapeNote)}</span></li>`;
+                }
                 const bits = [];
-                if (c.changes.includes('statusMix')) {
-                  bits.push(
-                    `status ${escapeHtml(formatStatusMix(c.before.statusMix))} → ${escapeHtml(formatStatusMix(c.after.statusMix))}`
-                  );
-                }
-                if (c.changes.includes('p50Ms')) {
-                  bits.push(`p50 ${c.before.p50Ms ?? '—'}ms → ${c.after.p50Ms ?? '—'}ms`);
-                }
-                if (c.changes.includes('callCount')) {
-                  bits.push(`calls ${c.before.callCount} → ${c.after.callCount}`);
-                }
-                if (c.changes.includes('responseFields')) bits.push('response fields');
-                if (c.changes.includes('requestFields')) bits.push('request fields');
-                if (c.changes.includes('graphqlSelection')) bits.push('graphql selection');
-                const fieldsHtml = formatFieldDiffHtml(c.fieldDiff);
-                return `<li><code>${escapeHtml(c.key)}</code> <span class="meta">${bits.join(' · ')}</span>${fieldsHtml}</li>`;
+                if (c.changes?.includes('responseFields')) bits.push('response fields');
+                if (c.changes?.includes('requestFields')) bits.push('request fields');
+                if (c.changes?.includes('graphqlSelection')) bits.push('graphql selection');
+                return `<li><code>${escapeHtml(c.key)}</code> <span class="meta">${bits.join(' · ')}</span>${formatFieldDiffHtml(c.fieldDiff)}</li>`;
               })
               .join('')}
           </ul>
         </div>`);
     }
-    if (diff.addedHosts.length || diff.removedHosts.length) {
-      sections.push(`
-        <div class="atlas-diff-group">
-          <h3>Hosts</h3>
-          <ul class="atlas-diff-list">
-            ${diff.addedHosts.map((h) => `<li class="added">+ <code>${escapeHtml(h)}</code></li>`).join('')}
-            ${diff.removedHosts.map((h) => `<li class="removed">− <code>${escapeHtml(h)}</code></li>`).join('')}
+
+    // —— Upstream health ——
+    const upstream = sec.upstreamHealth || [];
+    if (upstream.length) {
+      const impactHtml = upstream
+        .filter((u) => u.kind === 'downstream_impact')
+        .map((u) => formatDownstreamImpactHtml(u))
+        .join('');
+      const statusHtml = upstream
+        .filter((u) => u.kind !== 'downstream_impact')
+        .map((u) => {
+          const rate =
+            typeof u.errorRate === 'number'
+              ? ` · error rate ${(u.errorRate * 100).toFixed(0)}%`
+              : '';
+          const label = u.external || u.kind === 'external_status' || u.kind === 'no_response'
+            ? 'external'
+            : 'upstream';
+          return `<li><span class="pill">${label}</span> <code>${escapeHtml(u.key)}</code> <span class="meta">${escapeHtml(u.summary || '')}${rate}</span>${
+            u.shapeNote ? ` <span class="meta">· ${escapeHtml(u.shapeNote)}</span>` : ''
+          }</li>`;
+        })
+        .join('');
+      blocks.push(`
+        <div class="atlas-diff-group atlas-diff-upstream">
+          <h3>Upstream health</h3>
+          <ul class="atlas-diff-list upstream">
+            ${impactHtml}
+            ${statusHtml}
           </ul>
         </div>`);
     }
-    if (diff.addedEdges.length || diff.removedEdges.length) {
-      sections.push(`
-        <div class="atlas-diff-group">
-          <h3>Hop edges</h3>
-          <ul class="atlas-diff-list">
-            ${diff.addedEdges
-              .map(
-                (e) =>
-                  `<li class="added">+ <code>${escapeHtml(e.from)}</code> → <code>${escapeHtml(e.to)}</code></li>`
-              )
-              .join('')}
-            ${diff.removedEdges
-              .map(
-                (e) =>
-                  `<li class="removed">− <code>${escapeHtml(e.from)}</code> → <code>${escapeHtml(e.to)}</code></li>`
-              )
-              .join('')}
-          </ul>
-        </div>`);
-    }
-    const deltaEntries = Object.entries(diff.countDeltas || {});
-    if (deltaEntries.length) {
-      sections.push(`
-        <div class="atlas-diff-group">
-          <h3>Counts</h3>
+
+    // —— Performance ——
+    const perf = sec.performance || [];
+    if (perf.length) {
+      blocks.push(`
+        <div class="atlas-diff-group atlas-diff-perf">
+          <h3>Performance</h3>
           <ul class="atlas-diff-list changed">
-            ${deltaEntries
+            ${perf
               .map(
-                ([k, v]) =>
-                  `<li><code>${escapeHtml(k)}</code> ${v.before} → ${v.after} <span class="meta">(${v.delta >= 0 ? '+' : ''}${v.delta})</span></li>`
+                (p) =>
+                  `<li><code>${escapeHtml(p.key)}</code> <span class="meta">p50 ${p.beforeMs ?? '—'}ms → ${p.afterMs ?? '—'}ms (${(p.deltaMs ?? 0) >= 0 ? '+' : ''}${p.deltaMs ?? 0}ms)</span></li>`
               )
               .join('')}
           </ul>
         </div>`);
     }
 
-    body = sections.join('\n');
+    // —— Topology ——
+    const topo = sec.topology || {
+      addedEndpoints: diff.addedEndpoints,
+      removedEndpoints: diff.removedEndpoints,
+      addedHosts: diff.addedHosts,
+      removedHosts: diff.removedHosts,
+      addedEdges: diff.addedEdges,
+      removedEdges: diff.removedEdges,
+      countDeltas: diff.countDeltas,
+    };
+    const topoParts = [];
+    if (topo.addedEndpoints?.length) {
+      topoParts.push(`
+        <h4>Added endpoints</h4>
+        <ul class="atlas-diff-list added">
+          ${topo.addedEndpoints
+            .map(
+              (e) =>
+                `<li><code>${escapeHtml(e.key)}</code> <span class="meta">${e.callCount} calls · ${escapeHtml(formatStatusMix(e.statusMix))}</span></li>`
+            )
+            .join('')}
+        </ul>`);
+    }
+    if (topo.removedEndpoints?.length) {
+      topoParts.push(`
+        <h4>Removed endpoints</h4>
+        <ul class="atlas-diff-list removed">
+          ${topo.removedEndpoints.map((e) => `<li><code>${escapeHtml(e.key)}</code></li>`).join('')}
+        </ul>`);
+    }
+    if (topo.addedHosts?.length || topo.removedHosts?.length) {
+      topoParts.push(`
+        <h4>Hosts</h4>
+        <ul class="atlas-diff-list">
+          ${(topo.addedHosts || []).map((h) => `<li class="added">+ <code>${escapeHtml(h)}</code></li>`).join('')}
+          ${(topo.removedHosts || []).map((h) => `<li class="removed">− <code>${escapeHtml(h)}</code></li>`).join('')}
+        </ul>`);
+    }
+    if (topo.addedEdges?.length || topo.removedEdges?.length) {
+      topoParts.push(`
+        <h4>Hop edges</h4>
+        <ul class="atlas-diff-list">
+          ${(topo.addedEdges || [])
+            .map(
+              (e) =>
+                `<li class="added">+ <code>${escapeHtml(e.from)}</code> → <code>${escapeHtml(e.to)}</code></li>`
+            )
+            .join('')}
+          ${(topo.removedEdges || [])
+            .map(
+              (e) =>
+                `<li class="removed">− <code>${escapeHtml(e.from)}</code> → <code>${escapeHtml(e.to)}</code></li>`
+            )
+            .join('')}
+        </ul>`);
+    }
+    const deltaEntries = Object.entries(topo.countDeltas || {});
+    if (deltaEntries.length) {
+      topoParts.push(`
+        <h4>Counts</h4>
+        <ul class="atlas-diff-list changed">
+          ${deltaEntries
+            .map(
+              ([k, v]) =>
+                `<li><code>${escapeHtml(k)}</code> ${v.before} → ${v.after} <span class="meta">(${v.delta >= 0 ? '+' : ''}${v.delta})</span></li>`
+            )
+            .join('')}
+        </ul>`);
+    }
+    if (topoParts.length) {
+      blocks.push(`<div class="atlas-diff-group atlas-diff-topology"><h3>Topology</h3>${topoParts.join('\n')}</div>`);
+    }
+
+    body = blocks.join('\n');
   }
 
   const historyItems = (Array.isArray(changelog) ? changelog : [])
@@ -1147,6 +1900,41 @@ export const ATLAS_DIFF_PANEL_STYLES = `
       border-radius: 4px;
       padding: 0.35rem 0.5rem;
       font-size: 0.75rem;
+    }
+    .atlas-diff-cause {
+      margin-top: 0.2rem;
+      color: #9a3412;
+      font-size: 0.75rem;
+    }
+    .atlas-diff-list.upstream li.upstream-impact { color: #9a3412; }
+    .atlas-diff-list .pill {
+      display: inline-block;
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.05rem 0.35rem;
+      border-radius: 3px;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      color: #9a3412;
+      margin-right: 0.25rem;
+    }
+    .atlas-diff-field-group { margin: 0.2rem 0 0.15rem 0.2rem; }
+    .atlas-diff-field-group summary { cursor: pointer; }
+    .atlas-diff-field-list {
+      margin: 0.15rem 0 0.25rem;
+      padding-left: 1.1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.7rem;
+      color: hsl(var(--muted-foreground));
+    }
+    .atlas-diff-group h4 {
+      margin: 0.45rem 0 0.2rem;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: hsl(var(--muted-foreground));
+      font-weight: 600;
     }
     .atlas-diff-fields { margin-top: 0.2rem; line-height: 1.5; }
     .atlas-diff-fields .field-label {

@@ -184,6 +184,25 @@ export function buildBodyShape(body) {
 }
 
 /**
+ * Historical exchange scrubbing collapsed volatile arrays (e.g. `daily.time`) to a
+ * scalar `"<volatile>"`, so backfilled shapes recorded `daily.time` while event-based
+ * shapes correctly record `daily.time[]`. Treat `path` ↔ `path[]` as the same key
+ * when one side is missing the other form.
+ * @param {string} path
+ * @param {Set<string>} keys
+ */
+function hasPathOrArrayForm(path, keys) {
+  if (keys.has(path)) return path;
+  if (path.endsWith('[]')) {
+    const bare = path.slice(0, -2);
+    if (keys.has(bare)) return bare;
+  } else if (keys.has(`${path}[]`)) {
+    return `${path}[]`;
+  }
+  return null;
+}
+
+/**
  * Diff two shape records.
  * @param {{ fields?: Record<string, string> } | null | undefined} previous
  * @param {{ fields?: Record<string, string> } | null | undefined} current
@@ -194,16 +213,33 @@ export function diffBodyShapes(previous, current) {
   const prevKeys = new Set(Object.keys(before));
   const currKeys = new Set(Object.keys(after));
 
-  const added = [...currKeys].filter((k) => !prevKeys.has(k)).sort();
-  const removed = [...prevKeys].filter((k) => !currKeys.has(k)).sort();
+  const matchedPrev = new Set();
+  const matchedCurr = new Set();
+
   /** @type {{ path: string, before: string, after: string }[]} */
   const typeChanged = [];
+
   for (const path of [...currKeys].sort()) {
-    if (!prevKeys.has(path)) continue;
-    if (before[path] !== after[path]) {
-      typeChanged.push({ path, before: before[path], after: after[path] });
+    const prevPath = hasPathOrArrayForm(path, prevKeys);
+    if (!prevPath) continue;
+    matchedCurr.add(path);
+    matchedPrev.add(prevPath);
+    const canonical = path.endsWith('[]') || prevPath.endsWith('[]')
+      ? path.endsWith('[]')
+        ? path
+        : prevPath
+      : path;
+    if (before[prevPath] !== after[path]) {
+      typeChanged.push({
+        path: canonical,
+        before: before[prevPath],
+        after: after[path],
+      });
     }
   }
+
+  const added = [...currKeys].filter((k) => !matchedCurr.has(k)).sort();
+  const removed = [...prevKeys].filter((k) => !matchedPrev.has(k)).sort();
 
   return {
     added,

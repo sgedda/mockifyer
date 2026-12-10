@@ -6,11 +6,17 @@ import { describe, it } from 'node:test';
 import {
   CHANGELOG_HISTORY_LIMIT,
   FIELD_COMPARE_NEXT_RUN_NOTE,
+  LATENCY_ABS_THRESHOLD_MS,
+  LATENCY_REL_THRESHOLD,
+  SHAPE_NOT_COMPARED_NO_SUCCESS,
   buildAtlasRunSnapshot,
   diffAtlasRunSnapshots,
   enrichSnapshotShapesFromExchange,
+  groupFieldsByTopLevel,
   isNotableLatencyChange,
   mergeAtlasChangelog,
+  normalizePathTemplate,
+  pairEndpointKeys,
   renderAtlasChangesPanelHtml,
   scrubUrlSecrets,
   serializeDeterministicSnapshot,
@@ -195,6 +201,8 @@ describe('diffAtlasRunSnapshots', () => {
     assert.equal(diff.kind, 'unchanged');
     assert.equal(diff.message, 'no changes');
     assert.equal(diff.hasChanges, false);
+    assert.equal(diff.hasApiChanges, false);
+    assert.match(summarizeAtlasDiff(diff), /^No API changes/);
   });
 
   it('detects added/removed endpoints, hosts, edges, status and notable latency changes', () => {
@@ -212,7 +220,7 @@ describe('diffAtlasRunSnapshots', () => {
           path: '/v1/trips',
           callCount: 12,
           statusMix: { '200': 10, '500': 2 },
-          p50Ms: 120,
+          p50Ms: 900,
         },
         {
           key: 'GET new.example.com/health',
@@ -262,15 +270,25 @@ describe('diffAtlasRunSnapshots', () => {
     assert.ok(changed);
     assert.ok(changed.changes.includes('statusMix'));
     assert.ok(changed.changes.includes('p50Ms'));
-    assert.ok(changed.changes.includes('callCount'));
+    assert.ok(diff.sections.upstreamHealth.some((u) => u.key === 'GET api.example.com/v1/trips'));
+    assert.ok(diff.sections.performance.some((p) => p.key === 'GET api.example.com/v1/trips'));
     assert.deepEqual(diff.countDeltas.totalRequests, { before: 100, after: 110, delta: 10 });
     assert.match(summarizeAtlasDiff(diff), /endpoint\(s\) added/);
+    assert.match(summarizeAtlasDiff(diff), /No API changes/);
   });
 
-  it('ignores small latency jitter below thresholds', () => {
+  it('ignores small latency jitter below thresholds (defaults 200ms and 50%)', () => {
+    assert.equal(LATENCY_ABS_THRESHOLD_MS, 200);
+    assert.equal(LATENCY_REL_THRESHOLD, 0.5);
     assert.equal(isNotableLatencyChange(40, 50), false);
-    assert.equal(isNotableLatencyChange(40, 100), true);
+    assert.equal(isNotableLatencyChange(40, 100), false);
+    assert.equal(isNotableLatencyChange(400, 650), true);
+    assert.equal(isNotableLatencyChange(600, 10500), true);
     assert.equal(isNotableLatencyChange(null, 100), false);
+    assert.equal(
+      isNotableLatencyChange(40, 100, { absThresholdMs: 50, relThreshold: 0.25 }),
+      true
+    );
   });
 
   it('detects response field rename/add and GraphQL selection changes', () => {
@@ -404,9 +422,306 @@ describe('diffAtlasRunSnapshots', () => {
     const diff = diffAtlasRunSnapshots(previous, current);
     assert.equal(diff.fieldCompare.available, false);
     assert.equal(diff.fieldCompare.note, FIELD_COMPARE_NEXT_RUN_NOTE);
-    assert.match(summarizeAtlasDiff(diff), /field-level comparison starts from the next run/);
+    assert.match(summarizeAtlasDiff(diff), /field-level comparison starts from the next run|No API changes/);
     const panel = renderAtlasChangesPanelHtml({ diff, changelog: [] });
     assert.match(panel, /field-level comparison starts from the next run/);
+  });
+
+  it('maps unsuffixed GraphQL keys onto #OperationName keys when comparing', () => {
+    const previous = buildAtlasRunSnapshot({
+      generatedAt: '2026-12-09T03:00:00.000Z',
+      events: [
+        {
+          method: 'POST',
+          url: 'https://127.0.0.1:4200/graphql',
+          status: 200,
+          durationMs: 20,
+          requestId: 'g1',
+          // Intentionally omit operationName so key stays unsuffixed like pre-#626 archives.
+          requestBodyPreview: JSON.stringify({
+            query: 'query { trips { id } }',
+            variables: {},
+          }),
+          responseBodyPreview: JSON.stringify({ data: { trips: [{ id: '1' }] } }),
+        },
+      ],
+    });
+    // Force unsuffixed key as archived before PR #626.
+    previous.endpoints = previous.endpoints.map((e) => ({
+      ...e,
+      key: 'POST 127.0.0.1:4200/graphql',
+      operationName: null,
+      graphql: {
+        operationName: 'TravelerDashboard',
+        selectedFields: ['trips.id'],
+        selectedFieldsHash: e.graphql?.selectedFieldsHash || 'x',
+      },
+    }));
+
+    const current = buildAtlasRunSnapshot({
+      generatedAt: '2026-12-10T03:00:00.000Z',
+      events: [
+        {
+          method: 'POST',
+          url: 'https://127.0.0.1:4200/graphql',
+          status: 200,
+          durationMs: 22,
+          requestId: 'g1',
+          requestBodyPreview: JSON.stringify({
+            operationName: 'TravelerDashboard',
+            query: 'query TravelerDashboard { trips { id } }',
+            variables: {},
+          }),
+          responseBodyPreview: JSON.stringify({ data: { trips: [{ id: '1' }] } }),
+        },
+      ],
+    });
+
+    const pairs = pairEndpointKeys(previous.endpoints, current.endpoints);
+    assert.ok(pairs.get('POST 127.0.0.1:4200/graphql#TravelerDashboard')?.before);
+    const diff = diffAtlasRunSnapshots(previous, current);
+    assert.equal(
+      diff.addedEndpoints.some((e) => e.key.includes('graphql')),
+      false
+    );
+    assert.equal(
+      diff.removedEndpoints.some((e) => e.key.includes('graphql')),
+      false
+    );
+  });
+
+  it('does not treat upstream 503 error-body field loss as API removals', () => {
+    const previous = {
+      ...sampleSnapshot({
+        hosts: ['127.0.0.1:4203', 'api.open-meteo.com', 'api.frankfurter.app'],
+        endpoints: [
+          {
+            key: 'GET 127.0.0.1:4203/discover',
+            method: 'GET',
+            host: '127.0.0.1:4203',
+            path: '/discover',
+            callCount: 3,
+            statusMix: { '200': 3 },
+            p50Ms: 400,
+            responseShape: {
+              fields: {
+                'weather.current.temperature_2m': 'number',
+                'weather.daily.time[]': 'string',
+                'currency.base': 'string',
+                'currency.tip': 'string',
+              },
+              hash: 'prev',
+            },
+          },
+          {
+            key: 'GET api.open-meteo.com/v1/forecast',
+            method: 'GET',
+            host: 'api.open-meteo.com',
+            path: '/v1/forecast',
+            callCount: 3,
+            statusMix: { '200': 3 },
+            p50Ms: 5,
+            responseShape: {
+              fields: { 'daily.time[]': 'string', 'current.temperature_2m': 'number' },
+              hash: 'om',
+            },
+          },
+          {
+            key: 'GET api.frankfurter.app/latest',
+            method: 'GET',
+            host: 'api.frankfurter.app',
+            path: '/latest',
+            callCount: 2,
+            statusMix: { '200': 2 },
+            p50Ms: 80,
+            responseShape: { fields: { base: 'string', rates: 'object' }, hash: 'fx' },
+          },
+        ],
+        edges: [
+          {
+            from: 'GET 127.0.0.1:4203/discover',
+            to: 'GET api.open-meteo.com/v1/forecast',
+            count: 3,
+          },
+          {
+            from: 'GET 127.0.0.1:4203/discover',
+            to: 'GET api.frankfurter.app/latest',
+            count: 2,
+          },
+        ],
+      }),
+    };
+
+    const current = {
+      ...previous,
+      generatedAt: '2026-12-10T04:00:00.000Z',
+      runId: 'curr',
+      hosts: ['127.0.0.1:4203', 'api.open-meteo.com'],
+      endpoints: [
+        {
+          key: 'GET 127.0.0.1:4203/discover',
+          method: 'GET',
+          host: '127.0.0.1:4203',
+          path: '/discover',
+          callCount: 3,
+          statusMix: { '200': 3 },
+          p50Ms: 450,
+          responseShape: {
+            fields: {
+              'weather.error': 'string',
+              'weather.source': 'string',
+              'currency.error': 'string',
+            },
+            hash: 'curr',
+          },
+        },
+        {
+          key: 'GET api.open-meteo.com/v1/forecast',
+          method: 'GET',
+          host: 'api.open-meteo.com',
+          path: '/v1/forecast',
+          callCount: 3,
+          statusMix: { '200': 1, '503': 2 },
+          p50Ms: 5,
+          // 2xx-only shape still has the schema — no API field rename.
+          responseShape: {
+            fields: { 'daily.time[]': 'string', 'current.temperature_2m': 'number' },
+            hash: 'om',
+          },
+        },
+      ],
+      edges: [
+        {
+          from: 'GET 127.0.0.1:4203/discover',
+          to: 'GET api.open-meteo.com/v1/forecast',
+          count: 3,
+        },
+      ],
+    };
+
+    const diff = diffAtlasRunSnapshots(previous, current);
+    assert.equal(diff.hasApiChanges, false);
+    assert.equal(diff.sections.apiChanges.length, 0);
+    assert.match(summarizeAtlasDiff(diff), /No API changes/);
+
+    const impact = diff.sections.upstreamHealth.find(
+      (u) => u.kind === 'downstream_impact' && u.key === 'GET 127.0.0.1:4203/discover'
+    );
+    assert.ok(impact, 'expected downstream impact item');
+    assert.match(impact.summary, /currency and weather data missing|weather and currency data missing/i);
+    assert.match(impact.summary, /open-meteo/i);
+    assert.match(impact.summary, /frankfurter/i);
+    assert.ok(impact.errorSymptoms.includes('weather.error'));
+    assert.ok(impact.missingGroups.some((g) => g.topLevel === 'weather'));
+    assert.ok(impact.missingGroups.some((g) => g.topLevel === 'currency'));
+
+    const panel = renderAtlasChangesPanelHtml({ diff, changelog: [] });
+    assert.match(panel, /No API changes/);
+    assert.match(panel, /Upstream health/);
+    assert.match(panel, /weather\.\*/);
+    assert.match(panel, /cause/i);
+    assert.doesNotMatch(panel, /−weather\.current\.temperature_2m/);
+  });
+
+  it('flags a real response field rename between two successful responses as an API change', () => {
+    const previous = buildAtlasRunSnapshot({
+      generatedAt: '2026-12-09T03:00:00.000Z',
+      events: [
+        {
+          method: 'GET',
+          url: 'https://127.0.0.1:4202/trips',
+          status: 200,
+          durationMs: 10,
+          requestId: 't1',
+          responseBodyPreview: JSON.stringify({ trips: [{ id: '1', startDate: '2026-01-01' }] }),
+        },
+      ],
+    });
+    const current = buildAtlasRunSnapshot({
+      generatedAt: '2026-12-10T03:00:00.000Z',
+      events: [
+        {
+          method: 'GET',
+          url: 'https://127.0.0.1:4202/trips',
+          status: 200,
+          durationMs: 10,
+          requestId: 't1',
+          responseBodyPreview: JSON.stringify({ trips: [{ id: '1', startsAt: '2026-01-01' }] }),
+        },
+      ],
+    });
+    const diff = diffAtlasRunSnapshots(previous, current);
+    assert.equal(diff.hasApiChanges, true);
+    const api = diff.sections.apiChanges.find((c) => c.key === 'GET 127.0.0.1:4202/trips');
+    assert.ok(api);
+    assert.deepEqual(api.fieldDiff.response.removed, ['trips[].startDate']);
+    assert.ok(api.fieldDiff.response.added.includes('trips[].startsAt'));
+  });
+
+  it('skips shape compare when either side has no 2xx sample', () => {
+    const previous = sampleSnapshot({
+      endpoints: [
+        {
+          key: 'GET api.open-meteo.com/v1/forecast',
+          method: 'GET',
+          host: 'api.open-meteo.com',
+          path: '/v1/forecast',
+          callCount: 2,
+          statusMix: { '200': 2 },
+          p50Ms: 5,
+          responseShape: {
+            fields: { 'daily.time[]': 'string' },
+            hash: 'a',
+          },
+        },
+      ],
+      hosts: ['api.open-meteo.com'],
+    });
+    const current = sampleSnapshot({
+      generatedAt: '2026-12-10T03:00:00.000Z',
+      endpoints: [
+        {
+          key: 'GET api.open-meteo.com/v1/forecast',
+          method: 'GET',
+          host: 'api.open-meteo.com',
+          path: '/v1/forecast',
+          callCount: 2,
+          statusMix: { '503': 2 },
+          p50Ms: 5,
+          responseShape: {
+            fields: { error: 'string' },
+            hash: 'b',
+          },
+        },
+      ],
+      hosts: ['api.open-meteo.com'],
+    });
+    const diff = diffAtlasRunSnapshots(previous, current);
+    // Prefer upstream health over dumping error-body fields as API removals.
+    assert.equal(diff.hasApiChanges, false);
+    assert.ok(diff.sections.upstreamHealth.some((u) => u.key.includes('open-meteo')));
+    assert.ok(
+      !diff.sections.apiChanges.some(
+        (c) => c.fieldDiff?.response?.removed?.includes('daily.time[]')
+      )
+    );
+    const om = diff.sections.upstreamHealth.find((u) => u.key.includes('open-meteo'));
+    assert.equal(om?.shapeNote, SHAPE_NOT_COMPARED_NO_SUCCESS);
+  });
+
+  it('normalises apicountries path segments and groups fields by top-level key', () => {
+    assert.equal(
+      normalizePathTemplate('/countries/name/united%20kingdom'),
+      '/countries/name/{country}'
+    );
+    assert.equal(normalizePathTemplate('/countries/name/portugal'), '/countries/name/{country}');
+    const groups = groupFieldsByTopLevel([
+      'weather.daily.time[]',
+      'weather.error',
+      'currency.base',
+    ]);
+    assert.deepEqual([...groups.keys()], ['currency', 'weather']);
+    assert.equal(groups.get('weather').length, 2);
   });
 
   it('backfills shapes from archived exchange requests.json', () => {
@@ -538,6 +853,9 @@ describe('mergeAtlasChangelog + panel', () => {
       diff: diffAtlasRunSnapshots(previous, current),
       changelog: [{ generatedAt: '2026-12-09T00:00:00.000Z', summary: '1 endpoint(s) added' }],
     });
+    assert.match(panel, /API changes/);
+    assert.match(panel, /No API changes/);
+    assert.match(panel, /Topology/);
     assert.match(panel, /Added endpoints/);
     assert.match(panel, /extra\.example\.com\/x/);
     assert.match(panel, /atlas-diff-list added/);

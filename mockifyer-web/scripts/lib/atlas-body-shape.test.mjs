@@ -65,6 +65,30 @@ describe('buildBodyShape / diffBodyShapes', () => {
       { path: 'chaosScore', before: 'number', after: 'string' },
     ]);
   });
+
+  it('records Open-Meteo daily.time as daily.time[] (array of dates)', () => {
+    const shape = buildBodyShape({
+      daily: {
+        time: ['2026-12-10', '2026-12-11'],
+        temperature_2m_max: [8, 6],
+      },
+      current: { time: '2026-12-10T12:00', temperature_2m: 5 },
+    });
+    assert.equal(shape.fields['daily.time[]'], 'string');
+    assert.equal(shape.fields['daily.time'], undefined);
+    assert.equal(shape.fields['current.time'], 'string');
+  });
+
+  it('does not treat daily.time vs daily.time[] as a rename (scrub collapse)', () => {
+    const previous = { fields: { 'daily.time': 'string', 'current.temperature_2m': 'number' } };
+    const current = {
+      fields: { 'daily.time[]': 'string', 'current.temperature_2m': 'number' },
+    };
+    const diff = diffBodyShapes(previous, current);
+    assert.equal(diff.hasChanges, false);
+    assert.deepEqual(diff.added, []);
+    assert.deepEqual(diff.removed, []);
+  });
 });
 
 describe('GraphQL selection shapes', () => {
