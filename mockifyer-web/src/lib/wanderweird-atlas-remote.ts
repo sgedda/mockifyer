@@ -23,6 +23,9 @@ const REMOTE_FILES = [
   'atlas.html',
   'bodies-search.json',
   'manifest.json',
+  'snapshot.json',
+  'latest-diff.json',
+  'changelog.json',
   'preview.jpg',
   'README.md',
 ] as const;
@@ -207,8 +210,14 @@ export function createWanderweirdAtlasRemoteMiddleware(
       const file = await fetchRemoteFile(remoteBase, name, fetchImpl);
       if (file) files.set(name, file);
     }
-    // preview.jpg / README are optional on remote — fill from fallback if missing.
-    for (const optional of ['preview.jpg', 'README.md'] as const) {
+    // Optional assets — fill from fallback if remote omitted them.
+    for (const optional of [
+      'preview.jpg',
+      'README.md',
+      'snapshot.json',
+      'latest-diff.json',
+      'changelog.json',
+    ] as const) {
       if (!files.has(optional) && cache.files.has(optional)) {
         files.set(optional, cache.files.get(optional)!);
       }

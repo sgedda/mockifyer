@@ -308,16 +308,27 @@ jobs:
           overwrite: true
 
       # Public marketing layout for mockifyer.dev (/atlas/wanderweird/): provenance
-      # wrapper + atlas.html + bodies-search.json + manifest. Nested under the
-      # artifact so deploy-pages (e2e + drift) publishes it at Pages
+      # wrapper + atlas.html + bodies-search.json + manifest + snapshot/diff/changelog.
+      # Nested under the artifact so deploy-pages (e2e + drift) publishes it at Pages
       # /atlas/wanderweird/ without a separate upload. Refuses empty traffic.
       - name: Prepare public WanderWeird Atlas package
         if: ${{ !cancelled() && hashFiles('e2e/atlas-report/index.html') != '' }}
         continue-on-error: true
         run: |
+          mkdir -p /tmp/prev-wanderweird-atlas
+          for f in snapshot.json changelog.json; do
+            curl -fsSL "https://sgedda.github.io/mockifyer/atlas/wanderweird/$f" \
+              -o "/tmp/prev-wanderweird-atlas/$f" 2>/dev/null || true
+          done
+          if [ -f /tmp/prev-wanderweird-atlas/snapshot.json ]; then
+            echo "✓ Loaded previous snapshot from live Pages for diff"
+          else
+            echo "ℹ No previous snapshot on Pages (first publish or preserve path)"
+          fi
           node mockifyer-web/scripts/prepare-public-wanderweird-atlas.mjs \
             --from e2e/atlas-report \
             --out e2e/atlas-report/wanderweird \
+            --previous-dir /tmp/prev-wanderweird-atlas \
             --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --run-id "${{ github.run_id }}" \
             --source-label "e2e atlas-architecture run ${{ github.run_id }}"
@@ -473,7 +484,7 @@ jobs:
           if [ ! -f "pages-root/atlas/wanderweird/atlas.html" ]; then
             echo "⚠ No wanderweird public package in this Atlas artifact — preserving from live Pages if available"
             mkdir -p pages-root/atlas/wanderweird
-            for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md; do
+            for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md snapshot.json latest-diff.json changelog.json; do
               curl -fsSL "https://sgedda.github.io/mockifyer/atlas/wanderweird/$f" \
                 -o "pages-root/atlas/wanderweird/$f" 2>/dev/null || true
             done

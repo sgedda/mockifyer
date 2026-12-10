@@ -14,11 +14,21 @@
 
 import fs from 'fs';
 import path from 'path';
+import {
+  ATLAS_DIFF_PANEL_STYLES,
+  CHANGELOG_HISTORY_LIMIT,
+  buildAtlasRunSnapshot,
+  diffAtlasRunSnapshots,
+  mergeAtlasChangelog,
+  renderAtlasChangesPanelHtml,
+  summarizeAtlasDiff,
+} from './atlas-run-diff.mjs';
 
 export const WRAPPER_MARKER = 'atlas-origin-banner';
 export const DEST_INTERACTIVE = 'atlas.html';
 export const REQUIRED_SOURCE_FILES = ['index.html', 'bodies-search.json'];
 export const OPTIONAL_OMIT = ['atlas.har', 'atlas-events.json'];
+export const PUBLIC_DIFF_FILES = ['snapshot.json', 'latest-diff.json', 'changelog.json'];
 
 /**
  * @param {string} html
@@ -61,13 +71,20 @@ export function extractOverview(html) {
 }
 
 /**
- * @param {{ totalRequests: number, observedEndpoints: number, runDate: string, runUrl?: string | null }} opts
+ * @param {{
+ *   totalRequests: number,
+ *   observedEndpoints: number,
+ *   runDate: string,
+ *   runUrl?: string | null,
+ *   changesPanelHtml?: string,
+ * }} opts
  */
 export function buildProvenanceWrapperHtml(opts) {
-  const { totalRequests, observedEndpoints, runDate, runUrl } = opts;
+  const { totalRequests, observedEndpoints, runDate, runUrl, changesPanelHtml = '' } = opts;
   const runLink = runUrl
     ? `<a class="primary" href="${escapeHtml(runUrl)}" rel="noopener noreferrer">CI run →</a>`
     : '';
+  const frameOffset = changesPanelHtml ? '7.5rem' : '2.75rem';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -162,7 +179,7 @@ export function buildProvenanceWrapperHtml(opts) {
       text-decoration: underline;
     }
     .frame-wrap {
-      height: calc(100% - 2.75rem);
+      height: calc(100% - ${frameOffset});
       min-height: 480px;
     }
     iframe {
@@ -172,10 +189,11 @@ export function buildProvenanceWrapperHtml(opts) {
       background: #ffffff;
       display: block;
     }
+    ${ATLAS_DIFF_PANEL_STYLES}
     @media (max-width: 720px) {
       .banner { padding: 0.55rem 1rem; }
       .banner-inner { align-items: flex-start; }
-      .frame-wrap { height: calc(100% - 4.25rem); }
+      .frame-wrap { height: calc(100% - ${changesPanelHtml ? '9.5rem' : '4.25rem'}); }
     }
   </style>
 </head>
@@ -195,6 +213,7 @@ export function buildProvenanceWrapperHtml(opts) {
       </div>
     </div>
   </header>
+  ${changesPanelHtml}
   <div class="frame-wrap">
     <iframe
       title="Interactive WanderWeird Atlas"
@@ -205,6 +224,19 @@ export function buildProvenanceWrapperHtml(opts) {
 </body>
 </html>
 `;
+}
+
+/**
+ * @param {string} filePath
+ * @returns {object | null}
+ */
+function readJsonIfExists(filePath) {
+  if (!fs.existsSync(filePath)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
 function escapeHtml(value) {
@@ -224,7 +256,10 @@ function escapeHtml(value) {
  * @param {string | null} [options.runUrl]
  * @param {string | null} [options.runId]
  * @param {boolean} [options.writeWrapper=true] - regenerate provenance wrapper
- * @returns {{ stats: { observedEndpoints: number, totalRequests: number }, overview: Record<string, unknown> | null, manifest: Record<string, unknown> }}
+ * @param {string | null} [options.previousDir] - dir with prior snapshot.json + changelog.json (from Pages)
+ * @param {object | null} [options.previousSnapshot]
+ * @param {unknown[] | null} [options.previousChangelog]
+ * @returns {{ stats: { observedEndpoints: number, totalRequests: number }, overview: Record<string, unknown> | null, manifest: Record<string, unknown>, snapshot: object, diff: object, changelog: unknown[] }}
  */
 export function preparePublicWanderweirdAtlas(options) {
   const {
@@ -235,6 +270,9 @@ export function preparePublicWanderweirdAtlas(options) {
     runUrl = null,
     runId = null,
     writeWrapper = true,
+    previousDir = null,
+    previousSnapshot: previousSnapshotOpt = null,
+    previousChangelog: previousChangelogOpt = null,
   } = options;
 
   for (const name of REQUIRED_SOURCE_FILES) {
@@ -250,6 +288,59 @@ export function preparePublicWanderweirdAtlas(options) {
   const syncedAt = new Date().toISOString();
   const runDate = syncedAt.slice(0, 10);
 
+  // Prefer atlas-events.json from the teardown report when present (same scrubbed events).
+  let eventsFromFile = null;
+  const eventsPath = path.join(sourceDir, 'atlas-events.json');
+  if (fs.existsSync(eventsPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(eventsPath, 'utf8'));
+      if (Array.isArray(parsed)) eventsFromFile = parsed;
+    } catch {
+      /* fall back to embedded atlas-data */
+    }
+  }
+
+  const snapshot = buildAtlasRunSnapshot({
+    html,
+    events: eventsFromFile || undefined,
+    overview: overview || undefined,
+    runId,
+    runUrl,
+    generatedAt: syncedAt,
+  });
+
+  const previousSnapshot =
+    previousSnapshotOpt ||
+    (previousDir ? readJsonIfExists(path.join(previousDir, 'snapshot.json')) : null);
+  const previousChangelog =
+    previousChangelogOpt ||
+    (previousDir ? readJsonIfExists(path.join(previousDir, 'changelog.json')) : null) ||
+    [];
+
+  const diff = diffAtlasRunSnapshots(
+    previousSnapshot && previousSnapshot.scrubbed === true ? previousSnapshot : null,
+    snapshot
+  );
+  const summary = summarizeAtlasDiff(diff);
+  const changelogEntry = {
+    generatedAt: syncedAt,
+    runId,
+    runUrl,
+    summary,
+    kind: diff.kind,
+    hasChanges: diff.hasChanges,
+    from: diff.from,
+    to: diff.to,
+    diff,
+  };
+  const changelog = mergeAtlasChangelog(
+    Array.isArray(previousChangelog) ? previousChangelog : [],
+    changelogEntry,
+    CHANGELOG_HISTORY_LIMIT
+  );
+
+  const changesPanelHtml = renderAtlasChangesPanelHtml({ diff, changelog });
+
   fs.mkdirSync(destDir, { recursive: true });
   fs.copyFileSync(path.join(sourceDir, 'index.html'), path.join(destDir, DEST_INTERACTIVE));
   fs.copyFileSync(path.join(sourceDir, 'bodies-search.json'), path.join(destDir, 'bodies-search.json'));
@@ -259,6 +350,10 @@ export function preparePublicWanderweirdAtlas(options) {
     if (fs.existsSync(dest)) fs.unlinkSync(dest);
   }
 
+  fs.writeFileSync(path.join(destDir, 'snapshot.json'), `${JSON.stringify(snapshot, null, 2)}\n`);
+  fs.writeFileSync(path.join(destDir, 'latest-diff.json'), `${JSON.stringify(diff, null, 2)}\n`);
+  fs.writeFileSync(path.join(destDir, 'changelog.json'), `${JSON.stringify(changelog, null, 2)}\n`);
+
   if (writeWrapper) {
     fs.writeFileSync(
       path.join(destDir, 'index.html'),
@@ -267,6 +362,7 @@ export function preparePublicWanderweirdAtlas(options) {
         observedEndpoints: stats.observedEndpoints,
         runDate,
         runUrl,
+        changesPanelHtml,
       }),
       'utf8'
     );
@@ -297,19 +393,28 @@ export function preparePublicWanderweirdAtlas(options) {
     scrubbed: true,
     colorScheme: 'light',
     syncedAt,
+    diffSummary: summary,
+    diffKind: diff.kind,
     files: {
       'atlas.html': { bytes: interactiveBytes },
       'index.html': {
-        note: 'provenance wrapper (banner + iframe); regenerated with run stats/timestamp',
+        note: 'provenance wrapper (banner + changes panel + iframe); regenerated each publish',
       },
       'bodies-search.json': { bytes: bodiesBytes },
+      'snapshot.json': { bytes: fs.statSync(path.join(destDir, 'snapshot.json')).size },
+      'latest-diff.json': { bytes: fs.statSync(path.join(destDir, 'latest-diff.json')).size },
+      'changelog.json': {
+        bytes: fs.statSync(path.join(destDir, 'changelog.json')).size,
+        entries: changelog.length,
+        retain: CHANGELOG_HISTORY_LIMIT,
+      },
       'preview.jpg': fs.existsSync(previewPath) ? { bytes: fs.statSync(previewPath).size } : null,
     },
     omitted: OPTIONAL_OMIT,
     omitReason:
-      'Hop events are embedded in atlas.html; HAR is unused by the interactive page. Keeps the static asset small.',
+      'Hop events are embedded in atlas.html; HAR is unused by the interactive page. Keeps the static asset small. Snapshot/diff JSON replace raw events for run-to-run compare.',
   };
   fs.writeFileSync(path.join(destDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
-  return { stats, overview, manifest };
+  return { stats, overview, manifest, snapshot, diff, changelog };
 }

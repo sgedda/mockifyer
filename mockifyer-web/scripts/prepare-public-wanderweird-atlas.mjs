@@ -26,6 +26,7 @@ function parseArgs(argv) {
     runUrl: null,
     runId: null,
     sourceLabel: null,
+    previousDir: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -39,9 +40,11 @@ function parseArgs(argv) {
       args.runId = argv[++i];
     } else if (a === '--source-label' && argv[i + 1]) {
       args.sourceLabel = argv[++i];
+    } else if (a === '--previous-dir' && argv[i + 1]) {
+      args.previousDir = path.resolve(argv[++i]);
     } else if (a === '--help' || a === '-h') {
       console.log(
-        'Usage: prepare-public-wanderweird-atlas.mjs --from DIR --out DIR [--run-url URL] [--run-id ID]'
+        'Usage: prepare-public-wanderweird-atlas.mjs --from DIR --out DIR [--previous-dir DIR] [--run-url URL] [--run-id ID]'
       );
       process.exit(0);
     }
@@ -64,6 +67,7 @@ function main() {
     sourceLabel: args.sourceLabel || `atlas-report (${args.from})`,
     runUrl: args.runUrl,
     runId: args.runId,
+    previousDir: args.previousDir,
     writeWrapper: true,
   });
 
@@ -72,6 +76,8 @@ function main() {
     `  observedEndpoints=${result.stats.observedEndpoints} totalRequests=${result.stats.totalRequests}`
   );
   console.log(`  syncedAt=${result.manifest.syncedAt}`);
+  console.log(`  diff: ${result.manifest.diffSummary} (${result.manifest.diffKind})`);
+  console.log(`  changelog entries: ${result.changelog.length}`);
 }
 
 try {

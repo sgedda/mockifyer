@@ -146,8 +146,9 @@ npm test
           <p>3. CI uploads <code className="bg-muted px-1 rounded">e2e/atlas-report/</code> with <code className="bg-muted px-1 rounded">actions/upload-artifact@v4</code>.</p>
           <p>
             4. On <code className="bg-muted px-1 rounded">main</code>, CI prepares{' '}
-            <code className="bg-muted px-1 rounded">/atlas/wanderweird/</code> on GitHub Pages;
-            mockifyer.dev fetches that package automatically (committed copy is fallback only).
+            <code className="bg-muted px-1 rounded">/atlas/wanderweird/</code> on GitHub Pages
+            (including a scrubbed run-to-run changes panel); mockifyer.dev fetches that package
+            automatically (committed copy is fallback only).
           </p>
           <p>
             5. Optional local refresh of the fallback / preview:{' '}

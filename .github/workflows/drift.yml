@@ -256,7 +256,7 @@ jobs:
           if [ ! -f "pages-root/atlas/wanderweird/atlas.html" ]; then
             echo "⚠ No wanderweird public package in Atlas artifact — preserving from live Pages if available"
             mkdir -p pages-root/atlas/wanderweird
-            for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md; do
+            for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md snapshot.json latest-diff.json changelog.json; do
               curl -fsSL "https://sgedda.github.io/mockifyer/atlas/wanderweird/$f" \
                 -o "pages-root/atlas/wanderweird/$f" 2>/dev/null || true
             done

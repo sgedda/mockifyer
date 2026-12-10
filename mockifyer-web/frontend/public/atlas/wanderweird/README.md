@@ -7,9 +7,12 @@ the WanderWeird demo (`observedRequests > 0`), not a code-only scan. Light mode 
 
 | File | Role |
 |------|------|
-| `index.html` | Slim full-width provenance bar (aligned to Atlas padding); iframes the interactive Atlas |
+| `index.html` | Provenance bar + **Changes since …** panel; iframes the interactive Atlas |
 | `atlas.html` | Interactive Atlas from e2e teardown (events embedded) |
 | `bodies-search.json` | Payload search corpus (fetched by `atlas.html`) |
+| `snapshot.json` | Scrubbed machine-readable endpoint/host/edge summary for this run |
+| `latest-diff.json` | Diff vs previous published snapshot |
+| `changelog.json` | Last 14 run diffs (newest first) |
 | `preview.jpg` | Cropped overview + diagram for the home page |
 | `manifest.json` | Provenance + endpoint/request counts |
 
@@ -19,8 +22,10 @@ Served at `/atlas/wanderweird/` on mockifyer-web.
 
 1. Nightly / dispatched `e2e.yml` on `main` runs Playwright against WanderWeird.
 2. `e2e/global-teardown.ts` builds `e2e/atlas-report/` via `scrubNetworkEvent` + `buildAtlasDocHtmlFiles`.
-3. CI runs `mockifyer-web/scripts/prepare-public-wanderweird-atlas.mjs`, writing the public
-   package to `e2e/atlas-report/wanderweird/` (wrapper + `atlas.html` + manifest).
+3. CI loads the previous Pages `snapshot.json` / `changelog.json` (if any), runs
+   `prepare-public-wanderweird-atlas.mjs`, and writes the public package under
+   `e2e/atlas-report/wanderweird/` (wrapper with changes panel, `atlas.html`, snapshot,
+   latest-diff, changelog, manifest).
 4. `deploy-pages` publishes that folder to GitHub Pages at
    `https://sgedda.github.io/mockifyer/atlas/wanderweird/`.
 5. **mockifyer.dev** (Express) fetches that Pages package at runtime (~30 min cache) and

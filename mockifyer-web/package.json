@@ -23,7 +23,7 @@
     "dev:frontend": "cd frontend && npm run dev",
     "dev:all": "concurrently \"npm run dev\" \"npm run dev:frontend\"",
     "dev:source": "nodemon --exec 'ts-node -r tsconfig-paths/register -P tsconfig.json src/index.ts'",
-    "test": "jest",
+    "test": "jest && node --test scripts/lib/atlas-run-diff.test.mjs",
     "test:watch": "jest --watch",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
