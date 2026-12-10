@@ -661,6 +661,8 @@ export function renderAtlasChangesPanelHtml(options) {
       <a href="/atlas/wanderweird/history.html">Browse run history</a>
       <span class="sep">·</span>
       <a href="/atlas/wanderweird/review.html">Request / response review</a>
+      <span class="sep">·</span>
+      <a href="/atlas/wanderweird/playground.html">Request playground</a>
     </p>`;
 
   return `

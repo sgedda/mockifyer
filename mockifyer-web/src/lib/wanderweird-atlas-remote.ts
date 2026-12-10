@@ -44,6 +44,9 @@ const REMOTE_FILES = [
   'atlas-history-app.js',
   'review.html',
   'atlas-review-app.js',
+  'playground.html',
+  'atlas-playground-app.js',
+  'atlas-playground.mjs',
   'preview.jpg',
   'README.md',
 ] as const;
@@ -72,6 +75,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.md': 'text/markdown; charset=utf-8',
@@ -345,6 +349,9 @@ export function createWanderweirdAtlasRemoteMiddleware(
       'atlas-history-app.js',
       'review.html',
       'atlas-review-app.js',
+      'playground.html',
+      'atlas-playground-app.js',
+      'atlas-playground.mjs',
     ] as const) {
       if (!files.has(optional) && cache.files.has(optional)) {
         files.set(optional, cache.files.get(optional)!);

@@ -4,6 +4,7 @@
  * - history list + diff picker
  * - archived page banner
  * - request/response review UI
+ * - request playground (SAMPLE DATA)
  */
 import fs from 'fs';
 import http from 'http';
@@ -37,6 +38,12 @@ function main() {
   fs.copyFileSync(path.join(ASSETS, 'atlas-history-app.js'), path.join(OUT_DIR, 'atlas-history-app.js'));
   fs.copyFileSync(path.join(ASSETS, 'atlas-review.html'), path.join(OUT_DIR, 'review.html'));
   fs.copyFileSync(path.join(ASSETS, 'atlas-review-app.js'), path.join(OUT_DIR, 'atlas-review-app.js'));
+  fs.copyFileSync(path.join(ASSETS, 'atlas-playground.html'), path.join(OUT_DIR, 'playground.html'));
+  fs.copyFileSync(path.join(ASSETS, 'atlas-playground-app.js'), path.join(OUT_DIR, 'atlas-playground-app.js'));
+  fs.copyFileSync(
+    path.join(__dirname, 'lib/atlas-playground.mjs'),
+    path.join(OUT_DIR, 'atlas-playground.mjs')
+  );
 
   const archived = injectArchivedRunBanner(
     `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>SAMPLE archived Atlas</title>
@@ -94,12 +101,15 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif
       const historyOut = path.join(ARTIFACTS, 'wanderweird-atlas-history-sample.png');
       const archivedOut = path.join(ARTIFACTS, 'wanderweird-atlas-archived-banner-sample.png');
       const reviewOut = path.join(ARTIFACTS, 'wanderweird-atlas-review-sample.png');
+      const playgroundOut = path.join(ARTIFACTS, 'wanderweird-atlas-playground-sample.png');
       await screenshot(`${base}/history.html?sample=1`, historyOut, 500);
       await screenshot(`${base}/archived-sample.html`, archivedOut, 200);
       await screenshot(`${base}/review.html?sample=1`, reviewOut, 600);
+      await screenshot(`${base}/playground.html?sample=1`, playgroundOut, 800);
       console.log('✓ Wrote', historyOut);
       console.log('✓ Wrote', archivedOut);
       console.log('✓ Wrote', reviewOut);
+      console.log('✓ Wrote', playgroundOut);
     } catch (err) {
       console.error(err);
       process.exitCode = 1;
