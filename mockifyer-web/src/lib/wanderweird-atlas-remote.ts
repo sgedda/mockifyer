@@ -1,9 +1,12 @@
 /**
- * Serve /atlas/wanderweird/* from the latest scrubbed GitHub Pages package,
- * with an in-memory cache and filesystem fallback to the committed copy.
+ * Serve /atlas/wanderweird/* (web) and /atlas/wanderweird/android/* (native)
+ * from the latest scrubbed GitHub Pages packages, with an in-memory cache and
+ * filesystem fallback to the committed copies.
  *
  * Archived runs and the history index come from the orphan `atlas-history`
  * branch (raw.githubusercontent.com), gunzipping `.gz` objects on the fly.
+ * Web and Android use separate history keys (`wanderweird/` vs
+ * `wanderweird-android/`) so one platform never overwrites the other.
  *
  * Why raw git instead of publishing every run on Pages?
  * - Pages stays a thin "latest" package (~1 MB) for fast deploy-pages.
@@ -13,8 +16,10 @@
  *
  * Pages URL (latest):
  *   https://sgedda.github.io/mockifyer/atlas/wanderweird/
+ *   https://sgedda.github.io/mockifyer/atlas/wanderweird/android/
  * History branch (archives):
  *   https://raw.githubusercontent.com/sgedda/mockifyer/atlas-history/wanderweird/
+ *   https://raw.githubusercontent.com/sgedda/mockifyer/atlas-history/wanderweird-android/
  */
 
 import fs from 'fs';
@@ -22,9 +27,42 @@ import path from 'path';
 import zlib from 'zlib';
 import type { NextFunction, Request, Response } from 'express';
 
-const DEFAULT_REMOTE_BASE = 'https://sgedda.github.io/mockifyer/atlas/wanderweird';
-const DEFAULT_HISTORY_BASE =
-  'https://raw.githubusercontent.com/sgedda/mockifyer/atlas-history/wanderweird';
+export type WanderweirdAtlasPlatformId = 'web' | 'android';
+
+interface AtlasPlatformConfig {
+  id: WanderweirdAtlasPlatformId;
+  /** Express path prefix without trailing slash. */
+  pathPrefix: string;
+  defaultRemoteBase: string;
+  defaultHistoryBase: string;
+  /** Relative to mockifyer-web frontend/public (or dist/public). */
+  fallbackRelativeDir: string;
+  logTag: string;
+}
+
+const PLATFORM_CONFIG: Record<WanderweirdAtlasPlatformId, AtlasPlatformConfig> = {
+  web: {
+    id: 'web',
+    pathPrefix: '/atlas/wanderweird',
+    defaultRemoteBase: 'https://sgedda.github.io/mockifyer/atlas/wanderweird',
+    defaultHistoryBase:
+      'https://raw.githubusercontent.com/sgedda/mockifyer/atlas-history/wanderweird',
+    fallbackRelativeDir: 'atlas/wanderweird',
+    logTag: 'wanderweird-atlas',
+  },
+  android: {
+    id: 'android',
+    pathPrefix: '/atlas/wanderweird/android',
+    defaultRemoteBase: 'https://sgedda.github.io/mockifyer/atlas/wanderweird/android',
+    defaultHistoryBase:
+      'https://raw.githubusercontent.com/sgedda/mockifyer/atlas-history/wanderweird-android',
+    fallbackRelativeDir: 'atlas/wanderweird/android',
+    logTag: 'wanderweird-atlas-android',
+  },
+};
+
+const DEFAULT_REMOTE_BASE = PLATFORM_CONFIG.web.defaultRemoteBase;
+const DEFAULT_HISTORY_BASE = PLATFORM_CONFIG.web.defaultHistoryBase;
 const CACHE_TTL_MS = 30 * 60 * 1000; // ~30 minutes — within the "about an hour" SLA
 const FETCH_TIMEOUT_MS = 12_000;
 const WRAPPER_MARKER = 'atlas-origin-banner';
@@ -85,55 +123,93 @@ function contentTypeFor(fileName: string): string {
   return CONTENT_TYPES[path.extname(fileName).toLowerCase()] || 'application/octet-stream';
 }
 
+function resolvePlatformId(
+  platform: WanderweirdAtlasPlatformId | string | undefined
+): WanderweirdAtlasPlatformId {
+  return platform === 'android' ? 'android' : 'web';
+}
+
+function resolveOptionalBaseUrl(
+  explicit: string | undefined,
+  sharedOff: string | undefined,
+  productionDefault: string,
+  env: NodeJS.ProcessEnv
+): string | null {
+  if (explicit === '' || explicit === 'off' || explicit === 'false') {
+    return null;
+  }
+  if (explicit) {
+    return explicit.replace(/\/$/, '');
+  }
+  // When a platform-specific URL is unset, honor the shared web off-switch.
+  if (sharedOff === '' || sharedOff === 'off' || sharedOff === 'false') {
+    return null;
+  }
+  if (env.NODE_ENV === 'production' || env.WANDERWEIRD_ATLAS_REMOTE === '1') {
+    return productionDefault;
+  }
+  return null;
+}
+
 /**
  * Resolve remote base URL. Empty / "off" / "false" disables remote fetch
  * (tests and local default to committed fallback unless explicitly enabled).
  */
 export function resolveWanderweirdAtlasRemoteBase(
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  platform: WanderweirdAtlasPlatformId | string = 'web'
 ): string | null {
-  const explicit = env.WANDERWEIRD_ATLAS_REMOTE_URL?.trim();
-  if (explicit === '' || explicit === 'off' || explicit === 'false') {
-    return null;
-  }
-  if (explicit) {
-    return explicit.replace(/\/$/, '');
-  }
-  // Production Railway (and similar) should pull from Pages; local/test stay on disk.
-  if (env.NODE_ENV === 'production' || env.WANDERWEIRD_ATLAS_REMOTE === '1') {
-    return DEFAULT_REMOTE_BASE;
-  }
-  return null;
+  const cfg = PLATFORM_CONFIG[resolvePlatformId(platform)];
+  const explicit =
+    cfg.id === 'android'
+      ? env.WANDERWEIRD_ATLAS_ANDROID_REMOTE_URL?.trim()
+      : env.WANDERWEIRD_ATLAS_REMOTE_URL?.trim();
+  return resolveOptionalBaseUrl(
+    explicit,
+    env.WANDERWEIRD_ATLAS_REMOTE_URL?.trim(),
+    cfg.defaultRemoteBase,
+    env
+  );
 }
 
 export function resolveWanderweirdAtlasHistoryBase(
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  platform: WanderweirdAtlasPlatformId | string = 'web'
 ): string | null {
-  const explicit = env.WANDERWEIRD_ATLAS_HISTORY_URL?.trim();
-  if (explicit === '' || explicit === 'off' || explicit === 'false') {
-    return null;
-  }
-  if (explicit) {
-    return explicit.replace(/\/$/, '');
-  }
-  if (env.NODE_ENV === 'production' || env.WANDERWEIRD_ATLAS_REMOTE === '1') {
-    return DEFAULT_HISTORY_BASE;
-  }
-  return null;
+  const cfg = PLATFORM_CONFIG[resolvePlatformId(platform)];
+  const explicit =
+    cfg.id === 'android'
+      ? env.WANDERWEIRD_ATLAS_ANDROID_HISTORY_URL?.trim()
+      : env.WANDERWEIRD_ATLAS_HISTORY_URL?.trim();
+  return resolveOptionalBaseUrl(
+    explicit,
+    env.WANDERWEIRD_ATLAS_HISTORY_URL?.trim(),
+    cfg.defaultHistoryBase,
+    env
+  );
 }
 
-export function getFallbackDir(env: NodeJS.ProcessEnv = process.env): string {
-  if (env.WANDERWEIRD_ATLAS_FALLBACK_DIR) {
+export function getFallbackDir(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: WanderweirdAtlasPlatformId | string = 'web'
+): string {
+  const cfg = PLATFORM_CONFIG[resolvePlatformId(platform)];
+  if (cfg.id === 'android' && env.WANDERWEIRD_ATLAS_ANDROID_FALLBACK_DIR) {
+    return path.resolve(env.WANDERWEIRD_ATLAS_ANDROID_FALLBACK_DIR);
+  }
+  if (cfg.id === 'web' && env.WANDERWEIRD_ATLAS_FALLBACK_DIR) {
     return path.resolve(env.WANDERWEIRD_ATLAS_FALLBACK_DIR);
   }
   // Prefer candidates that exist. From dist/lib, repo public/ is ../../public
   // (same tree express.static uses from dist/index.js via ../public).
+  // Web → atlas/wanderweird; Android → atlas/wanderweird/android.
+  const rel = cfg.fallbackRelativeDir;
   const candidates = [
-    path.join(__dirname, '../../public/atlas/wanderweird'), // dist/lib → public/
-    path.join(__dirname, '../public/atlas/wanderweird'), // accidental dist/public/
-    path.join(process.cwd(), 'public/atlas/wanderweird'),
-    path.join(__dirname, '../../frontend/public/atlas/wanderweird'), // src/lib or monorepo
-    path.join(__dirname, '../../../frontend/public/atlas/wanderweird'),
+    path.join(__dirname, '../../public', rel), // dist/lib → public/
+    path.join(__dirname, '../public', rel), // accidental dist/public/
+    path.join(process.cwd(), 'public', rel),
+    path.join(__dirname, '../../frontend/public', rel), // src/lib or monorepo
+    path.join(__dirname, '../../../frontend/public', rel),
   ];
   for (const dir of candidates) {
     if (fs.existsSync(path.join(dir, 'index.html')) && fs.existsSync(path.join(dir, 'atlas.html'))) {
@@ -279,9 +355,11 @@ export function readHistoryLogicalFileFromDisk(
 }
 
 export interface WanderweirdAtlasRemoteOptions {
+  /** web (default) or android — separate Pages path + atlas-history key. */
+  platform?: WanderweirdAtlasPlatformId;
   remoteBase?: string | null;
   historyBase?: string | null;
-  /** Local atlas-history/wanderweird checkout for tests / offline. */
+  /** Local atlas-history/<key> checkout for tests / offline. */
   historyDir?: string | null;
   fallbackDir?: string;
   cacheTtlMs?: number;
@@ -291,33 +369,41 @@ export interface WanderweirdAtlasRemoteOptions {
 }
 
 /**
- * Create Express middleware that serves /atlas/wanderweird and /atlas/wanderweird/*.
- * Mount after the trailing-slash redirect for bare /atlas/wanderweird.
+ * Create Express middleware that serves one WanderWeird Atlas platform package.
+ * Mount Android before Web so `/atlas/wanderweird/android` is not claimed by Web.
+ * Mount after the trailing-slash redirect for bare `/atlas/wanderweird[/android]`.
  */
 export function createWanderweirdAtlasRemoteMiddleware(
   options: WanderweirdAtlasRemoteOptions = {}
 ): (req: Request, res: Response, next: NextFunction) => void {
+  const platform = resolvePlatformId(options.platform);
+  const cfg = PLATFORM_CONFIG[platform];
   const remoteBase =
     options.remoteBase === undefined
-      ? resolveWanderweirdAtlasRemoteBase()
+      ? resolveWanderweirdAtlasRemoteBase(process.env, platform)
       : options.remoteBase;
   const historyBase =
     options.historyBase === undefined
-      ? resolveWanderweirdAtlasHistoryBase()
+      ? resolveWanderweirdAtlasHistoryBase(process.env, platform)
       : options.historyBase;
   const historyDir = options.historyDir ?? null;
-  const fallbackDir = options.fallbackDir ?? getFallbackDir();
+  const fallbackDir = options.fallbackDir ?? getFallbackDir(process.env, platform);
   const cacheTtlMs = options.cacheTtlMs ?? CACHE_TTL_MS;
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? Date.now;
+  const pathPrefix = cfg.pathPrefix;
+  const escapedPrefix = pathPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pathMatcher = new RegExp(`^${escapedPrefix}\\/?(.*)$`);
 
+  // Missing fallback must never crash process boot (/health). Serve empty until
+  // remote refresh — Android may not have a published package yet.
   let cache: AtlasCache;
   try {
     cache = loadFallbackFiles(fallbackDir);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.warn(
-      `[wanderweird-atlas] fallback package missing under ${fallbackDir} (${message}); serving empty until remote refresh`
+      `[${cfg.logTag}] fallback package missing under ${fallbackDir} (${message}); serving empty until remote refresh`
     );
     cache = {
       files: new Map(),
@@ -373,7 +459,7 @@ export function createWanderweirdAtlasRemoteMiddleware(
     refreshPromise = refreshFromRemote()
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
-        console.warn(`[wanderweird-atlas] remote refresh failed; keeping ${cache.source}: ${message}`);
+        console.warn(`[${cfg.logTag}] remote refresh failed; keeping ${cache.source}: ${message}`);
         // Bump fetchedAt so we do not hammer a broken remote every request.
         cache = { ...cache, fetchedAt: now() };
       })
@@ -407,7 +493,12 @@ export function createWanderweirdAtlasRemoteMiddleware(
       return next();
     }
 
-    const match = req.path.match(/^\/atlas\/wanderweird\/?(.*)$/);
+    // Web must not claim /atlas/wanderweird/android/* (Android middleware owns that tree).
+    if (platform === 'web' && req.path.startsWith(`${pathPrefix}/android`)) {
+      return next();
+    }
+
+    const match = req.path.match(pathMatcher);
     if (!match) {
       return next();
     }
@@ -438,6 +529,7 @@ export function createWanderweirdAtlasRemoteMiddleware(
           res.setHeader('Content-Type', file.contentType);
           res.setHeader('Cache-Control', 'no-cache, must-revalidate');
           res.setHeader('X-Wanderweird-Atlas-Source', historyDir ? 'history-disk' : 'history-remote');
+          res.setHeader('X-Wanderweird-Atlas-Platform', platform);
           if (req.method === 'HEAD') {
             res.status(200).end();
             return;
@@ -445,7 +537,7 @@ export function createWanderweirdAtlasRemoteMiddleware(
           res.status(200).send(file.body);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
-          console.warn(`[wanderweird-atlas] history index failed: ${message}`);
+          console.warn(`[${cfg.logTag}] history index failed: ${message}`);
           res.status(502).json({ error: 'Failed to load atlas history index' });
         }
       })();
@@ -470,6 +562,7 @@ export function createWanderweirdAtlasRemoteMiddleware(
           res.setHeader('Content-Type', file.contentType);
           res.setHeader('Cache-Control', 'public, max-age=300');
           res.setHeader('X-Wanderweird-Atlas-Source', historyDir ? 'history-disk' : 'history-remote');
+          res.setHeader('X-Wanderweird-Atlas-Platform', platform);
           if (req.method === 'HEAD') {
             res.status(200).end();
             return;
@@ -477,7 +570,7 @@ export function createWanderweirdAtlasRemoteMiddleware(
           res.status(200).send(file.body);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
-          console.warn(`[wanderweird-atlas] archived run fetch failed: ${message}`);
+          console.warn(`[${cfg.logTag}] archived run fetch failed: ${message}`);
           res.status(502).send('Failed to load archived Atlas run');
         }
       })();
@@ -499,6 +592,7 @@ export function createWanderweirdAtlasRemoteMiddleware(
     res.setHeader('Content-Type', cached.contentType);
     res.setHeader('Cache-Control', 'no-cache, must-revalidate');
     res.setHeader('X-Wanderweird-Atlas-Source', cache.source);
+    res.setHeader('X-Wanderweird-Atlas-Platform', platform);
     if (cache.syncedAt) {
       res.setHeader('X-Wanderweird-Atlas-Synced-At', cache.syncedAt);
     }
@@ -506,6 +600,27 @@ export function createWanderweirdAtlasRemoteMiddleware(
       return res.status(200).end();
     }
     return res.status(200).send(cached.body);
+  };
+}
+
+/**
+ * Mount Android then Web so nested `/android` paths resolve correctly.
+ * Shared options (fetchImpl, cacheTtlMs, remoteBase=null) apply to both; each
+ * platform still resolves its own fallback dir / remote / history defaults.
+ */
+export function createWanderweirdAtlasStackMiddleware(
+  options: Omit<WanderweirdAtlasRemoteOptions, 'platform' | 'fallbackDir' | 'historyDir'> = {}
+): (req: Request, res: Response, next: NextFunction) => void {
+  const android = createWanderweirdAtlasRemoteMiddleware({ ...options, platform: 'android' });
+  const web = createWanderweirdAtlasRemoteMiddleware({ ...options, platform: 'web' });
+  return (req, res, next) => {
+    android(req, res, (err?: unknown) => {
+      if (err) {
+        next(err as Error);
+        return;
+      }
+      web(req, res, next);
+    });
   };
 }
 

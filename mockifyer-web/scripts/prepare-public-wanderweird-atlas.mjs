@@ -27,6 +27,7 @@ function parseArgs(argv) {
     runId: null,
     sourceLabel: null,
     previousDir: null,
+    platform: 'web',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -42,9 +43,11 @@ function parseArgs(argv) {
       args.sourceLabel = argv[++i];
     } else if (a === '--previous-dir' && argv[i + 1]) {
       args.previousDir = path.resolve(argv[++i]);
+    } else if (a === '--platform' && argv[i + 1]) {
+      args.platform = argv[++i];
     } else if (a === '--help' || a === '-h') {
       console.log(
-        'Usage: prepare-public-wanderweird-atlas.mjs --from DIR --out DIR [--previous-dir DIR] [--run-url URL] [--run-id ID]'
+        'Usage: prepare-public-wanderweird-atlas.mjs --from DIR --out DIR [--platform web|android] [--previous-dir DIR] [--run-url URL] [--run-id ID]'
       );
       process.exit(0);
     }
@@ -68,10 +71,12 @@ function main() {
     runUrl: args.runUrl,
     runId: args.runId,
     previousDir: args.previousDir,
+    platform: args.platform,
     writeWrapper: true,
   });
 
   console.log(`✓ Prepared public WanderWeird Atlas at ${args.out}`);
+  console.log(`  platform=${result.platform.id} historyKey=${result.platform.historyKey}`);
   console.log(
     `  observedEndpoints=${result.stats.observedEndpoints} totalRequests=${result.stats.totalRequests}`
   );

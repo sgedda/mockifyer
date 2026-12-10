@@ -59,3 +59,4 @@ example-projects/capp-react-native/
 **/drift-report.json
 .atlas-diff-sample/
 .atlas-history-sample/
+.atlas-platform-sample/

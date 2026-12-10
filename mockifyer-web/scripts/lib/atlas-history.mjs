@@ -29,6 +29,7 @@ import {
 } from './atlas-exchange.mjs';
 import { stableStringify, stableStringifyCompact } from './stable-json.mjs';
 import { renderTestRunsPanelHtml, ATLAS_TEST_RUNS_STYLES } from './atlas-test-videos.mjs';
+import { resolveAtlasPlatform } from './atlas-platform.mjs';
 
 /** Files copied verbatim into a run archive (may be gzipped). */
 export const ARCHIVE_PLAIN_FILES = ['index.html', 'manifest.json', 'snapshot.json'];
@@ -138,6 +139,8 @@ export function gunzipBuffer(buf) {
  * @param {string} options.contentHash
  * @param {string} [options.commitMessageSummary]
  * @param {boolean} [options.injectBanner=true]
+ * @param {string} [options.platform]
+ * @param {string} [options.latestHref]
  */
 export function writeRunArchive(options) {
   const {
@@ -147,7 +150,11 @@ export function writeRunArchive(options) {
     exchange = null,
     contentHash,
     injectBanner = true,
+    platform: platformOpt = 'web',
+    latestHref: latestHrefOpt = null,
   } = options;
+  const platform = resolveAtlasPlatform(platformOpt);
+  const latestHref = latestHrefOpt || platform.publicPath;
 
   fs.mkdirSync(archiveRunDir, { recursive: true });
 
@@ -160,7 +167,11 @@ export function writeRunArchive(options) {
   if (fs.existsSync(testVideosPath) && !wrapper.includes('atlas-test-runs')) {
     try {
       const manifest = JSON.parse(fs.readFileSync(testVideosPath, 'utf8'));
-      const panel = renderTestRunsPanelHtml({ manifest });
+      const panel = renderTestRunsPanelHtml({
+        manifest,
+        platform: platform.id,
+        reviewBasePath: platform.reviewBasePath,
+      });
       if (!wrapper.includes('atlas-tests-panel')) {
         wrapper = wrapper.replace('</style>', `${ATLAS_TEST_RUNS_STYLES}\n  </style>`);
       }
@@ -179,7 +190,7 @@ export function writeRunArchive(options) {
       date,
       runId: snapshot.runId,
       runUrl: snapshot.runUrl,
-      latestHref: '/atlas/wanderweird/',
+      latestHref,
     });
   }
 
@@ -283,6 +294,8 @@ export function prependRunsIndexEntry(index, entry) {
  * @param {string} [options.generatedAt]
  * @param {unknown[]} [options.events] - prefer atlas-events.json
  * @param {string} [options.sourceDir] - e2e atlas-report (for atlas-events.json)
+ * @param {string} [options.platform] - 'web' | 'android' (selects historyKey)
+ * @param {string} [options.historyKey] - override history subdirectory
  */
 export function archivePreparedPackage(options) {
   const {
@@ -291,7 +304,11 @@ export function archivePreparedPackage(options) {
     runId = null,
     runUrl = null,
     generatedAt = new Date().toISOString(),
+    platform: platformOpt = 'web',
+    historyKey: historyKeyOpt = null,
   } = options;
+  const platform = resolveAtlasPlatform(platformOpt);
+  const historyKey = historyKeyOpt || platform.historyKey;
 
   const html = fs.readFileSync(path.join(packageDir, 'atlas.html'), 'utf8');
   const bodiesRaw = fs.readFileSync(path.join(packageDir, 'bodies-search.json'), 'utf8');
@@ -340,7 +357,7 @@ export function archivePreparedPackage(options) {
     requestsJson,
   });
 
-  const wanderRoot = path.join(historyRoot, 'wanderweird');
+  const wanderRoot = path.join(historyRoot, historyKey);
   fs.mkdirSync(wanderRoot, { recursive: true });
   const indexPath = path.join(wanderRoot, 'index.json');
   const previousIndex = readRunsIndex(indexPath);
@@ -388,6 +405,8 @@ export function archivePreparedPackage(options) {
     generatedAt,
     runId,
     runUrl,
+    platform: platform.id,
+    historyKey,
     contentHash,
     identicalToPrevious: Boolean(identical),
     archived: !identical,
@@ -407,6 +426,8 @@ export function archivePreparedPackage(options) {
       exchange,
       contentHash,
       injectBanner: true,
+      platform: platform.id,
+      latestHref: platform.publicPath,
     });
     fs.writeFileSync(path.join(wanderRoot, 'snapshot.json'), serializeDeterministicSnapshot(snapshot));
   }
@@ -424,6 +445,8 @@ export function archivePreparedPackage(options) {
     summary,
     runDirName,
     contentHash,
+    platform,
+    historyKey,
     sizeEstimate: {
       atlasHtmlBytes: Buffer.byteLength(html),
       bodiesBytes: Buffer.byteLength(bodiesRaw),
@@ -463,9 +486,11 @@ function contentTypeFor(fileName) {
  * @param {{ date: string, runId?: string | null, runUrl?: string | null, summary: string }} entry
  */
 export function formatHistoryCommitMessage(entry) {
+  const platformBit =
+    entry.platform && entry.platform !== 'web' ? ` ${entry.platform}` : '';
   const run = entry.runId ? ` run ${entry.runId}` : '';
   const link = entry.runUrl ? ` ${entry.runUrl}` : '';
-  return `atlas ${entry.date}${run}: ${entry.summary}${link}`.trim();
+  return `atlas${platformBit} ${entry.date}${run}: ${entry.summary}${link}`.trim();
 }
 
 /**

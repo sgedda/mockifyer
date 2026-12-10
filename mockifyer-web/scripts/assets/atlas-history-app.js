@@ -5,6 +5,10 @@
 (function () {
   const params = new URLSearchParams(location.search);
   const sampleMode = params.get('sample') === '1';
+  const ATLAS_BASE = /\/atlas\/wanderweird\/android(\/|$)/.test(location.pathname)
+    ? '/atlas/wanderweird/android'
+    : '/atlas/wanderweird';
+  const PLATFORM_LABEL = ATLAS_BASE.endsWith('/android') ? 'Android' : 'Web';
 
   const statusEl = document.getElementById('status');
   const bodyEl = document.getElementById('runs-body');
@@ -17,6 +21,25 @@
   if (sampleMode) {
     document.getElementById('sample-banner').classList.add('show');
   }
+  const titleEl = document.querySelector('header h1');
+  if (titleEl) {
+    titleEl.textContent = `WanderWeird Atlas — ${PLATFORM_LABEL} run history`;
+  }
+  document.querySelectorAll('a[data-atlas-home]').forEach((a) => {
+    a.setAttribute('href', `${ATLAS_BASE}/`);
+  });
+  document.querySelectorAll('a[data-atlas-review]').forEach((a) => {
+    a.setAttribute('href', `${ATLAS_BASE}/review.html`);
+  });
+  document.querySelectorAll('a[data-atlas-web]').forEach((a) => {
+    a.setAttribute('href', '/atlas/wanderweird/');
+  });
+  document.querySelectorAll('a[data-atlas-android]').forEach((a) => {
+    a.setAttribute('href', '/atlas/wanderweird/android/');
+  });
+  document.querySelectorAll('a[data-atlas-playground]').forEach((a) => {
+    a.setAttribute('href', `${ATLAS_BASE}/playground.html`);
+  });
 
   function esc(s) {
     return String(s)
@@ -125,7 +148,7 @@
       snapshotCache = sampleSnapshots();
       return;
     }
-    const res = await fetch('/atlas/wanderweird/history/index.json', {
+    const res = await fetch(`${ATLAS_BASE}/history/index.json`, {
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) throw new Error(`history index HTTP ${res.status}`);
@@ -135,7 +158,7 @@
   async function loadSnapshot(runId) {
     if (snapshotCache[runId]) return snapshotCache[runId];
     if (sampleMode) return null;
-    const res = await fetch(`/atlas/wanderweird/runs/${encodeURIComponent(runId)}/snapshot.json`);
+    const res = await fetch(`${ATLAS_BASE}/runs/${encodeURIComponent(runId)}/snapshot.json`);
     if (!res.ok) throw new Error(`snapshot ${runId} HTTP ${res.status}`);
     const snap = await res.json();
     snapshotCache[runId] = snap;
@@ -156,7 +179,7 @@
     bodyEl.innerHTML = index.runs
       .map((r) => {
         const open = r.archived
-          ? `<a href="/atlas/wanderweird/runs/${esc(r.id)}/">Open Atlas</a>`
+          ? `<a href="${ATLAS_BASE}/runs/${esc(r.id)}/">Open Atlas</a>`
           : `<span class="muted">full Atlas not archived (identical)</span>`;
         const ci = r.runUrl
           ? `<a href="${esc(r.runUrl)}" rel="noopener noreferrer">CI</a>`
@@ -234,7 +257,7 @@
       );
     }
     if (!parts.length) parts.push('<p class="muted">no changes</p>');
-    const reviewHref = `/atlas/wanderweird/review.html?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}${sampleMode ? '&sample=1' : ''}`;
+    const reviewHref = `${ATLAS_BASE}/review.html?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}${sampleMode ? '&sample=1' : ''}`;
     parts.push(`<p><a href="${reviewHref}">Open request / response review for this pair →</a></p>`);
     diffBody.innerHTML = parts.join('');
   }
@@ -247,7 +270,7 @@
   document.getElementById('btn-review').addEventListener('click', () => {
     const a = runA.value;
     const b = runB.value;
-    location.href = `/atlas/wanderweird/review.html?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}${sampleMode ? '&sample=1' : ''}`;
+    location.href = `${ATLAS_BASE}/review.html?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}${sampleMode ? '&sample=1' : ''}`;
   });
 
   loadIndex()

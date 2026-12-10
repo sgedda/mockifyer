@@ -17,11 +17,14 @@ import fs from 'fs';
 import path from 'path';
 import { spawnSync } from 'child_process';
 import {
+  APP_VIDEO_ATTACHMENT_NAMES,
+  DASHBOARD_VIDEO_ATTACHMENT_NAMES,
   buildTestVideosManifest,
   loadEventsFromAtlasHtml,
   serializeTestVideosManifest,
 } from './lib/atlas-test-videos.mjs';
 import { scrubCheckVideo, collectSecretValuesFromEnv } from './lib/atlas-video-scrub.mjs';
+import { resolveAtlasPlatform } from './lib/atlas-platform.mjs';
 
 function parseArgs(argv) {
   const out = {
@@ -31,6 +34,7 @@ function parseArgs(argv) {
     runId: null,
     date: new Date().toISOString().slice(0, 10),
     repo: process.env.GITHUB_REPOSITORY || 'sgedda/mockifyer',
+    platform: 'web',
     skipScrub: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -53,6 +57,9 @@ function parseArgs(argv) {
       i += 1;
     } else if (a === '--repo' && n) {
       out.repo = n;
+      i += 1;
+    } else if (a === '--platform' && n) {
+      out.platform = n;
       i += 1;
     } else if (a === '--skip-scrub') {
       out.skipScrub = true;
@@ -134,8 +141,13 @@ function main() {
 
   const report = JSON.parse(fs.readFileSync(args.results, 'utf8'));
   const events = args.atlasHtml ? loadEventsFromAtlasHtml(args.atlasHtml) : [];
-  const releaseTag = `atlas-run-${args.date}-${args.runId}`;
+  const platform = resolveAtlasPlatform(args.platform);
+  const releaseTag = `${platform.releaseTagPrefix}-${args.date}-${args.runId}`;
   const releaseUrl = `https://github.com/${args.repo}/releases/download/${releaseTag}`;
+  const videoAttachmentNames = new Set([
+    ...APP_VIDEO_ATTACHMENT_NAMES,
+    ...DASHBOARD_VIDEO_ATTACHMENT_NAMES,
+  ]);
 
   fs.mkdirSync(args.outDir, { recursive: true });
   const secretValues = collectSecretValuesFromEnv();
@@ -144,24 +156,15 @@ function main() {
   const videoChecks = [];
   const sizeBytes = [];
 
-  // Walk attachments from a dry manifest first
-  const dry = buildTestVideosManifest({
-    report,
-    events,
-    runId: args.runId,
-    releaseTag,
-    releaseUrl,
-    videoChecks: [],
-  });
-
-  // Re-scan report for paths
+  // Re-scan report for paths (web `video` + Android `device-video` + dashboard).
   function* walk(suite) {
     for (const spec of suite.specs || []) {
       for (const test of spec.tests || []) {
         const last = (test.results || []).at(-1);
         for (const att of last?.attachments || []) {
-          if ((att.name === 'video' || att.name === 'dashboard-video') && att.path) {
-            yield { title: spec.title, project: test.projectName, role: att.name, path: att.path };
+          if (videoAttachmentNames.has(att.name) && att.path) {
+            const role = APP_VIDEO_ATTACHMENT_NAMES.includes(att.name) ? 'app' : 'dashboard';
+            yield { title: spec.title, project: test.projectName, role, path: att.path };
           }
         }
       }
@@ -175,11 +178,12 @@ function main() {
       index += 1;
       const src = path.resolve(clip.path);
       if (!fs.existsSync(src)) continue;
-      const assetName = `${String(index).padStart(2, '0')}-${clip.role}-${path.basename(src)}`.replace(
-        /\s+/g,
-        '-'
-      );
-      const safeName = assetName.endsWith('.webm') ? assetName : `${assetName}.webm`;
+      const ext = path.extname(src).toLowerCase() || '.webm';
+      const baseLabel = `${String(index).padStart(2, '0')}-${clip.role}-${path
+        .basename(src, ext)
+        .replace(/\s+/g, '-')}`;
+      // Prefer publishing a scrubbed webm (+ optional mp4 companion). Source may already be mp4 (Android screenrecord).
+      const safeName = `${baseLabel}.webm`;
       const check = args.skipScrub
         ? { ok: true, withheld: false, reason: null }
         : scrubCheckVideo(src, { secretValues });
@@ -191,7 +195,7 @@ function main() {
       const dest = path.join(args.outDir, safeName);
       const tx = transcodeWebm(src, dest);
       sizeBytes.push(fs.statSync(dest).size);
-      const mp4Name = safeName.replace(/\.webm$/i, '.mp4');
+      const mp4Name = `${baseLabel}.mp4`;
       const mp4 = transcodeMp4(src, path.join(args.outDir, mp4Name));
       if (mp4.ok) {
         sizeBytes.push(fs.statSync(path.join(args.outDir, mp4Name)).size);
@@ -215,12 +219,14 @@ function main() {
     runId: args.runId,
     releaseTag,
     releaseUrl,
+    platform: platform.id,
     videoChecks,
   });
   fs.writeFileSync(path.join(args.outDir, 'test-videos.json'), serializeTestVideosManifest(manifest));
 
   const total = sizeBytes.reduce((a, b) => a + b, 0);
   const summary = {
+    platform: platform.id,
     releaseTag,
     releaseUrl,
     publishedVideos: sizeBytes.length,

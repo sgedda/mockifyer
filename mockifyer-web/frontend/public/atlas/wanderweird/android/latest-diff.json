@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "scrubbed": true,
+  "kind": "no_previous",
+  "message": "no previous run to compare",
+  "from": null,
+  "to": {
+    "generatedAt": "2026-12-10T08:25:42.387Z",
+    "runId": null,
+    "runUrl": null,
+    "counts": {
+      "totalRequests": 1205,
+      "observedEndpoints": 21,
+      "totalEndpoints": 25,
+      "hosts": 13,
+      "edges": 20,
+      "avgResponseTime": 156,
+      "errorRate": 0.02
+    }
+  },
+  "hasChanges": false,
+  "addedEndpoints": [],
+  "removedEndpoints": [],
+  "changedEndpoints": [],
+  "addedHosts": [],
+  "removedHosts": [],
+  "addedEdges": [],
+  "removedEdges": [],
+  "countDeltas": {}
+}

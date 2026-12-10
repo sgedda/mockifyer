@@ -7,6 +7,12 @@ import fs from 'fs';
 import path from 'path';
 import { hostAndPathFromUrl, endpointKey, parseAtlasDataScript } from './atlas-run-diff.mjs';
 import { stableStringify } from './stable-json.mjs';
+import { resolveAtlasPlatform } from './atlas-platform.mjs';
+
+/** Playwright / Android attachment names that map to the app (left) pane. */
+export const APP_VIDEO_ATTACHMENT_NAMES = ['video', 'device-video'];
+/** Dashboard pane attachment (Playwright context recording). */
+export const DASHBOARD_VIDEO_ATTACHMENT_NAMES = ['dashboard-video'];
 
 /**
  * @param {object} report - Playwright results.json shape
@@ -21,11 +27,18 @@ export function extractTestRunsFromPlaywrightReport(report) {
     for (const child of suite.suites ?? []) yield* specsOf(child, [...describe, child.title]);
   }
 
+  function firstAttachment(last, names) {
+    for (const name of names) {
+      const path = last?.attachments?.find((a) => a.name === name)?.path;
+      if (path) return path;
+    }
+    return undefined;
+  }
+
   for (const suite of report.suites || []) {
     for (const { spec, describe } of specsOf(suite)) {
       for (const test of spec.tests || []) {
         const last = (test.results || []).at(-1);
-        const attachment = (name) => last?.attachments?.find((a) => a.name === name)?.path;
         const durationMs = last?.duration ?? 0;
         runs.push({
           title: spec.title,
@@ -35,8 +48,8 @@ export function extractTestRunsFromPlaywrightReport(report) {
           outcome: test.status,
           status: last?.status ?? 'skipped',
           durationMs,
-          appVideo: attachment('video'),
-          dashboardVideo: attachment('dashboard-video'),
+          appVideo: firstAttachment(last, APP_VIDEO_ATTACHMENT_NAMES),
+          dashboardVideo: firstAttachment(last, DASHBOARD_VIDEO_ATTACHMENT_NAMES),
           startOffsetMs: offset,
           endOffsetMs: offset + durationMs,
         });
@@ -124,10 +137,12 @@ export function indexEndpointsSeenInTests(tests) {
  * @param {string | null} [options.runId]
  * @param {string | null} [options.releaseTag]
  * @param {string | null} [options.releaseUrl]
+ * @param {string} [options.platform] - 'web' | 'android'
  * @param {Array<{ localPath: string, assetName: string, mp4AssetName?: string | null, check: { ok: boolean, withheld?: boolean, reason?: string | null } }>} [options.videoChecks]
  */
 export function buildTestVideosManifest(options = {}) {
   const report = options.report || { suites: [], stats: {} };
+  const platform = resolveAtlasPlatform(options.platform);
   const extracted = extractTestRunsFromPlaywrightReport(report);
   const traffic = approximateTestTrafficLinks({
     tests: extracted,
@@ -187,6 +202,8 @@ export function buildTestVideosManifest(options = {}) {
       status: t.status,
       outcome: t.outcome,
       durationMs: t.durationMs,
+      platform: platform.id,
+      platformLabel: platform.label,
       videos,
       traffic: {
         quality: traffic[i].linkQuality,
@@ -199,6 +216,8 @@ export function buildTestVideosManifest(options = {}) {
     version: 1,
     scrubbed: true,
     kind: 'test-videos',
+    platform: platform.id,
+    platformLabel: platform.label,
     runId: options.runId ?? null,
     releaseTag: options.releaseTag ?? null,
     releaseUrl: options.releaseUrl ?? null,
@@ -241,22 +260,28 @@ function formatDuration(ms) {
 
 /**
  * Render Test runs panel HTML for the provenance wrapper / archived pages.
- * @param {{ manifest: object, sample?: boolean }} options
+ * @param {{ manifest: object, sample?: boolean, platform?: string, reviewBasePath?: string }} options
  */
 export function renderTestRunsPanelHtml(options) {
   const { manifest, sample = false } = options;
+  const platform = resolveAtlasPlatform(options.platform || manifest?.platform);
+  const reviewBasePath = options.reviewBasePath || platform.reviewBasePath;
   const tests = Array.isArray(manifest?.tests) ? manifest.tests : [];
   const sampleBanner = sample
     ? `<div class="atlas-tests-sample">SAMPLE DATA — fabricated test videos for screenshot / demo only</div>`
     : '';
+  const platformPill =
+    platform.id === 'android'
+      ? `<span class="atlas-tests-platform" title="Native Android E2E">Android</span>`
+      : `<span class="atlas-tests-platform web" title="Web Playwright E2E">Web</span>`;
 
   if (!tests.length) {
     return `
-<section class="atlas-tests-panel" id="atlas-test-runs" aria-label="Playwright test runs">
+<section class="atlas-tests-panel" id="atlas-test-runs" aria-label="${escapeHtml(platform.testRunsAria)}">
   ${sampleBanner}
   <details>
-    <summary>Test runs</summary>
-    <p class="atlas-tests-empty">No Playwright videos published for this run.</p>
+    <summary>${platformPill} Test runs</summary>
+    <p class="atlas-tests-empty">No ${escapeHtml(platform.label)} videos published for this run.</p>
   </details>
 </section>`;
   }
@@ -276,12 +301,13 @@ export function renderTestRunsPanelHtml(options) {
             const dlMp4 = v.mp4Url
               ? ` · <a href="${escapeHtml(v.mp4Url)}" download>mp4</a>`
               : '';
+            const webmLabel = String(v.url).endsWith('.mp4') ? 'mp4' : 'webm';
             return `<div class="vid">
               <video controls preload="none" poster="" data-src="${escapeHtml(v.url)}"${v.mp4Url ? ` data-src-mp4="${escapeHtml(v.mp4Url)}"` : ''}>
-                <source data-src="${escapeHtml(v.url)}" type="video/webm" />
+                <source data-src="${escapeHtml(v.url)}" type="${webmLabel === 'mp4' ? 'video/mp4' : 'video/webm'}" />
                 ${mp4}
               </video>
-              <a href="${escapeHtml(v.url)}" download>Download ${escapeHtml(v.role)} (webm)</a>${dlMp4}
+              <a href="${escapeHtml(v.url)}" download>Download ${escapeHtml(v.role)} (${webmLabel})</a>${dlMp4}
             </div>`;
           }
           return `<span class="muted">${escapeHtml(v.role)}: ${escapeHtml(v.status)}</span>`;
@@ -294,18 +320,19 @@ export function renderTestRunsPanelHtml(options) {
                 .slice(0, 6)
                 .map(
                   (ep) =>
-                    `<a href="/atlas/wanderweird/review.html?endpoint=${encodeURIComponent(ep)}"><code>${escapeHtml(ep)}</code></a>`
+                    `<a href="${escapeHtml(reviewBasePath)}?endpoint=${encodeURIComponent(ep)}"><code>${escapeHtml(ep)}</code></a>`
                 )
                 .join(' ')}
             </div>`
           : t.traffic?.quality === 'approximate'
             ? `<div class="traffic"><span class="approx">approximate</span> — no overlapping endpoints</div>`
             : '';
-      return `<article class="atlas-test" data-test-id="${escapeHtml(t.id)}">
+      const rowPlatform = t.platformLabel || platform.label;
+      return `<article class="atlas-test" data-test-id="${escapeHtml(t.id)}" data-platform="${escapeHtml(t.platform || platform.id)}">
         <header>
           <span class="status ${statusClass}">${escapeHtml(t.status)}</span>
           <strong>${escapeHtml(t.title)}</strong>
-          <span class="meta">${escapeHtml(t.project)} · ${escapeHtml(formatDuration(t.durationMs))}</span>
+          <span class="meta">${escapeHtml(rowPlatform)} · ${escapeHtml(t.project)} · ${escapeHtml(formatDuration(t.durationMs))}</span>
         </header>
         ${videoBits}
         ${traffic}
@@ -314,10 +341,10 @@ export function renderTestRunsPanelHtml(options) {
     .join('\n');
 
   return `
-<section class="atlas-tests-panel" id="atlas-test-runs" aria-label="Playwright test runs">
+<section class="atlas-tests-panel" id="atlas-test-runs" aria-label="${escapeHtml(platform.testRunsAria)}">
   ${sampleBanner}
   <details open>
-    <summary>Test runs (${tests.length})</summary>
+    <summary>${platformPill} Test runs (${tests.length})</summary>
     <div class="atlas-tests-body">
       ${rows}
     </div>
@@ -369,6 +396,22 @@ export const ATLAS_TEST_RUNS_STYLES = `
       color: #92400e;
       font-weight: 650;
       padding: 0.4rem 1.5rem;
+    }
+    .atlas-tests-platform {
+      display: inline-block;
+      margin-right: 0.45rem;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: hsl(221.2 83.2% 53.3% / 0.12);
+      color: hsl(221.2 83.2% 35%);
+      vertical-align: middle;
+    }
+    .atlas-tests-platform.web {
+      background: hsl(210 40% 96%);
+      color: hsl(215 25% 35%);
     }
     .atlas-tests-body { padding: 0 1.5rem 0.85rem; max-height: 45vh; overflow: auto; }
     .atlas-tests-empty { margin: 0.35rem 1.5rem 0.85rem; color: hsl(var(--muted-foreground)); }

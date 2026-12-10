@@ -1,0 +1,64 @@
+{
+  "source": "committed seed (android fallback)",
+  "artifactId": null,
+  "runId": null,
+  "runUrl": null,
+  "platform": "android",
+  "publicPath": "/atlas/wanderweird/android/",
+  "historyKey": "wanderweird-android",
+  "generatedVia": "e2e-android.yml → scrubNetworkEvent + buildAtlasDocHtmlFiles",
+  "scenario": "WanderWeird Android E2E Run",
+  "overview": {
+    "summary": "Application with 25 endpoints across 15 hosts",
+    "totalEndpoints": 25,
+    "observedEndpoints": 21,
+    "codeOnlyEndpoints": 3,
+    "unresolvedEndpoints": 1,
+    "totalRequests": 1205,
+    "avgResponseTime": 156,
+    "errorRate": 0.02
+  },
+  "scrubbed": true,
+  "colorScheme": "light",
+  "syncedAt": "2026-12-10T08:25:42.387Z",
+  "diffSummary": "no previous run to compare",
+  "diffKind": "no_previous",
+  "files": {
+    "atlas.html": {
+      "bytes": 1075230
+    },
+    "index.html": {
+      "note": "provenance wrapper (banner + platform switch + changes panel + iframe); regenerated each publish"
+    },
+    "bodies-search.json": {
+      "bytes": 1920
+    },
+    "snapshot.json": {
+      "bytes": 8834
+    },
+    "latest-diff.json": {
+      "bytes": 630
+    },
+    "changelog.json": {
+      "bytes": 1302,
+      "entries": 1,
+      "retain": 14
+    },
+    "requests.json": {
+      "bytes": 16692
+    },
+    "history.html": {
+      "note": "run history UI (index from atlas-history branch)"
+    },
+    "review.html": {
+      "note": "request/response review UI"
+    },
+    "preview.jpg": null
+  },
+  "omitted": [
+    "atlas.har",
+    "atlas-events.json"
+  ],
+  "omitReason": "Hop events are embedded in atlas.html; HAR is unused by the interactive page. Keeps the static asset small. Snapshot/diff JSON replace raw events for run-to-run compare. Full run archives live on the atlas-history branch.",
+  "historyBranch": "atlas-history"
+}

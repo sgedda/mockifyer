@@ -8,6 +8,7 @@
     "test:headed": "playwright test --headed",
     "test:gui": "playwright test --project=gui",
     "artifacts": "tsx scripts/build-run-artifacts.ts",
+    "atlas:report": "tsx scripts/generate-atlas-report.ts",
     "test:main": "MAIN_DASHBOARD_URL=http://127.0.0.1:3012 playwright test tests/main-features.spec.ts",
     "report": "playwright show-report",
     "install:browsers": "playwright install --with-deps chromium"

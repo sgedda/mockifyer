@@ -3,6 +3,10 @@ name: E2E Android (WanderWeird native + Mockifyer dashboard)
 # The dashboard GUI tests of e2e.yml that map cleanly onto the native app (e2e/native/README.md):
 # Playwright drives the dashboard, Maestro drives the WanderWeird debug APK on an Android emulator.
 # Manual only (an emulator run is slow); e2e.yml stays the pull request check.
+# Publishing (Atlas Pages + atlas-history + video prereleases) runs when dispatched from main.
+# Schedule is intentionally omitted until runner time is decided — add e.g.:
+#   schedule:
+#     - cron: '0 4 * * *'  # 4 AM UTC daily (offset from web e2e.yml 03:00)
 on:
   workflow_dispatch:
     inputs:
@@ -204,6 +208,9 @@ jobs:
           path: |
             e2e/gui-videos/individual/*.mp4
             e2e/gui-videos/individual/*.webm
+            e2e/test-results/**/*.mp4
+            e2e/test-results/**/*.webm
+            e2e/test-results/results.json
           retention-days: 30
           if-no-files-found: warn
           overwrite: true
@@ -224,6 +231,51 @@ jobs:
         with:
           name: e2e-traces
           path: e2e/test-results/**/trace.zip
+          retention-days: 30
+          if-no-files-found: warn
+          overwrite: true
+
+      # Pull network events from the live dashboard, scrub, build Atlas HTML.
+      # global-teardown may already have written atlas-report; this step is explicit
+      # and re-runs so a partial teardown never blocks Android publishing.
+      - name: Generate Atlas from dashboard network events
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        working-directory: e2e
+        run: npm run atlas:report -- --out atlas-report
+
+      # Public marketing layout for mockifyer.dev (/atlas/wanderweird/android/):
+      # separate history key wanderweird-android/ so web + native never overwrite.
+      - name: Prepare public WanderWeird Android Atlas package
+        if: ${{ !cancelled() && hashFiles('e2e/atlas-report/index.html') != '' }}
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/prev-wanderweird-android-atlas
+          for f in snapshot.json changelog.json; do
+            curl -fsSL "https://sgedda.github.io/mockifyer/atlas/wanderweird/android/$f" \
+              -o "/tmp/prev-wanderweird-android-atlas/$f" 2>/dev/null || true
+          done
+          if [ -f /tmp/prev-wanderweird-android-atlas/snapshot.json ]; then
+            echo "✓ Loaded previous Android snapshot from live Pages for diff"
+          else
+            echo "ℹ No previous Android snapshot on Pages (first publish or preserve path)"
+          fi
+          node mockifyer-web/scripts/prepare-public-wanderweird-atlas.mjs \
+            --from e2e/atlas-report \
+            --out e2e/atlas-report/wanderweird/android \
+            --platform android \
+            --previous-dir /tmp/prev-wanderweird-android-atlas \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            --run-id "${{ github.run_id }}" \
+            --source-label "e2e-android atlas run ${{ github.run_id }}"
+          ls -la e2e/atlas-report/wanderweird/android/
+
+      - name: Upload Atlas architecture documentation
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: atlas-architecture
+          path: e2e/atlas-report/
           retention-days: 30
           if-no-files-found: warn
           overwrite: true
@@ -254,3 +306,360 @@ jobs:
           tail -100 /tmp/services.log || echo "No services log"
           echo "=== Metro log ==="
           tail -100 /tmp/metro.log || echo "No metro log"
+
+  # Publish Android Atlas to GitHub Pages at /atlas/wanderweird/android/ without
+  # wiping the web package. Failed/empty Android runs preserve the last good copy.
+  deploy-pages:
+    needs: e2e-android
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      actions: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Download Atlas artifact
+        id: download_atlas
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: atlas-architecture
+          path: atlas-report
+
+      - name: Prepare Pages directory (merge Android into live site)
+        id: prepare
+        run: |
+          set -euo pipefail
+          mkdir -p pages-root/atlas/wanderweird/android
+
+          # Preserve live web package so an Android-only deploy never blanks /atlas/wanderweird/.
+          mkdir -p pages-root/atlas/wanderweird
+          for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md snapshot.json latest-diff.json changelog.json requests.json test-videos.json history.html atlas-history-app.js review.html atlas-review-app.js; do
+            curl -fsSL "https://sgedda.github.io/mockifyer/atlas/wanderweird/$f" \
+              -o "pages-root/atlas/wanderweird/$f" 2>/dev/null || true
+          done
+          if [ -f pages-root/atlas/wanderweird/atlas.html ]; then
+            echo "✓ Preserved web /atlas/wanderweird/ from live Pages"
+          else
+            echo "⚠ Web wanderweird package not on Pages yet"
+            rm -rf pages-root/atlas/wanderweird
+            mkdir -p pages-root/atlas/wanderweird/android
+          fi
+
+          # Prefer this run's Android package; otherwise preserve last good Android.
+          if [ -f atlas-report/wanderweird/android/atlas.html ]; then
+            mkdir -p pages-root/atlas/wanderweird/android
+            cp -r atlas-report/wanderweird/android/* pages-root/atlas/wanderweird/android/
+            echo "✓ Android public package from this run"
+          else
+            echo "⚠ No Android package in this artifact — preserving from live Pages if available"
+            for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md snapshot.json latest-diff.json changelog.json requests.json test-videos.json history.html atlas-history-app.js review.html atlas-review-app.js; do
+              curl -fsSL "https://sgedda.github.io/mockifyer/atlas/wanderweird/android/$f" \
+                -o "pages-root/atlas/wanderweird/android/$f" 2>/dev/null || true
+            done
+            if [ ! -f pages-root/atlas/wanderweird/android/atlas.html ]; then
+              echo "⚠ Could not preserve Android package (first publish or Pages empty)"
+              rm -rf pages-root/atlas/wanderweird/android
+            else
+              echo "✓ Preserved /atlas/wanderweird/android/ from live Pages"
+            fi
+          fi
+
+          # Also preserve /atlas/ root index + drift if present on Pages (best-effort).
+          mkdir -p pages-root/atlas
+          curl -fsSL "https://sgedda.github.io/mockifyer/atlas/index.html" \
+            -o pages-root/atlas/index.html 2>/dev/null || true
+          if [ ! -f pages-root/atlas/index.html ]; then
+            cat > pages-root/index.html << 'EOF'
+          <!DOCTYPE html>
+          <html lang="en"><head>
+            <meta charset="UTF-8" />
+            <meta http-equiv="refresh" content="0; url=atlas/wanderweird/android/" />
+            <title>Redirecting</title>
+          </head><body>
+            <p>Redirecting to <a href="atlas/wanderweird/android/">Android Atlas</a>...</p>
+          </body></html>
+          EOF
+          else
+            cp pages-root/atlas/index.html pages-root/index.html
+          fi
+
+          if [ ! -f pages-root/atlas/wanderweird/android/atlas.html ] && [ ! -f pages-root/atlas/wanderweird/atlas.html ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "⚠️ Nothing to deploy"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Pages tree:"; find pages-root -maxdepth 4 -type f | head -40
+
+      - name: Upload Pages artifact
+        if: steps.prepare.outputs.skip != 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages-root
+          retention-days: 1
+
+      - name: Wait for Pages artifact visibility
+        if: steps.prepare.outputs.skip != 'true'
+        run: sleep 15
+
+      - name: Deploy to GitHub Pages
+        if: steps.prepare.outputs.skip != 'true'
+        id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait before Pages deploy retry
+        if: steps.prepare.outputs.skip != 'true' && steps.deployment.outcome == 'failure'
+        run: sleep 25
+
+      - name: Retry Deploy to GitHub Pages
+        if: steps.prepare.outputs.skip != 'true' && steps.deployment.outcome == 'failure'
+        id: deployment_retry
+        uses: actions/deploy-pages@v4
+
+      - name: Add Pages link to job summary
+        if: steps.prepare.outputs.skip != 'true' && (steps.deployment.outcome == 'success' || steps.deployment_retry.outcome == 'success')
+        run: |
+          echo "## Android Atlas published" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          PAGE_URL="${{ steps.deployment.outputs.page_url }}"
+          if [ -z "$PAGE_URL" ]; then
+            PAGE_URL="${{ steps.deployment_retry.outputs.page_url }}"
+          fi
+          echo "- Android: ${PAGE_URL}atlas/wanderweird/android/" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Web (preserved): ${PAGE_URL}atlas/wanderweird/" >> "$GITHUB_STEP_SUMMARY"
+
+  # Append keep-all Android archives under wanderweird-android/ on atlas-history.
+  archive-atlas-history:
+    needs: [e2e-android, publish-atlas-videos]
+    if: always() && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-history
+      cancel-in-progress: false
+    steps:
+      - name: Checkout main (scripts)
+        uses: actions/checkout@v4
+        with:
+          path: repo
+
+      - name: Download Atlas artifact
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: atlas-architecture
+          path: atlas-report
+
+      - name: Download prepared test-videos manifest
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: atlas-test-videos
+          path: atlas-test-videos
+
+      - name: Skip if no Android public package
+        id: gate
+        run: |
+          if [ ! -f atlas-report/wanderweird/android/atlas.html ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "No prepared wanderweird/android package — skipping archive"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -f atlas-test-videos/test-videos.json ]; then
+            cp atlas-test-videos/test-videos.json atlas-report/wanderweird/android/test-videos.json
+            echo "✓ Merged test-videos.json into Android public package for archive"
+          fi
+
+      - name: Checkout or create atlas-history orphan branch
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf atlas-history
+          REMOTE="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$REMOTE" atlas-history >/dev/null 2>&1; then
+            git clone --depth 20 --branch atlas-history "$REMOTE" atlas-history
+          else
+            mkdir atlas-history
+            cd atlas-history
+            git init
+            git checkout --orphan atlas-history
+            git commit --allow-empty -m "init atlas-history"
+            git remote add origin "$REMOTE"
+          fi
+
+      - name: Archive Android run onto atlas-history
+        if: steps.gate.outputs.skip != 'true'
+        id: archive
+        run: |
+          set -euo pipefail
+          node repo/mockifyer-web/scripts/archive-atlas-history.mjs \
+            --package atlas-report/wanderweird/android \
+            --source atlas-report \
+            --history-dir atlas-history \
+            --platform android \
+            --run-id "${{ github.run_id }}" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          MSG=$(node -e "const r=require('./atlas-history/.archive-result.json'); process.stdout.write(r.commitMessage)")
+          echo "commit_message<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$MSG" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+          rm -f atlas-history/.archive-result.json
+          echo "$MSG"
+
+      - name: Commit and push atlas-history
+        if: steps.gate.outputs.skip != 'true'
+        working-directory: atlas-history
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_MESSAGE: ${{ steps.archive.outputs.commit_message }}
+        run: |
+          set -euo pipefail
+          git add -A
+          if git diff --cached --quiet; then
+            echo "ℹ Nothing to commit"
+            exit 0
+          fi
+          git commit -m "${COMMIT_MESSAGE:-atlas android history update}"
+          for i in 1 2 3 4; do
+            if git push -u origin HEAD:atlas-history; then
+              echo "✓ Pushed atlas-history (wanderweird-android)"
+              echo "## Atlas history (Android)" >> "$GITHUB_STEP_SUMMARY"
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+              echo "- Branch: \`atlas-history\` key \`wanderweird-android/\`" >> "$GITHUB_STEP_SUMMARY"
+              echo "- ${COMMIT_MESSAGE}" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Push failed (attempt $i) — rebase and retry"
+            git pull --rebase origin atlas-history || true
+            sleep $((i * 4))
+          done
+          echo "✗ Failed to push atlas-history after retries"
+          exit 1
+
+  # Publish Android Playwright/Maestro videos as a prerelease (OCR secret check, fail closed).
+  publish-atlas-videos:
+    needs: e2e-android
+    if: always() && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: atlas-videos-android-${{ github.run_id }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install ffmpeg + tesseract
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg tesseract-ocr
+
+      - name: Download Playwright results / videos
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: e2e-videos
+          path: e2e
+
+      - name: Download GUI videos artifact
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: e2e-gui-videos
+          path: e2e/gui-videos-artifact
+
+      - name: Download Atlas package (optional traffic link)
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: atlas-architecture
+          path: atlas-report
+
+      - name: Locate results.json
+        id: gate
+        run: |
+          if [ -f e2e/test-results/results.json ]; then
+            echo "results=e2e/test-results/results.json" >> "$GITHUB_OUTPUT"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          elif [ -f e2e/results.json ]; then
+            echo "results=e2e/results.json" >> "$GITHUB_OUTPUT"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "No results.json — skipping Android video release"
+          fi
+
+      - name: Prepare scrubbed Android video assets
+        if: steps.gate.outputs.skip != 'true'
+        id: prep
+        env:
+          FOOTBALL_API_KEY: ${{ secrets.FOOTBALL_API_KEY }}
+          WEATHER_API_KEY: ${{ secrets.WEATHER_API_KEY }}
+        run: |
+          set -euo pipefail
+          DATE=$(date -u +%F)
+          ATLAS_HTML=""
+          if [ -f atlas-report/wanderweird/android/atlas.html ]; then
+            ATLAS_HTML="--atlas-html atlas-report/wanderweird/android/atlas.html"
+          elif [ -f atlas-report/index.html ]; then
+            ATLAS_HTML="--atlas-html atlas-report/index.html"
+          fi
+          node mockifyer-web/scripts/publish-atlas-test-videos.mjs \
+            --results "${{ steps.gate.outputs.results }}" \
+            --out /tmp/atlas-video-assets \
+            --run-id "${{ github.run_id }}" \
+            --date "$DATE" \
+            --platform android \
+            $ATLAS_HTML
+          TAG="atlas-run-android-${DATE}-${{ github.run_id }}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          PUBLISHED=$(node -e "console.log(require('/tmp/atlas-video-assets/publish-summary.json').publishedVideos)")
+          echo "published=$PUBLISHED" >> "$GITHUB_OUTPUT"
+          MiB=$(node -e "console.log(require('/tmp/atlas-video-assets/publish-summary.json').projectedYearMiB)")
+          echo "year_mib=$MiB" >> "$GITHUB_OUTPUT"
+          cat /tmp/atlas-video-assets/publish-summary.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test-videos artifact for archive job
+        if: steps.gate.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-test-videos
+          path: /tmp/atlas-video-assets/test-videos.json
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Create prerelease with Android video assets
+        if: steps.gate.outputs.skip != 'true' && steps.prep.outputs.published != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.prep.outputs.tag }}"
+          gh release create "$TAG" /tmp/atlas-video-assets/* \
+            --repo "${{ github.repository }}" \
+            --prerelease \
+            --title "Android Atlas run videos ${TAG}" \
+            --notes "Android (Maestro + Playwright) videos for WanderWeird Atlas run ${{ github.run_id }}. Scrubbed via ffmpeg frame OCR. Not a product release. Projected video growth ~${{ steps.prep.outputs.year_mib }} MiB/year at this run's size."
+          echo "Release: https://github.com/${{ github.repository }}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
