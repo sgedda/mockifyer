@@ -387,8 +387,12 @@ export function buildExchangeSnapshot(options = {}) {
 
   const bodiesSearch = options.bodiesSearch || {};
   const variantCap = options.variantCap ?? EXCHANGE_VARIANT_CAP;
+  /** Max per-event calls retained for the playground (chains / replay). */
+  const callCap = options.callCap ?? 2500;
   /** @type {Map<string, { key: string, method: string, host: string, path: string, variants: object[], fingerprints: Set<string> }>} */
   const byEndpoint = new Map();
+  /** @type {object[]} */
+  const calls = [];
 
   for (const raw of events) {
     if (!raw || typeof raw !== 'object') continue;
@@ -406,20 +410,42 @@ export function buildExchangeSnapshot(options = {}) {
     // Response bodies: prefer preview; bodies-search is often request GraphQL text only
     const resBody = resolveBody(ev.responseBodyPreview, undefined, ev.responseBodyTruncated === true);
 
-    const variant = {
-      request: {
-        query: extractQueryParams(url),
-        headers: selectHeaders(ev.requestHeaders, SELECTED_REQUEST_HEADERS),
-        body: reqBody.captured ? reqBody.body : BODY_NOT_CAPTURED,
-        bodyTruncated: reqBody.truncated,
-      },
-      response: {
-        status: typeof ev.status === 'number' ? ev.status : null,
-        headers: selectHeaders(ev.responseHeaders, SELECTED_RESPONSE_HEADERS),
-        body: resBody.captured ? resBody.body : BODY_NOT_CAPTURED,
-        bodyTruncated: resBody.truncated,
-      },
+    const request = {
+      query: extractQueryParams(url),
+      headers: selectHeaders(ev.requestHeaders, SELECTED_REQUEST_HEADERS),
+      body: reqBody.captured ? reqBody.body : BODY_NOT_CAPTURED,
+      bodyTruncated: reqBody.truncated,
     };
+    const response = {
+      status: typeof ev.status === 'number' ? ev.status : null,
+      headers: selectHeaders(ev.responseHeaders, SELECTED_RESPONSE_HEADERS),
+      body: resBody.captured ? resBody.body : BODY_NOT_CAPTURED,
+      bodyTruncated: resBody.truncated,
+    };
+
+    const variant = { request, response };
+
+    if (calls.length < callCap) {
+      let scrubbedUrl = scrubUrlSecrets(url);
+      try {
+        // Drop credentials / rebuild from host+path+scrubbed query for stability
+        const u = new URL(scrubbedUrl);
+        scrubbedUrl = `${u.protocol}//${u.host}${u.pathname}${u.search}`;
+      } catch {
+        /* keep scrubbedUrl */
+      }
+      calls.push({
+        requestId: typeof ev.requestId === 'string' ? ev.requestId : typeof ev.id === 'string' ? ev.id : null,
+        parentRequestId: typeof ev.parentRequestId === 'string' ? ev.parentRequestId : null,
+        key,
+        method,
+        host,
+        path,
+        url: scrubbedUrl,
+        request,
+        response,
+      });
+    }
 
     const fp = variantFingerprint(variant);
     let row = byEndpoint.get(key);
@@ -452,6 +478,7 @@ export function buildExchangeSnapshot(options = {}) {
     runUrl: options.runUrl ?? null,
     variantCap,
     endpoints,
+    calls,
   };
 }
 
@@ -466,6 +493,8 @@ export function toDeterministicExchangeContent(snapshot) {
     kind: snapshot.kind,
     variantCap: snapshot.variantCap,
     endpoints: snapshot.endpoints,
+    // Playground chain graph (optional on older snapshots)
+    ...(Array.isArray(snapshot.calls) ? { calls: snapshot.calls } : {}),
   };
 }
 

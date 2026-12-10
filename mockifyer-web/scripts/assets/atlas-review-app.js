@@ -420,6 +420,18 @@
       : '';
     statusEl.textContent = `${item.key} · ${activeTab}${item.badges.length ? ' · ' + item.badges.join(', ') : ''}${seenLabel}`;
 
+    let playEl = document.getElementById('open-playground');
+    if (!playEl) {
+      playEl = document.createElement('p');
+      playEl.id = 'open-playground';
+      playEl.className = 'hint';
+      statusEl.insertAdjacentElement('afterend', playEl);
+    }
+    const playHref = `/atlas/wanderweird/playground.html?endpoint=${encodeURIComponent(item.key)}${
+      sampleMode ? '&sample=1' : ''
+    }${runB.value ? `&run=${encodeURIComponent(runB.value)}` : ''}`;
+    playEl.innerHTML = `<a href="${esc(playHref)}">Open in request playground →</a>`;
+
     let seenEl = document.getElementById('seen-in-tests');
     if (!seenEl) {
       seenEl = document.createElement('p');

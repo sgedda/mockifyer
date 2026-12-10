@@ -1,4 +1,4039 @@
 {
+  "calls": [
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "4ddf0f9a-aa4a-4b57-a2ea-ea7dcd7b5e6e",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "destinationKey": "atlantis"
+        }
+      },
+      "requestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover?destinationKey=atlantis"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/countries/name/greece",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "5ccab48f-3311-410c-a572-7eedc3a3bd5f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/greece"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "37.9838",
+          "longitude": "23.7275",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "476d8cda-8f9c-4d80-82ac-741d0d6efe25",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.9838&longitude=23.7275&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "f65712e4-0409-4b8e-bfdd-e2798c4997ec",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "destinationKey": "atlantis"
+        }
+      },
+      "requestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover?destinationKey=atlantis"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/countries/name/greece",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "5ccab48f-3311-410c-a572-7eedc3a3bd5f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/greece"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "37.9838",
+          "longitude": "23.7275",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "476d8cda-8f9c-4d80-82ac-741d0d6efe25",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.9838&longitude=23.7275&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "127.0.0.1:4206",
+      "key": "POST 127.0.0.1:4206/graphql",
+      "method": "POST",
+      "parentRequestId": "req-1795429106029-mktdqc6fl",
+      "path": "/graphql",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4206/graphql"
+    },
+    {
+      "host": "127.0.0.1:4205",
+      "key": "GET 127.0.0.1:4205/navigation",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4205/navigation"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "req-1795429106139-vezler9a1",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "destinationKey": "atlantis"
+        }
+      },
+      "requestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover?destinationKey=atlantis"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/countries/name/greece",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "5ccab48f-3311-410c-a572-7eedc3a3bd5f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/greece"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/united kingdom",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/countries/name/united kingdom",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "7c3dab52-7032-4276-95be-9f2aa892a273",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/united%20kingdom"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "51.5074",
+          "longitude": "-0.1278",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "cddc8253-fe4e-4a43-a775-43c8c1c2931a",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=51.5074&longitude=-0.1278&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "api.frankfurter.app",
+      "key": "GET api.frankfurter.app/latest",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/latest",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "from": "EUR",
+          "to": "GBP"
+        }
+      },
+      "requestId": "90f56b0e-7f9b-42c0-9f79-51ad0703de53",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.frankfurter.app/latest?from=EUR&to=GBP"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.frankfurter.app",
+      "key": "GET api.frankfurter.app/latest",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/latest",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "from": "EUR",
+          "to": "BMD"
+        }
+      },
+      "requestId": "58a46c11-454f-450a-9133-88c316c864f9",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 404
+      },
+      "url": "https://api.frankfurter.app/latest?from=EUR&to=BMD"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/bermuda",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/countries/name/bermuda",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "272c99b7-c378-4323-a8aa-d1364996143d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/bermuda"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "37.9838",
+          "longitude": "23.7275",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "476d8cda-8f9c-4d80-82ac-741d0d6efe25",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 503
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.9838&longitude=23.7275&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "32.2942",
+          "longitude": "-64.7839",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "443b369f-1da1-4de2-9708-32d018c7ecb9",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=32.2942&longitude=-64.7839&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "9c71c01b-ca2e-4966-9e9a-fa3c9695b084",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4204",
+      "key": "GET 127.0.0.1:4204/navigation",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "6a44d513-24c8-40ce-af22-c9ff85f4b199",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4204/navigation"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/passport/u-wanderer",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/passport/u-wanderer",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "45631d83-bfab-4c24-8960-fac38b7400ce",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/passport/u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "9c71c01b-ca2e-4966-9e9a-fa3c9695b084",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4206",
+      "key": "POST 127.0.0.1:4206/graphql",
+      "method": "POST",
+      "parentRequestId": "req-1795429106029-mktdqc6fl",
+      "path": "/graphql",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4206/graphql"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "api.frankfurter.app",
+      "key": "GET api.frankfurter.app/latest",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/latest",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "from": "EUR",
+          "to": "BMD"
+        }
+      },
+      "requestId": "58a46c11-454f-450a-9133-88c316c864f9",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 404
+      },
+      "url": "https://api.frankfurter.app/latest?from=EUR&to=BMD"
+    },
+    {
+      "host": "127.0.0.1:4205",
+      "key": "GET 127.0.0.1:4205/navigation",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4205/navigation"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "req-1795429106139-vezler9a1",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "destinationKey": "atlantis"
+        }
+      },
+      "requestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover?destinationKey=atlantis"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/countries/name/greece",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "5ccab48f-3311-410c-a572-7eedc3a3bd5f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/greece"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/bermuda",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/countries/name/bermuda",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "272c99b7-c378-4323-a8aa-d1364996143d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/bermuda"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/portugal",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/countries/name/portugal",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "8efa07c2-1460-4d63-b3fe-fd384f0cecf8",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/portugal"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "38.7223",
+          "longitude": "-9.1393",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "396d94d3-8f96-4202-9aee-bdd75eb26b6a",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=38.7223&longitude=-9.1393&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "37.9838",
+          "longitude": "23.7275",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "476d8cda-8f9c-4d80-82ac-741d0d6efe25",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 503
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.9838&longitude=23.7275&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "32.2942",
+          "longitude": "-64.7839",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "443b369f-1da1-4de2-9708-32d018c7ecb9",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=32.2942&longitude=-64.7839&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "9c71c01b-ca2e-4966-9e9a-fa3c9695b084",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4204",
+      "key": "GET 127.0.0.1:4204/navigation",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "6a44d513-24c8-40ce-af22-c9ff85f4b199",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4204/navigation"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/passport/u-wanderer",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/passport/u-wanderer",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "45631d83-bfab-4c24-8960-fac38b7400ce",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/passport/u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "9c71c01b-ca2e-4966-9e9a-fa3c9695b084",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "req-1795429120863-ja6sy5ro7",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "destinationKey": "atlantis"
+        }
+      },
+      "requestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover?destinationKey=atlantis"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "e24c0c64-64ff-4932-8b70-c526b536c610",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "127.0.0.1:4206",
+      "key": "POST 127.0.0.1:4206/graphql",
+      "method": "POST",
+      "parentRequestId": "req-1795429120711-b5kxyxptu",
+      "path": "/graphql",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4206/graphql"
+    },
+    {
+      "host": "127.0.0.1:4205",
+      "key": "GET 127.0.0.1:4205/navigation",
+      "method": "GET",
+      "parentRequestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "0a5c5e42-41bb-422f-a012-00f2d8436aa4",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4205/navigation"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "0a5c5e42-41bb-422f-a012-00f2d8436aa4",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "e24c0c64-64ff-4932-8b70-c526b536c610",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "parentRequestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "path": "/countries/name/greece",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "627c3b7a-753c-4c37-abc2-a8ca7781e187",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/greece"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/switzerland",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/countries/name/switzerland",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "13f422d4-29e5-45f8-a7a0-3646c4b97f48",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/switzerland"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "46.5197",
+          "longitude": "6.6323",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "26656f52-d4b1-4aae-851b-613958a8fe43",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=46.5197&longitude=6.6323&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/iceland",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/countries/name/iceland",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "b49c06a1-0567-457b-ae11-bab103d835b2",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/iceland"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "e24c0c64-64ff-4932-8b70-c526b536c610",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "662c007b-92a4-4ad1-8170-6fefffacd119",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.frankfurter.app",
+      "key": "GET api.frankfurter.app/latest",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/latest",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "from": "EUR",
+          "to": "CHF"
+        }
+      },
+      "requestId": "3d0da849-6123-4dc7-a51a-fb894c2b147f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.frankfurter.app/latest?from=EUR&to=CHF"
+    },
+    {
+      "host": "api.frankfurter.app",
+      "key": "GET api.frankfurter.app/latest",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/latest",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "from": "EUR",
+          "to": "ISK"
+        }
+      },
+      "requestId": "8e33c333-3b60-4bb8-84ee-a7bbaf66f77b",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.frankfurter.app/latest?from=EUR&to=ISK"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "64.1466",
+          "longitude": "-21.9426",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "2e719644-345e-418a-a8ca-e9cae26f31fc",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=64.1466&longitude=-21.9426&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "662c007b-92a4-4ad1-8170-6fefffacd119",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "37.9838",
+          "longitude": "23.7275",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "476d8cda-8f9c-4d80-82ac-741d0d6efe25",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.9838&longitude=23.7275&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "662c007b-92a4-4ad1-8170-6fefffacd119",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "0a5c5e42-41bb-422f-a012-00f2d8436aa4",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "812bfd72-92f1-4842-bcd7-2901574cd03f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4204",
+      "key": "GET 127.0.0.1:4204/navigation",
+      "method": "GET",
+      "parentRequestId": "0a5c5e42-41bb-422f-a012-00f2d8436aa4",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "d1619d67-677a-4b46-af60-da8c537cfaba",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4204/navigation"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/passport/u-wanderer",
+      "method": "GET",
+      "parentRequestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "path": "/passport/u-wanderer",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "0dc07bec-22c0-4c49-9de1-8f5bccb66462",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/passport/u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "812bfd72-92f1-4842-bcd7-2901574cd03f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "req-1795429120863-ja6sy5ro7",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "destinationKey": "atlantis"
+        }
+      },
+      "requestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover?destinationKey=atlantis"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "e24c0c64-64ff-4932-8b70-c526b536c610",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "127.0.0.1:4206",
+      "key": "POST 127.0.0.1:4206/graphql",
+      "method": "POST",
+      "parentRequestId": "req-1795429120711-b5kxyxptu",
+      "path": "/graphql",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4206/graphql"
+    },
+    {
+      "host": "127.0.0.1:4205",
+      "key": "GET 127.0.0.1:4205/navigation",
+      "method": "GET",
+      "parentRequestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "0a5c5e42-41bb-422f-a012-00f2d8436aa4",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4205/navigation"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "0a5c5e42-41bb-422f-a012-00f2d8436aa4",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "e24c0c64-64ff-4932-8b70-c526b536c610",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "e24c0c64-64ff-4932-8b70-c526b536c610",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "parentRequestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "path": "/countries/name/greece",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "627c3b7a-753c-4c37-abc2-a8ca7781e187",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/greece"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/iceland",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/countries/name/iceland",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "b49c06a1-0567-457b-ae11-bab103d835b2",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/iceland"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/switzerland",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/countries/name/switzerland",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "13f422d4-29e5-45f8-a7a0-3646c4b97f48",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/switzerland"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "64.1466",
+          "longitude": "-21.9426",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "2e719644-345e-418a-a8ca-e9cae26f31fc",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=64.1466&longitude=-21.9426&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "api.frankfurter.app",
+      "key": "GET api.frankfurter.app/latest",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/latest",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "from": "EUR",
+          "to": "ISK"
+        }
+      },
+      "requestId": "8e33c333-3b60-4bb8-84ee-a7bbaf66f77b",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.frankfurter.app/latest?from=EUR&to=ISK"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "662c007b-92a4-4ad1-8170-6fefffacd119",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.frankfurter.app",
+      "key": "GET api.frankfurter.app/latest",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/latest",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "from": "EUR",
+          "to": "CHF"
+        }
+      },
+      "requestId": "3d0da849-6123-4dc7-a51a-fb894c2b147f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.frankfurter.app/latest?from=EUR&to=CHF"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "662c007b-92a4-4ad1-8170-6fefffacd119",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "46.5197",
+          "longitude": "6.6323",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "26656f52-d4b1-4aae-851b-613958a8fe43",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=46.5197&longitude=6.6323&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "662c007b-92a4-4ad1-8170-6fefffacd119",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "37.9838",
+          "longitude": "23.7275",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "476d8cda-8f9c-4d80-82ac-741d0d6efe25",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.9838&longitude=23.7275&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "0a5c5e42-41bb-422f-a012-00f2d8436aa4",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "812bfd72-92f1-4842-bcd7-2901574cd03f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4204",
+      "key": "GET 127.0.0.1:4204/navigation",
+      "method": "GET",
+      "parentRequestId": "0a5c5e42-41bb-422f-a012-00f2d8436aa4",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "d1619d67-677a-4b46-af60-da8c537cfaba",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4204/navigation"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/passport/u-wanderer",
+      "method": "GET",
+      "parentRequestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "path": "/passport/u-wanderer",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "0dc07bec-22c0-4c49-9de1-8f5bccb66462",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/passport/u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "812bfd72-92f1-4842-bcd7-2901574cd03f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "req-1795429106139-vezler9a1",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "destinationKey": "atlantis"
+        }
+      },
+      "requestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover?destinationKey=atlantis"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/countries/name/greece",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "5ccab48f-3311-410c-a572-7eedc3a3bd5f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/greece"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "127.0.0.1:4206",
+      "key": "POST 127.0.0.1:4206/graphql",
+      "method": "POST",
+      "parentRequestId": "req-1795429106029-mktdqc6fl",
+      "path": "/graphql",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4206/graphql"
+    },
+    {
+      "host": "127.0.0.1:4205",
+      "key": "GET 127.0.0.1:4205/navigation",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4205/navigation"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/portugal",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/countries/name/portugal",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "8efa07c2-1460-4d63-b3fe-fd384f0cecf8",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/portugal"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/united kingdom",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/countries/name/united kingdom",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "7c3dab52-7032-4276-95be-9f2aa892a273",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/united%20kingdom"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.frankfurter.app",
+      "key": "GET api.frankfurter.app/latest",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/latest",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "from": "EUR",
+          "to": "GBP"
+        }
+      },
+      "requestId": "90f56b0e-7f9b-42c0-9f79-51ad0703de53",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.frankfurter.app/latest?from=EUR&to=GBP"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "38.7223",
+          "longitude": "-9.1393",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "396d94d3-8f96-4202-9aee-bdd75eb26b6a",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=38.7223&longitude=-9.1393&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "51.5074",
+          "longitude": "-0.1278",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "cddc8253-fe4e-4a43-a775-43c8c1c2931a",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=51.5074&longitude=-0.1278&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "37.9838",
+          "longitude": "23.7275",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "476d8cda-8f9c-4d80-82ac-741d0d6efe25",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.9838&longitude=23.7275&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "9c71c01b-ca2e-4966-9e9a-fa3c9695b084",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4204",
+      "key": "GET 127.0.0.1:4204/navigation",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "6a44d513-24c8-40ce-af22-c9ff85f4b199",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4204/navigation"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/passport/u-wanderer",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/passport/u-wanderer",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "45631d83-bfab-4c24-8960-fac38b7400ce",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/passport/u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "9c71c01b-ca2e-4966-9e9a-fa3c9695b084",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4206",
+      "key": "POST 127.0.0.1:4206/graphql",
+      "method": "POST",
+      "parentRequestId": "req-1795429106029-mktdqc6fl",
+      "path": "/graphql",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4206/graphql"
+    },
+    {
+      "host": "127.0.0.1:4205",
+      "key": "GET 127.0.0.1:4205/navigation",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4205/navigation"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "api.frankfurter.app",
+      "key": "GET api.frankfurter.app/latest",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/latest",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "from": "EUR",
+          "to": "ISK"
+        }
+      },
+      "requestId": "f7a0c27e-18c5-49e4-88d6-32f3a75b9e53",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.frankfurter.app/latest?from=EUR&to=ISK"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/portugal",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/countries/name/portugal",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "8efa07c2-1460-4d63-b3fe-fd384f0cecf8",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/portugal"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "64.1466",
+          "longitude": "-21.9426",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "d0b374b3-ea29-47ec-8bce-fe1ec3957f14",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=64.1466&longitude=-21.9426&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "38.7223",
+          "longitude": "-9.1393",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "396d94d3-8f96-4202-9aee-bdd75eb26b6a",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=38.7223&longitude=-9.1393&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "req-1795429106139-vezler9a1",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "destinationKey": "atlantis"
+        }
+      },
+      "requestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover?destinationKey=atlantis"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/countries/name/greece",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "5ccab48f-3311-410c-a572-7eedc3a3bd5f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/greece"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "37.9838",
+          "longitude": "23.7275",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "476d8cda-8f9c-4d80-82ac-741d0d6efe25",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.9838&longitude=23.7275&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/iceland",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/countries/name/iceland",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "9fcfd65f-e57f-4df0-9f4e-c68cdc7d8410",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/iceland"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "9c71c01b-ca2e-4966-9e9a-fa3c9695b084",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4204",
+      "key": "GET 127.0.0.1:4204/navigation",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "6a44d513-24c8-40ce-af22-c9ff85f4b199",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4204/navigation"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/passport/u-wanderer",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/passport/u-wanderer",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "45631d83-bfab-4c24-8960-fac38b7400ce",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/passport/u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "0da178a3-d4d2-41e0-983e-248040fac4a1",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "9c71c01b-ca2e-4966-9e9a-fa3c9695b084",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4201",
+      "key": "POST 127.0.0.1:4201/login",
+      "method": "POST",
+      "parentRequestId": "req-1795429105953-jfxufu3gw",
+      "path": "/login",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "d2b3c8b3-25fc-490f-afd3-b806b8801d4b",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4201/login"
+    },
+    {
+      "host": "127.0.0.1:4205",
+      "key": "GET 127.0.0.1:4205/navigation",
+      "method": "GET",
+      "parentRequestId": "req-1795429105758-ofoiwfdym",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4205/navigation"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/switzerland",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/countries/name/switzerland",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "64e58f85-51f3-40c1-97aa-8df23a048cf9",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/switzerland"
+    },
+    {
+      "host": "api.frankfurter.app",
+      "key": "GET api.frankfurter.app/latest",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/latest",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "from": "EUR",
+          "to": "CHF"
+        }
+      },
+      "requestId": "568b89a3-df9e-472b-9077-c9d3a0dd5fd1",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.frankfurter.app/latest?from=EUR&to=CHF"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "46.5197",
+          "longitude": "6.6323",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "d42eaffc-7bc2-41bc-a333-2321deff8cc7",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=46.5197&longitude=6.6323&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "a865e399-28bf-4894-91b5-36e7e57736ec",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "9c71c01b-ca2e-4966-9e9a-fa3c9695b084",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4204",
+      "key": "GET 127.0.0.1:4204/navigation",
+      "method": "GET",
+      "parentRequestId": "2bd51fcc-2fa0-4d23-889b-3fcdc9933747",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "6a44d513-24c8-40ce-af22-c9ff85f4b199",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4204/navigation"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "83b83ec9-b606-4d6d-bb37-ed05cc9f9ed5",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "destinationKey": "atlantis"
+        }
+      },
+      "requestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover?destinationKey=atlantis"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "4f1b7ee8-f582-4b4c-9511-9fd25adc41b3",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/countries/name/greece",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "5ccab48f-3311-410c-a572-7eedc3a3bd5f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/greece"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "86945929-ea7a-40e8-a670-b799be7e056d",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "54e963f3-23f0-4cc8-bc7a-f0438e16e694",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "37.9838",
+          "longitude": "23.7275",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "476d8cda-8f9c-4d80-82ac-741d0d6efe25",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.9838&longitude=23.7275&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "req-1795429120863-ja6sy5ro7",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "destinationKey": "atlantis"
+        }
+      },
+      "requestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover?destinationKey=atlantis"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "e24c0c64-64ff-4932-8b70-c526b536c610",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "127.0.0.1:4206",
+      "key": "POST 127.0.0.1:4206/graphql",
+      "method": "POST",
+      "parentRequestId": "req-1795429120711-b5kxyxptu",
+      "path": "/graphql",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4206/graphql"
+    },
+    {
+      "host": "127.0.0.1:4205",
+      "key": "GET 127.0.0.1:4205/navigation",
+      "method": "GET",
+      "parentRequestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "0a5c5e42-41bb-422f-a012-00f2d8436aa4",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4205/navigation"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "0a5c5e42-41bb-422f-a012-00f2d8436aa4",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "e24c0c64-64ff-4932-8b70-c526b536c610",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "parentRequestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "path": "/countries/name/greece",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "627c3b7a-753c-4c37-abc2-a8ca7781e187",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/greece"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/countries/name/greece",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "627c3b7a-753c-4c37-abc2-a8ca7781e187",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/greece"
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "parentRequestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "path": "/discover",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4203/discover"
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/countries/name/greece",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "627c3b7a-753c-4c37-abc2-a8ca7781e187",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://www.apicountries.com/countries/name/greece"
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/advice",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "e24c0c64-64ff-4932-8b70-c526b536c610",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.adviceslip.com/advice"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "662c007b-92a4-4ad1-8170-6fefffacd119",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "662c007b-92a4-4ad1-8170-6fefffacd119",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "c5440ea3-638d-42a9-b4f8-bf3fa66303a7",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "37.9838",
+          "longitude": "23.7275",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "476d8cda-8f9c-4d80-82ac-741d0d6efe25",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.9838&longitude=23.7275&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/random",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "662c007b-92a4-4ad1-8170-6fefffacd119",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://bored-api.appbrewery.com/random"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "37.9838",
+          "longitude": "23.7275",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "476d8cda-8f9c-4d80-82ac-741d0d6efe25",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.9838&longitude=23.7275&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "parentRequestId": "0a5c5e42-41bb-422f-a012-00f2d8436aa4",
+      "path": "/trips",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "userId": "u-wanderer"
+        }
+      },
+      "requestId": "812bfd72-92f1-4842-bcd7-2901574cd03f",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/trips?userId=u-wanderer"
+    },
+    {
+      "host": "127.0.0.1:4204",
+      "key": "GET 127.0.0.1:4204/navigation",
+      "method": "GET",
+      "parentRequestId": "0a5c5e42-41bb-422f-a012-00f2d8436aa4",
+      "path": "/navigation",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "d1619d67-677a-4b46-af60-da8c537cfaba",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4204/navigation"
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/passport/u-wanderer",
+      "method": "GET",
+      "parentRequestId": "91b7bf40-8cb1-4627-ac0d-bea4a1c9fef4",
+      "path": "/passport/u-wanderer",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {}
+      },
+      "requestId": "0dc07bec-22c0-4c49-9de1-8f5bccb66462",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "http://127.0.0.1:4202/passport/u-wanderer"
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "parentRequestId": "84609681-83a8-4b24-bc54-df879778c093",
+      "path": "/v1/forecast",
+      "request": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "query": {
+          "current": "temperature_2m,weather_code,wind_speed_10m",
+          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+          "forecast_days": "3",
+          "latitude": "37.9838",
+          "longitude": "23.7275",
+          "timezone": "auto"
+        }
+      },
+      "requestId": "476d8cda-8f9c-4d80-82ac-741d0d6efe25",
+      "response": {
+        "body": "body not captured",
+        "bodyTruncated": false,
+        "headers": {},
+        "status": 200
+      },
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=37.9838&longitude=23.7275&current=temperature_2m%2Cweather_code%2Cwind_speed_10m&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=auto&forecast_days=3"
+    }
+  ],
   "endpoints": [
     {
       "host": "127.0.0.1:4200",

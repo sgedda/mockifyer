@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>WanderWeird Atlas — request playground | Mockifyer</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --border: 240 5.9% 90%;
+      --primary: 221.2 83.2% 53.3%;
+      --muted: 240 3.8% 46.1%;
+      --fg: 240 10% 3.9%;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: hsl(var(--fg));
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 0.65rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(210 40% 98%);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 0.95rem; }
+    header a { color: hsl(var(--primary)); text-decoration: none; font-size: 0.8125rem; font-weight: 650; }
+    .sample-banner {
+      display: none;
+      background: #fef3c7;
+      border-bottom: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 0.4rem 1rem;
+      font-size: 0.8125rem;
+      font-weight: 650;
+    }
+    .sample-banner.show { display: block; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem 1rem;
+      align-items: center;
+      padding: 0.5rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      font-size: 0.8125rem;
+    }
+    label { display: inline-flex; align-items: center; gap: 0.35rem; color: hsl(var(--muted)); }
+    select, input[type="text"], textarea {
+      font-size: 0.8125rem;
+      padding: 0.25rem 0.4rem;
+      border: 1px solid hsl(var(--border));
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    button {
+      font-size: 0.8125rem;
+      font-weight: 650;
+      padding: 0.3rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid hsl(221.2 83.2% 53.3% / 0.35);
+      background: hsl(221.2 83.2% 53.3% / 0.1);
+      color: hsl(221.2 83.2% 35%);
+      cursor: pointer;
+    }
+    button.primary {
+      background: hsl(var(--primary));
+      color: #fff;
+      border-color: hsl(var(--primary));
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(220px, 300px) 1fr minmax(200px, 280px);
+      min-height: 0;
+    }
+    .sidebar, .keys {
+      border-right: 1px solid hsl(var(--border));
+      overflow: auto;
+      font-size: 0.8125rem;
+      padding: 0.5rem 0;
+    }
+    .keys {
+      border-right: 0;
+      border-left: 1px solid hsl(var(--border));
+      padding: 0.75rem;
+      background: hsl(210 40% 99%);
+    }
+    .keys h2 { margin: 0 0 0.5rem; font-size: 0.8rem; }
+    .keys .note { font-size: 0.72rem; color: hsl(var(--muted)); margin: 0 0 0.75rem; line-height: 1.35; }
+    .key-row { margin-bottom: 0.55rem; }
+    .key-row label { display: flex; flex-direction: column; align-items: stretch; gap: 0.2rem; font-size: 0.7rem; }
+    .key-row input[type="password"], .key-row input[type="text"] {
+      width: 100%;
+      /* masked; values must never leave this control into share URLs / copy / logs */
+    }
+    .group-title {
+      margin: 0.5rem 0.75rem 0.25rem;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: hsl(var(--muted));
+      font-weight: 700;
+    }
+    .ep {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      padding: 0.4rem 0.75rem;
+      cursor: pointer;
+      font: inherit;
+      border-left: 3px solid transparent;
+      border-radius: 0;
+      color: inherit;
+    }
+    .ep:hover { background: hsl(210 40% 98%); }
+    .ep.active { background: hsl(221.2 83.2% 53.3% / 0.08); border-left-color: hsl(var(--primary)); }
+    .ep .key { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; word-break: break-all; }
+    .ep .meta { font-size: 0.68rem; color: hsl(var(--muted)); margin-top: 0.15rem; }
+    .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .pane {
+      padding: 0.75rem 1rem;
+      overflow: auto;
+      flex: 1;
+      font-size: 0.8125rem;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.65rem; }
+    .hint { font-size: 0.75rem; color: hsl(var(--muted)); margin: 0 0 0.75rem; }
+    .cors-note {
+      display: none;
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      color: #9a3412;
+      padding: 0.5rem 0.65rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .cors-note.show { display: block; }
+    pre.out {
+      margin: 0;
+      padding: 0.75rem;
+      background: hsl(210 40% 98%);
+      border: 1px solid hsl(var(--border));
+      border-radius: 8px;
+      overflow: auto;
+      font-size: 0.72rem;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .editor {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .editor label { flex-direction: column; align-items: stretch; font-size: 0.7rem; }
+    .editor textarea { min-height: 6rem; width: 100%; resize: vertical; }
+    .extract {
+      border: 1px dashed hsl(var(--border));
+      border-radius: 8px;
+      padding: 0.55rem 0.65rem;
+      margin-bottom: 0.75rem;
+      background: #fff;
+    }
+    .extract h3 { margin: 0 0 0.35rem; font-size: 0.78rem; }
+    .vars { font-family: ui-monospace, Menlo, monospace; font-size: 0.72rem; color: #166534; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; grid-template-rows: 28vh 1fr auto; }
+      .sidebar { border-right: 0; border-bottom: 1px solid hsl(var(--border)); }
+      .keys { border-left: 0; border-top: 1px solid hsl(var(--border)); }
+      .editor { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Request playground</h1>
+    <nav>
+      <a href="/atlas/wanderweird/">Latest</a>
+      ·
+      <a href="/atlas/wanderweird/history.html">History</a>
+      ·
+      <a href="/atlas/wanderweird/review.html">Review</a>
+    </nav>
+  </header>
+  <div id="sample-banner" class="sample-banner">SAMPLE DATA — fabricated exchanges for screenshot / demo only. No real API keys.</div>
+  <div class="toolbar">
+    <label>Run <select id="run-id"></select></label>
+    <label>Mode
+      <select id="mode">
+        <option value="replay" selected>Replay (recorded, offline)</option>
+        <option value="live">Live (browser fetch)</option>
+      </select>
+    </label>
+    <label>Copy as
+      <select id="format">
+        <option value="curl">curl</option>
+        <option value="fetch">fetch (JS)</option>
+        <option value="httpie">HTTPie</option>
+      </select>
+    </label>
+    <button type="button" id="btn-copy">Copy request</button>
+    <button type="button" id="btn-copy-chain">Copy chain</button>
+    <button type="button" class="primary" id="btn-run">Run</button>
+    <button type="button" id="btn-share">Copy share link</button>
+  </div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <section class="main">
+      <div class="pane">
+        <p class="hint" id="status">Loading…</p>
+        <div id="cors-note" class="cors-note"></div>
+        <div class="editor">
+          <label>Query JSON
+            <textarea id="edit-query" spellcheck="false"></textarea>
+          </label>
+          <label>Request body JSON
+            <textarea id="edit-body" spellcheck="false"></textarea>
+          </label>
+        </div>
+        <div class="extract" id="extract-panel" hidden>
+          <h3>Chain variable extraction</h3>
+          <div class="row">
+            <label>From step
+              <select id="extract-step"></select>
+            </label>
+            <label>Path <input id="extract-path" type="text" value="destinationKey" /></label>
+            <label>Into <input id="extract-name" type="text" value="DESTINATION_KEY" /></label>
+            <button type="button" id="btn-add-extract">Add</button>
+          </div>
+          <ul id="extract-list"></ul>
+          <p class="vars" id="vars-view"></p>
+        </div>
+        <div class="row">
+          <strong id="selection-title">Select a request</strong>
+        </div>
+        <pre class="out" id="snippet-out"></pre>
+        <p class="hint" style="margin-top:0.75rem">Run result</p>
+        <pre class="out" id="result-out">(not run yet)</pre>
+      </div>
+    </section>
+    <aside class="keys" id="keys-panel">
+      <h2>Key panel (live mode)</h2>
+      <p class="note">
+        Placeholders such as <code>{{OPENMETEO_API_KEY}}</code> are filled from this panel only.
+        Stored in <strong>sessionStorage</strong> by default. Optional localStorage opt-in below.
+        Values stay in masked inputs — never in share links, copy snippets, or analytics.
+      </p>
+      <div id="key-fields"></div>
+      <label style="margin-top:0.5rem">
+        <input type="checkbox" id="persist-keys" />
+        Remember keys in localStorage (opt-in)
+      </label>
+      <button type="button" id="btn-clear-keys" style="margin-top:0.65rem">Clear keys</button>
+    </aside>
+  </div>
+  <script type="module" src="./atlas-playground-app.js"></script>
+</body>
+</html>

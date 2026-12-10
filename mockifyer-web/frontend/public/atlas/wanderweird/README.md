@@ -13,9 +13,10 @@ the WanderWeird demo (`observedRequests > 0`), not a code-only scan. Light mode 
 | `snapshot.json` | Scrubbed machine-readable endpoint/host/edge summary for this run |
 | `latest-diff.json` | Diff vs previous published snapshot |
 | `changelog.json` | Last 14 run diffs (newest first) |
-| `requests.json` | Scrubbed per-endpoint exchange snapshot (review UI) |
+| `requests.json` | Scrubbed per-endpoint exchange snapshot (review UI + playground `calls`) |
 | `history.html` | Run history list + snapshot compare |
 | `review.html` | Request/response review (code-review style) |
+| `playground.html` | Request playground: copy curl/fetch/HTTPie, offline replay, browser-live |
 | `preview.jpg` | Cropped overview + diagram for the home page |
 | `manifest.json` | Provenance + endpoint/request counts |
 

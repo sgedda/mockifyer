@@ -43,6 +43,8 @@ export const HISTORY_UI_FILES = [
   ['atlas-history-app.js', 'atlas-history-app.js'],
   ['atlas-review.html', 'review.html'],
   ['atlas-review-app.js', 'atlas-review-app.js'],
+  ['atlas-playground.html', 'playground.html'],
+  ['atlas-playground-app.js', 'atlas-playground-app.js'],
 ];
 
 /**
@@ -414,6 +416,11 @@ export function preparePublicWanderweirdAtlas(options) {
       fs.copyFileSync(src, path.join(destDir, destName));
     }
   }
+  // Shared playground module (also used by Node unit tests under scripts/lib/).
+  const playgroundCore = path.join(__dirname, 'atlas-playground.mjs');
+  if (fs.existsSync(playgroundCore)) {
+    fs.copyFileSync(playgroundCore, path.join(destDir, 'atlas-playground.mjs'));
+  }
 
   if (writeWrapper) {
     fs.writeFileSync(
@@ -473,6 +480,7 @@ export function preparePublicWanderweirdAtlas(options) {
       'requests.json': { bytes: fs.statSync(path.join(destDir, 'requests.json')).size },
       'history.html': { note: 'run history UI (index from atlas-history branch)' },
       'review.html': { note: 'request/response review UI' },
+      'playground.html': { note: 'request playground (copy / replay / live)' },
       'preview.jpg': fs.existsSync(previewPath) ? { bytes: fs.statSync(previewPath).size } : null,
     },
     omitted: OPTIONAL_OMIT,
