@@ -5,13 +5,16 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   CHANGELOG_HISTORY_LIMIT,
+  FIELD_COMPARE_NEXT_RUN_NOTE,
   buildAtlasRunSnapshot,
   diffAtlasRunSnapshots,
+  enrichSnapshotShapesFromExchange,
   isNotableLatencyChange,
   mergeAtlasChangelog,
   renderAtlasChangesPanelHtml,
   scrubUrlSecrets,
   serializeDeterministicSnapshot,
+  snapshotHasFieldShapes,
   summarizeAtlasDiff,
 } from './atlas-run-diff.mjs';
 
@@ -268,6 +271,227 @@ describe('diffAtlasRunSnapshots', () => {
     assert.equal(isNotableLatencyChange(40, 50), false);
     assert.equal(isNotableLatencyChange(40, 100), true);
     assert.equal(isNotableLatencyChange(null, 100), false);
+  });
+
+  it('detects response field rename/add and GraphQL selection changes', () => {
+    const previous = buildAtlasRunSnapshot({
+      generatedAt: '2026-12-09T03:00:00.000Z',
+      runId: 'prev',
+      events: [
+        {
+          method: 'GET',
+          url: 'https://127.0.0.1:4202/trips',
+          status: 200,
+          durationMs: 10,
+          requestId: 't1',
+          responseBodyPreview: JSON.stringify({
+            trips: [{ id: '1', startDate: '2026-01-01', endDate: '2026-01-02' }],
+          }),
+        },
+        {
+          method: 'POST',
+          url: 'https://127.0.0.1:4200/graphql',
+          status: 200,
+          durationMs: 20,
+          requestId: 'g1',
+          requestBodyPreview: JSON.stringify({
+            operationName: 'Trips',
+            query: 'query Trips { trips { id startDate endDate } }',
+            variables: { userId: 'u1' },
+          }),
+          responseBodyPreview: JSON.stringify({
+            data: { trips: [{ id: '1', startDate: '2026-01-01', endDate: '2026-01-02' }] },
+          }),
+        },
+      ],
+    });
+    const current = buildAtlasRunSnapshot({
+      generatedAt: '2026-12-10T03:00:00.000Z',
+      runId: 'curr',
+      events: [
+        {
+          method: 'GET',
+          url: 'https://127.0.0.1:4202/trips',
+          status: 200,
+          durationMs: 10,
+          requestId: 't1',
+          responseBodyPreview: JSON.stringify({
+            trips: [
+              {
+                id: '1',
+                startsAt: '2026-01-01',
+                endDate: '2026-01-02',
+                weatherHint: 'pack a shell',
+              },
+            ],
+          }),
+        },
+        {
+          method: 'POST',
+          url: 'https://127.0.0.1:4200/graphql',
+          status: 200,
+          durationMs: 20,
+          requestId: 'g1',
+          requestBodyPreview: JSON.stringify({
+            operationName: 'Trips',
+            query: 'query Trips { trips { id startsAt endDate weatherHint } }',
+            variables: { userId: 'u1' },
+          }),
+          responseBodyPreview: JSON.stringify({
+            data: {
+              trips: [
+                {
+                  id: '1',
+                  startsAt: '2026-01-01',
+                  endDate: '2026-01-02',
+                  weatherHint: 'pack a shell',
+                },
+              ],
+            },
+          }),
+        },
+      ],
+    });
+
+    assert.ok(snapshotHasFieldShapes(previous));
+    assert.ok(snapshotHasFieldShapes(current));
+    assert.equal(
+      current.endpoints.find((e) => e.path === '/graphql')?.key,
+      'POST 127.0.0.1:4200/graphql#Trips'
+    );
+
+    const diff = diffAtlasRunSnapshots(previous, current);
+    assert.equal(diff.fieldCompare.available, true);
+    assert.equal(diff.hasChanges, true);
+
+    const trips = diff.changedEndpoints.find((c) => c.key === 'GET 127.0.0.1:4202/trips');
+    assert.ok(trips);
+    assert.ok(trips.changes.includes('responseFields'));
+    assert.deepEqual(trips.fieldDiff.response.removed, ['trips[].startDate']);
+    assert.ok(trips.fieldDiff.response.added.includes('trips[].startsAt'));
+    assert.ok(trips.fieldDiff.response.added.includes('trips[].weatherHint'));
+
+    const gql = diff.changedEndpoints.find(
+      (c) => c.key === 'POST 127.0.0.1:4200/graphql#Trips'
+    );
+    assert.ok(gql);
+    assert.ok(gql.changes.includes('graphqlSelection'));
+    assert.ok(gql.changes.includes('responseFields'));
+    assert.deepEqual(gql.fieldDiff.graphql.removed, ['trips.startDate']);
+    assert.ok(gql.fieldDiff.graphql.added.includes('trips.startsAt'));
+    assert.ok(gql.fieldDiff.graphql.added.includes('trips.weatherHint'));
+
+    const panel = renderAtlasChangesPanelHtml({ diff, changelog: [] });
+    assert.match(panel, /trips\[\]\.startDate/);
+    assert.match(panel, /trips\[\]\.startsAt/);
+    assert.match(panel, /weatherHint/);
+    assert.match(panel, /graphql/);
+    assert.doesNotMatch(panel, /pack a shell|2026-01-01/);
+  });
+
+  it('notes missing baseline shapes when exchange backfill is unavailable', () => {
+    const previous = sampleSnapshot();
+    const current = sampleSnapshot({
+      generatedAt: '2026-12-02T03:00:00.000Z',
+      endpoints: previous.endpoints.map((e) => ({
+        ...e,
+        responseShape: {
+          fields: { ok: 'boolean' },
+          hash: 'abc',
+        },
+      })),
+    });
+    const diff = diffAtlasRunSnapshots(previous, current);
+    assert.equal(diff.fieldCompare.available, false);
+    assert.equal(diff.fieldCompare.note, FIELD_COMPARE_NEXT_RUN_NOTE);
+    assert.match(summarizeAtlasDiff(diff), /field-level comparison starts from the next run/);
+    const panel = renderAtlasChangesPanelHtml({ diff, changelog: [] });
+    assert.match(panel, /field-level comparison starts from the next run/);
+  });
+
+  it('backfills shapes from archived exchange requests.json', () => {
+    const previous = sampleSnapshot({
+      endpoints: [
+        {
+          key: 'GET api.example.com/v1/trips',
+          method: 'GET',
+          host: 'api.example.com',
+          path: '/v1/trips',
+          callCount: 10,
+          statusMix: { '200': 10 },
+          p50Ms: 40,
+        },
+        {
+          key: 'POST gateway.example.com/graphql',
+          method: 'POST',
+          host: 'gateway.example.com',
+          path: '/graphql',
+          callCount: 1,
+          statusMix: { '200': 1 },
+          p50Ms: 12,
+        },
+      ],
+    });
+    assert.equal(snapshotHasFieldShapes(previous), false);
+
+    const exchange = {
+      version: 1,
+      scrubbed: true,
+      kind: 'exchange',
+      endpoints: [
+        {
+          key: 'GET api.example.com/v1/trips',
+          method: 'GET',
+          host: 'api.example.com',
+          path: '/v1/trips',
+          variants: [
+            {
+              request: { body: 'body not captured' },
+              response: {
+                status: 200,
+                body: { trips: [{ id: '1', startDate: '2026-01-01' }] },
+              },
+            },
+          ],
+        },
+        {
+          key: 'POST gateway.example.com/graphql',
+          method: 'POST',
+          host: 'gateway.example.com',
+          path: '/graphql',
+          variants: [
+            {
+              request: {
+                body: {
+                  operationName: 'Trips',
+                  query: 'query Trips { trips { id startDate } }',
+                  variables: { userId: 'u1' },
+                },
+              },
+              response: {
+                status: 200,
+                body: { data: { trips: [{ id: '1', startDate: '2026-01-01' }] } },
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    const { snapshot: enriched, enriched: didEnrich, note } = enrichSnapshotShapesFromExchange(
+      previous,
+      exchange
+    );
+    assert.equal(didEnrich, true);
+    assert.equal(note, null);
+    assert.ok(snapshotHasFieldShapes(enriched));
+    const trips = enriched.endpoints.find((e) => e.key === 'GET api.example.com/v1/trips');
+    assert.equal(trips.responseShape.fields['trips[].startDate'], 'string');
+    const gql = enriched.endpoints.find(
+      (e) => e.key === 'POST gateway.example.com/graphql#Trips'
+    );
+    assert.ok(gql);
+    assert.ok(gql.graphql.selectedFields.includes('trips.startDate'));
   });
 });
 

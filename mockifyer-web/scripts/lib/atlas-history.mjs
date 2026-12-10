@@ -18,6 +18,7 @@ import zlib from 'zlib';
 import {
   buildAtlasRunSnapshot,
   diffAtlasRunSnapshots,
+  enrichSnapshotShapesFromExchange,
   serializeDeterministicSnapshot,
   summarizeAtlasDiff,
   toDeterministicSnapshotContent,
@@ -318,6 +319,7 @@ export function archivePreparedPackage(options) {
   const snapshot = buildAtlasRunSnapshot({
     html,
     events: events || undefined,
+    bodiesSearch,
     runId,
     runUrl,
     generatedAt,
@@ -375,10 +377,33 @@ export function archivePreparedPackage(options) {
     }
   }
 
+  let previousExchange = null;
+  if (previous?.id) {
+    const archived = readArchivedFile(
+      path.join(wanderRoot, 'runs', previous.id),
+      'requests.json'
+    );
+    if (archived?.body) {
+      try {
+        previousExchange = JSON.parse(archived.body.toString('utf8'));
+      } catch {
+        previousExchange = null;
+      }
+    }
+  }
+
+  let fieldCompareNote = null;
+  if (previousSnapshot && Object.keys(previousSnapshot).length) {
+    const enriched = enrichSnapshotShapesFromExchange(previousSnapshot, previousExchange);
+    previousSnapshot = enriched.snapshot;
+    fieldCompareNote = enriched.note;
+  }
+
   const identical = previous?.contentHash && previous.contentHash === contentHash;
   const diff = diffAtlasRunSnapshots(
     previousSnapshot && Object.keys(previousSnapshot).length ? previousSnapshot : null,
-    snapshot
+    snapshot,
+    { fieldCompareNote }
   );
   const summary = identical ? 'unchanged' : summarizeAtlasDiff(diff);
 
