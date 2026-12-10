@@ -1623,6 +1623,37 @@ export function formatFieldDiffHtml(fieldDiff) {
 }
 
 /**
+ * @param {object} group
+ */
+function formatFieldGroupChipsHtml(group) {
+  const chips = [];
+  for (const r of group.renames || []) {
+    chips.push(
+      `<span class="field-chip rename">${escapeHtml(r.fromLeaf)} → ${escapeHtml(r.toLeaf)}</span>`
+    );
+  }
+  for (const path of group.remainingAdded || []) {
+    const leaf = String(path).split('.').pop()?.replace(/\[\]$/, '') || path;
+    chips.push(`<span class="field-chip added">+${escapeHtml(leaf)}</span>`);
+  }
+  for (const path of group.remainingRemoved || []) {
+    const leaf = String(path).split('.').pop()?.replace(/\[\]$/, '') || path;
+    chips.push(`<span class="field-chip removed">−${escapeHtml(leaf)}</span>`);
+  }
+  for (const t of group.typeChanged || []) {
+    const leaf =
+      String(t.shortPath || t.path)
+        .split('.')
+        .pop()
+        ?.replace(/\[\]$/, '') || t.path;
+    chips.push(
+      `<span class="field-chip type">${escapeHtml(leaf)}: ${escapeHtml(t.before)}→${escapeHtml(t.after)}</span>`
+    );
+  }
+  return chips.join('');
+}
+
+/**
  * @param {ReturnType<typeof mergeResponseAndGraphqlDiff>} merged
  */
 function formatMergedFieldsHtml(merged) {
@@ -1632,34 +1663,37 @@ function formatMergedFieldsHtml(merged) {
     graphqlOnly: merged.graphqlOnly,
     request: merged.request,
   });
-  const chips = [];
-  for (const r of summary.renames) {
-    chips.push(
-      `<span class="field-chip rename">${escapeHtml(r.fromLeaf)} → ${escapeHtml(r.toLeaf)}</span>`
-    );
-  }
-  for (const path of summary.remainingAdded) {
-    const leaf = path.split('.').pop();
-    chips.push(`<span class="field-chip added">+${escapeHtml(leaf)}</span>`);
-  }
-  for (const path of summary.remainingRemoved) {
-    const leaf = path.split('.').pop();
-    chips.push(`<span class="field-chip removed">−${escapeHtml(leaf)}</span>`);
-  }
-  for (const t of merged.fields.typeChanged || []) {
-    const leaf = stripFieldPrefix(t.path, summary.prefix).split('.').pop();
-    chips.push(
-      `<span class="field-chip type">${escapeHtml(leaf)}: ${escapeHtml(t.before)}→${escapeHtml(t.after)}</span>`
-    );
-  }
 
   const blocks = [];
   if (summary.prefix) {
     blocks.push(`<div class="atlas-diff-prefix">${escapeHtml(summary.prefix)}</div>`);
   }
-  if (chips.length) {
-    blocks.push(`<div class="atlas-diff-fields">${chips.join('')}</div>`);
+
+  if (summary.multiParent && summary.groups?.length) {
+    for (const group of summary.groups) {
+      const chips = formatFieldGroupChipsHtml(group);
+      if (!chips) continue;
+      blocks.push(
+        `<div class="atlas-diff-fields atlas-diff-field-group-row"><span class="atlas-diff-parent">${escapeHtml(
+          group.parent || '(root)'
+        )}</span> ${chips}</div>`
+      );
+    }
+  } else {
+    const chips = formatFieldGroupChipsHtml({
+      renames: summary.renames,
+      remainingAdded: summary.remainingAdded,
+      remainingRemoved: summary.remainingRemoved,
+      typeChanged: (merged.fields.typeChanged || []).map((t) => ({
+        ...t,
+        shortPath: stripFieldPrefix(t.path, summary.prefix),
+      })),
+    });
+    if (chips) {
+      blocks.push(`<div class="atlas-diff-fields">${chips}</div>`);
+    }
   }
+
   if (merged.graphqlDiffers) {
     const gqlChips = [];
     for (const path of merged.graphqlOnly.added || []) {
@@ -2141,6 +2175,17 @@ export const ATLAS_DIFF_PANEL_STYLES = `
       color: hsl(var(--muted-foreground));
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
+    .atlas-diff-field-group-row {
+      margin-top: 0.2rem;
+    }
+    .atlas-diff-parent {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: hsl(var(--muted-foreground));
+      margin-right: 0.15rem;
+    }
+    .atlas-diff-parent::after { content: ':'; }
     .atlas-diff-card-details {
       margin-top: 0.4rem;
       font-size: 0.72rem;

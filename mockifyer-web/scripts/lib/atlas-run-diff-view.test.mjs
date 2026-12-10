@@ -79,8 +79,31 @@ describe('detectLikelyRenames + summarizeFieldChanges', () => {
       typeChanged: [],
     });
     assert.equal(summary.prefix, 'data.travelerDashboard.trips[]');
+    assert.equal(summary.multiParent, false);
     assert.match(summary.summary, /renamed startDate → startsAt \(likely\)/);
     assert.match(summary.summary, /added weatherHint/);
+  });
+
+  it('groups fields by parent when changes span trips[] and nextTrip', () => {
+    const summary = summarizeFieldChanges({
+      added: [
+        'data.travelerDashboard.nextTrip.weatherHint',
+        'data.travelerDashboard.trips[].startsAt',
+        'data.travelerDashboard.trips[].weatherHint',
+      ],
+      removed: ['data.travelerDashboard.trips[].startDate'],
+      typeChanged: [],
+    });
+    assert.equal(summary.prefix, 'data.travelerDashboard');
+    assert.equal(summary.multiParent, true);
+    assert.equal(summary.groups.length, 2);
+    assert.match(summary.summary, /nextTrip: \+weatherHint/);
+    assert.match(summary.summary, /trips\[\]:.*startDate → startsAt \(likely\)/);
+    assert.match(summary.summary, /trips\[\]:.*\+weatherHint/);
+    assert.ok(
+      summary.remainingAdded.some((p) => p === 'nextTrip.weatherHint'),
+      'nextTrip.weatherHint must not be dropped'
+    );
   });
 });
 
@@ -242,12 +265,17 @@ describe('buildDiffHeadline + buildAtlasDiffPanelView', () => {
       },
     };
 
-    const headline = buildDiffHeadline(diff, { apiCardCount: 1 });
+    const headline = buildDiffHeadline(diff, { apiCardCount: 1, apiEndpointCount: 2 });
     assert.equal(headline.tone, 'warn');
-    assert.equal(headline.text, '1 API change · no upstream issues · no latency changes');
+    assert.equal(
+      headline.text,
+      '1 API change (2 endpoints) · no upstream issues · no latency changes'
+    );
 
     const view = buildAtlasDiffPanelView(diff);
     assert.equal(view.apiCards.length, 1);
+    assert.equal(view.apiEndpointCount, 2);
+    assert.match(view.headline.text, /1 API change \(2 endpoints\)/);
     assert.match(view.apiCards[0].hostsLabel, /on 2 hosts/);
     assert.match(view.apiCards[0].summary.summary, /renamed startDate → startsAt/);
     assert.equal(view.topology.minorCounts.length, 1);

@@ -935,7 +935,7 @@ describe('mergeAtlasChangelog + panel', () => {
       fieldCompare: { available: true, note: null },
     };
     const panel = renderAtlasChangesPanelHtml({ diff, changelog: [] });
-    assert.match(panel, /1 API change/);
+    assert.match(panel, /1 API change \(2 endpoints\)/);
     assert.match(panel, /on 2 hosts \(:4200, :4206\)/);
     assert.match(panel, /TravelerDashboard/);
     assert.match(panel, /renamed startDate → startsAt \(likely\)/);

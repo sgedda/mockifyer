@@ -351,7 +351,51 @@ export function mergeApiChangesAcrossHosts(apiChanges) {
 }
 
 /**
- * Build a one-line plain-language summary for an API field change card.
+ * Parent key for a short (prefix-stripped) path: everything except the leaf.
+ * @param {string} shortPath
+ */
+export function localParentKey(shortPath) {
+  const parts = splitFieldPath(shortPath);
+  if (parts.length <= 1) return '';
+  return parts.slice(0, -1).join('.');
+}
+
+/**
+ * Leaf segment of a short path.
+ * @param {string} shortPath
+ */
+export function localLeaf(shortPath) {
+  const parts = splitFieldPath(shortPath);
+  return (parts[parts.length - 1] || shortPath).replace(/\[\]$/, '') || shortPath;
+}
+
+/**
+ * Summarize one parent group's renames / adds / removes / type changes.
+ * @param {{ renames: object[], remainingAdded: string[], remainingRemoved: string[], typeChanged: object[] }} group
+ */
+function summarizeParentGroupBits(group) {
+  const bits = [];
+  for (const r of group.renames) {
+    bits.push(`${r.fromLeaf} → ${r.toLeaf} (likely)`);
+  }
+  for (const path of group.remainingRemoved) {
+    bits.push(`−${localLeaf(path)}`);
+  }
+  for (const path of group.remainingAdded) {
+    bits.push(`+${localLeaf(path)}`);
+  }
+  for (const t of group.typeChanged) {
+    bits.push(`${localLeaf(t.shortPath)}: ${t.before}→${t.after}`);
+  }
+  return bits;
+}
+
+/**
+ * Build a plain-language summary for an API field change card.
+ * When added/removed fields span several parents after the common prefix,
+ * group by parent so nothing (e.g. nextTrip.weatherHint) is dropped or
+ * collapsed into another group's leaf name.
+ *
  * @param {object} fields - { added, removed, typeChanged }
  * @param {{ graphqlDiffers?: boolean, graphqlOnly?: { added: string[], removed: string[] }, request?: object }} [extras]
  */
@@ -364,26 +408,76 @@ export function summarizeFieldChanges(fields, extras = {}) {
   const prefix = longestCommonFieldPrefix(allPaths);
   const shortAdded = (fields?.added || []).map((p) => stripFieldPrefix(p, prefix));
   const shortRemoved = (fields?.removed || []).map((p) => stripFieldPrefix(p, prefix));
-  const { renames, remainingRemoved, remainingAdded } = detectLikelyRenames(
-    shortRemoved,
-    shortAdded
-  );
+  const shortTypes = (fields?.typeChanged || []).map((t) => ({
+    ...t,
+    shortPath: stripFieldPrefix(t.path, prefix),
+  }));
+
+  /** @type {Map<string, { parent: string, added: string[], removed: string[], typeChanged: object[] }>} */
+  const byParent = new Map();
+  const ensure = (parent) => {
+    if (!byParent.has(parent)) {
+      byParent.set(parent, { parent, added: [], removed: [], typeChanged: [] });
+    }
+    return byParent.get(parent);
+  };
+  for (const path of shortAdded) ensure(localParentKey(path)).added.push(path);
+  for (const path of shortRemoved) ensure(localParentKey(path)).removed.push(path);
+  for (const t of shortTypes) ensure(localParentKey(t.shortPath)).typeChanged.push(t);
+
+  const parentKeys = [...byParent.keys()].sort((a, b) => a.localeCompare(b));
+  const multiParent = parentKeys.filter((k) => k !== '').length > 1 || parentKeys.length > 1;
+
+  /** @type {{ parent: string, renames: object[], remainingAdded: string[], remainingRemoved: string[], typeChanged: object[], bits: string[] }[]} */
+  const groups = [];
+  /** @type {object[]} */
+  const allRenames = [];
+  /** @type {string[]} */
+  const allRemainingAdded = [];
+  /** @type {string[]} */
+  const allRemainingRemoved = [];
+
+  for (const parent of parentKeys) {
+    const bucket = byParent.get(parent);
+    const { renames, remainingRemoved, remainingAdded } = detectLikelyRenames(
+      bucket.removed,
+      bucket.added
+    );
+    allRenames.push(...renames);
+    allRemainingAdded.push(...remainingAdded);
+    allRemainingRemoved.push(...remainingRemoved);
+    const group = {
+      parent,
+      renames,
+      remainingAdded,
+      remainingRemoved,
+      typeChanged: bucket.typeChanged,
+      bits: [],
+    };
+    group.bits = summarizeParentGroupBits(group);
+    groups.push(group);
+  }
 
   const parts = [];
-  for (const r of renames) {
-    parts.push(`renamed ${r.fromLeaf} → ${r.toLeaf} (likely)`);
-  }
-  if (remainingRemoved.length) {
-    parts.push(
-      `removed ${remainingRemoved.map((p) => p.split('.').pop()).join(', ')}`
-    );
-  }
-  if (remainingAdded.length) {
-    parts.push(`added ${remainingAdded.map((p) => p.split('.').pop()).join(', ')}`);
-  }
-  for (const t of fields?.typeChanged || []) {
-    const leaf = stripFieldPrefix(t.path, prefix).split('.').pop();
-    parts.push(`${leaf}: ${t.before}→${t.after}`);
+  if (multiParent) {
+    for (const g of groups) {
+      if (!g.bits.length) continue;
+      const label = g.parent || '(root)';
+      parts.push(`${label}: ${g.bits.join(', ')}`);
+    }
+  } else {
+    for (const r of allRenames) {
+      parts.push(`renamed ${r.fromLeaf} → ${r.toLeaf} (likely)`);
+    }
+    if (allRemainingRemoved.length) {
+      parts.push(`removed ${allRemainingRemoved.map(localLeaf).join(', ')}`);
+    }
+    if (allRemainingAdded.length) {
+      parts.push(`added ${allRemainingAdded.map(localLeaf).join(', ')}`);
+    }
+    for (const t of shortTypes) {
+      parts.push(`${localLeaf(t.shortPath)}: ${t.before}→${t.after}`);
+    }
   }
 
   const req = extras.request || {};
@@ -401,10 +495,12 @@ export function summarizeFieldChanges(fields, extras = {}) {
 
   return {
     prefix,
-    summary: parts.join(', ') || 'fields changed',
-    renames,
-    remainingAdded,
-    remainingRemoved,
+    multiParent,
+    groups,
+    summary: parts.join(multiParent ? ' · ' : ', ') || 'fields changed',
+    renames: allRenames,
+    remainingAdded: allRemainingAdded,
+    remainingRemoved: allRemainingRemoved,
     shortAdded,
     shortRemoved,
   };
@@ -451,8 +547,10 @@ export function classifyCountDeltas(countDeltas) {
 
 /**
  * Headline + status tone for the panel.
+ * When host-identical API changes collapse into fewer cards, keep the raw
+ * endpoint count visible: "2 API changes (3 endpoints)".
  * @param {object | null | undefined} diff
- * @param {{ apiCardCount?: number }} [view]
+ * @param {{ apiCardCount?: number, apiEndpointCount?: number }} [view]
  */
 export function buildDiffHeadline(diff, view = {}) {
   if (!diff || diff.kind === 'no_previous') {
@@ -471,17 +569,23 @@ export function buildDiffHeadline(diff, view = {}) {
   }
 
   const sec = diff.sections || {};
-  const apiCount =
-    typeof view.apiCardCount === 'number'
-      ? view.apiCardCount
+  const endpointCount =
+    typeof view.apiEndpointCount === 'number'
+      ? view.apiEndpointCount
       : sec.apiChanges?.length || 0;
+  const apiCount =
+    typeof view.apiCardCount === 'number' ? view.apiCardCount : endpointCount;
   const upstreamCount = sec.upstreamHealth?.length || 0;
   const perfCount = sec.performance?.length || 0;
 
-  const apiPart =
-    apiCount === 0
-      ? 'No API changes'
-      : `${apiCount} API change${apiCount === 1 ? '' : 's'}`;
+  let apiPart;
+  if (apiCount === 0) {
+    apiPart = 'No API changes';
+  } else if (endpointCount > apiCount) {
+    apiPart = `${apiCount} API change${apiCount === 1 ? '' : 's'} (${endpointCount} endpoints)`;
+  } else {
+    apiPart = `${apiCount} API change${apiCount === 1 ? '' : 's'}`;
+  }
   const upstreamPart =
     upstreamCount === 0
       ? 'no upstream issues'
@@ -500,6 +604,7 @@ export function buildDiffHeadline(diff, view = {}) {
     text: `${apiPart} · ${upstreamPart} · ${perfPart}`,
     parts: [apiPart, upstreamPart, perfPart],
     apiCount,
+    apiEndpointCount: endpointCount,
     upstreamCount,
     perfCount,
   };
@@ -565,10 +670,15 @@ export function buildAtlasDiffPanelView(diff) {
     topology.notableCounts.length ||
     topology.minorCounts.length;
 
+  const apiEndpointCount = (sec.apiChanges || []).length;
   return {
     kind: diff.hasChanges ? 'changed' : 'unchanged',
-    headline: buildDiffHeadline(diff, { apiCardCount: apiCards.length }),
+    headline: buildDiffHeadline(diff, {
+      apiCardCount: apiCards.length,
+      apiEndpointCount,
+    }),
     apiCards,
+    apiEndpointCount,
     upstream: sec.upstreamHealth || [],
     performance: sec.performance || [],
     topology: hasTopology ? topology : null,

@@ -39,173 +39,33 @@ ${ATLAS_DIFF_PANEL_STYLES}
 </body></html>`;
 }
 
-function apiChangeCase() {
-  const previous = buildAtlasRunSnapshot({
-    generatedAt: '2026-12-09T03:00:00.000Z',
-    runId: 'sample-prev',
-    runUrl: 'https://github.com/sgedda/mockifyer/actions/runs/0',
-    overview: {
-      totalRequests: 6,
-      observedEndpoints: 3,
-      totalEndpoints: 3,
-      avgResponseTime: 261,
-      errorRate: 0,
-    },
-    events: [
-      {
-        method: 'GET',
-        url: 'https://127.0.0.1:4202/trips',
-        status: 200,
-        durationMs: 8,
-        requestId: 'trips-1',
-        responseBodyPreview: JSON.stringify({
-          data: {
-            travelerDashboard: {
-              trips: [{ id: '1', startDate: '2027-01-10', endDate: '2027-01-14' }],
-            },
-          },
-        }),
-      },
-      {
-        method: 'POST',
-        url: 'https://127.0.0.1:4200/graphql',
-        status: 200,
-        durationMs: 24,
-        requestId: 'gql-1',
-        requestBodyPreview: JSON.stringify({
-          operationName: 'TravelerDashboard',
-          query:
-            'query TravelerDashboard { travelerDashboard { trips { id startDate endDate } } }',
-          variables: {},
-        }),
-        responseBodyPreview: JSON.stringify({
-          data: {
-            travelerDashboard: {
-              trips: [{ id: '1', startDate: '2027-01-10', endDate: '2027-01-14' }],
-            },
-          },
-        }),
-      },
-      {
-        method: 'POST',
-        url: 'https://127.0.0.1:4206/graphql',
-        status: 200,
-        durationMs: 30,
-        requestId: 'gql-2',
-        requestBodyPreview: JSON.stringify({
-          operationName: 'TravelerDashboard',
-          query:
-            'query TravelerDashboard { travelerDashboard { trips { id startDate endDate } } }',
-          variables: {},
-        }),
-        responseBodyPreview: JSON.stringify({
-          data: {
-            travelerDashboard: {
-              trips: [{ id: '1', startDate: '2027-01-10', endDate: '2027-01-14' }],
-            },
-          },
-        }),
-      },
-    ],
-  });
+const ARCHIVED_PREV_SNAPSHOT =
+  'https://raw.githubusercontent.com/sgedda/mockifyer/atlas-history/wanderweird/runs/2026-12-10-48579508949/snapshot.json';
+const ARCHIVED_CUR_SNAPSHOT =
+  'https://raw.githubusercontent.com/sgedda/mockifyer/atlas-history/wanderweird/runs/2026-12-10-48603517410/snapshot.json';
 
-  const current = buildAtlasRunSnapshot({
-    generatedAt: '2026-12-10T03:00:00.000Z',
-    runId: 'sample-curr',
-    runUrl: 'https://github.com/sgedda/mockifyer/actions/runs/1',
-    overview: {
-      totalRequests: 6,
-      observedEndpoints: 3,
-      totalEndpoints: 3,
-      avgResponseTime: 275,
-      errorRate: 0,
-    },
-    events: [
-      {
-        method: 'GET',
-        url: 'https://127.0.0.1:4202/trips',
-        status: 200,
-        durationMs: 8,
-        requestId: 'trips-1',
-        responseBodyPreview: JSON.stringify({
-          data: {
-            travelerDashboard: {
-              trips: [
-                {
-                  id: '1',
-                  startsAt: '2027-01-10',
-                  endDate: '2027-01-14',
-                  weatherHint: 'pack a thermal shell',
-                },
-              ],
-            },
-          },
-        }),
-      },
-      {
-        method: 'POST',
-        url: 'https://127.0.0.1:4200/graphql',
-        status: 200,
-        durationMs: 24,
-        requestId: 'gql-1',
-        requestBodyPreview: JSON.stringify({
-          operationName: 'TravelerDashboard',
-          query:
-            'query TravelerDashboard { travelerDashboard { trips { id startsAt endDate weatherHint } } }',
-          variables: {},
-        }),
-        responseBodyPreview: JSON.stringify({
-          data: {
-            travelerDashboard: {
-              trips: [
-                {
-                  id: '1',
-                  startsAt: '2027-01-10',
-                  endDate: '2027-01-14',
-                  weatherHint: 'pack a thermal shell',
-                },
-              ],
-            },
-          },
-        }),
-      },
-      {
-        method: 'POST',
-        url: 'https://127.0.0.1:4206/graphql',
-        status: 200,
-        durationMs: 30,
-        requestId: 'gql-2',
-        requestBodyPreview: JSON.stringify({
-          operationName: 'TravelerDashboard',
-          query:
-            'query TravelerDashboard { travelerDashboard { trips { id startsAt endDate weatherHint } } }',
-          variables: {},
-        }),
-        responseBodyPreview: JSON.stringify({
-          data: {
-            travelerDashboard: {
-              trips: [
-                {
-                  id: '1',
-                  startsAt: '2027-01-10',
-                  endDate: '2027-01-14',
-                  weatherHint: 'pack a thermal shell',
-                },
-              ],
-            },
-          },
-        }),
-      },
-    ],
-  });
+async function fetchJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
+  return res.json();
+}
 
-  // Carry overview avgResponseTime into counts for topology minor-delta demo.
-  previous.counts.avgResponseTime = 261;
-  current.counts.avgResponseTime = 275;
-
+/**
+ * Real archived run pair that produced the messy live panel
+ * (GET :4202/trips + TravelerDashboard on :4200/:4206).
+ */
+async function apiChangeCase() {
+  const previous = await fetchJson(ARCHIVED_PREV_SNAPSHOT);
+  const current = await fetchJson(ARCHIVED_CUR_SNAPSHOT);
   const diff = diffAtlasRunSnapshots(previous, current);
   const changelog = mergeAtlasChangelog(
-    [{ generatedAt: '2026-12-07T03:00:00.000Z', summary: 'No API changes', runUrl: previous.runUrl }],
+    [
+      {
+        generatedAt: previous.generatedAt,
+        summary: 'No API changes',
+        runUrl: previous.runUrl,
+      },
+    ],
     {
       generatedAt: current.generatedAt,
       runId: current.runId,
@@ -220,8 +80,9 @@ function apiChangeCase() {
   );
   return {
     id: 'api-change',
-    title: 'SAMPLE Atlas API-change panel',
-    banner: 'field rename + added field across two GraphQL hosts (collapsed).',
+    title: 'Atlas API-change panel (archived runs)',
+    banner:
+      'real archived snapshots 48579508949 → 48603517410 (trips rename + TravelerDashboard nextTrip/trips[]).',
     filename: 'atlas-diff-panel-api-change.png',
     diff,
     changelog,
@@ -466,7 +327,7 @@ async function screenshotCases(cases) {
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
-  const cases = [apiChangeCase(), upstreamFailureCase(), noChangeCase()];
+  const cases = [await apiChangeCase(), upstreamFailureCase(), noChangeCase()];
   await screenshotCases(cases);
 }
 
