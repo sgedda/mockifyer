@@ -69,28 +69,33 @@ export interface TravelerDashboard {
   } | null;
 }
 
+const TRIP_SELECTION = `
+  id
+  userId
+  title
+  destination
+  destinationKey
+  startsAt
+  endDate
+  status
+  vibe
+  notes
+  chaosScore
+  chaosBand
+  stampEarned
+  packingProgress
+  daysUntil
+  weatherHint
+  packingList { id label packed absurdity }
+  itinerary { day title detail }
+  createdAt
+  updatedAt
+`;
+
 const TRIPS_QUERY = `
   query Trips($userId: ID!) {
     trips(userId: $userId) {
-      id
-      userId
-      title
-      destination
-      destinationKey
-      startDate
-      endDate
-      status
-      vibe
-      notes
-      chaosScore
-      chaosBand
-      stampEarned
-      packingProgress
-      daysUntil
-      packingList { id label packed absurdity }
-      itinerary { day title detail }
-      createdAt
-      updatedAt
+      ${TRIP_SELECTION}
     }
   }
 `;
@@ -112,27 +117,10 @@ const DASHBOARD_QUERY = `
         chaosBand
         daysUntil
         packingProgress
+        weatherHint
       }
       trips {
-        id
-        userId
-        title
-        destination
-        destinationKey
-        startDate
-        endDate
-        status
-        vibe
-        notes
-        chaosScore
-        chaosBand
-        stampEarned
-        packingProgress
-        daysUntil
-        packingList { id label packed absurdity }
-        itinerary { day title detail }
-        createdAt
-        updatedAt
+        ${TRIP_SELECTION}
       }
       featuredStory {
         id
@@ -147,25 +135,7 @@ const DASHBOARD_QUERY = `
 const CREATE_TRIP_MUTATION = `
   mutation CreateTrip($input: CreateTripInput!) {
     createTrip(input: $input) {
-      id
-      userId
-      title
-      destination
-      destinationKey
-      startDate
-      endDate
-      status
-      vibe
-      notes
-      chaosScore
-      chaosBand
-      stampEarned
-      packingProgress
-      daysUntil
-      packingList { id label packed absurdity }
-      itinerary { day title detail }
-      createdAt
-      updatedAt
+      ${TRIP_SELECTION}
     }
   }
 `;
@@ -177,25 +147,7 @@ const ROLL_CHAOS_MUTATION = `
       event
       narration
       trip {
-        id
-        userId
-        title
-        destination
-        destinationKey
-        startDate
-        endDate
-        status
-        vibe
-        notes
-        chaosScore
-        chaosBand
-        stampEarned
-        packingProgress
-        daysUntil
-        packingList { id label packed absurdity }
-        itinerary { day title detail }
-        createdAt
-        updatedAt
+        ${TRIP_SELECTION}
       }
     }
   }
