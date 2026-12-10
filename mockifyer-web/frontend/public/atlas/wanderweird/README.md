@@ -15,18 +15,25 @@ the WanderWeird demo (`observedRequests > 0`), not a code-only scan. Light mode 
 
 Served at `/atlas/wanderweird/` on mockifyer-web.
 
-## How it was produced
+## How it stays up to date (automatic)
 
-1. Playwright suite runs against WanderWeird with Mockifyer recording (`e2e/`).
-2. Traffic lands in the dashboard network log.
-3. `e2e/global-teardown.ts` builds `e2e/atlas-report/` via `buildAtlasDocHtmlFiles`.
-4. CI uploads `e2e/atlas-report/` as artifact `atlas-architecture` (`.github/workflows/e2e.yml`).
+1. Nightly / dispatched `e2e.yml` on `main` runs Playwright against WanderWeird.
+2. `e2e/global-teardown.ts` builds `e2e/atlas-report/` via `scrubNetworkEvent` + `buildAtlasDocHtmlFiles`.
+3. CI runs `mockifyer-web/scripts/prepare-public-wanderweird-atlas.mjs`, writing the public
+   package to `e2e/atlas-report/wanderweird/` (wrapper + `atlas.html` + manifest).
+4. `deploy-pages` publishes that folder to GitHub Pages at
+   `https://sgedda.github.io/mockifyer/atlas/wanderweird/`.
+5. **mockifyer.dev** (Express) fetches that Pages package at runtime (~30 min cache) and
+   falls back to this committed directory if remote is empty, failed, or unscubbed.
+
+Failed or empty e2e runs never replace the last good Pages copy (deploy is skipped or the
+previous `/atlas/wanderweird/` is preserved). No nightly git commits of the ~1 MB HTML.
 
 Guide: `/guides/atlas-from-playwright`
 
-## Regenerate
+## Manual fallback refresh (optional)
 
-From the repo root (does **not** run in CI automatically):
+From the repo root (not required for production freshness):
 
 ```bash
 # Preferred: after a local e2e run that wrote e2e/atlas-report/
@@ -37,8 +44,8 @@ node mockifyer-web/scripts/sync-wanderweird-atlas.mjs
 node mockifyer-web/scripts/sync-wanderweird-atlas.mjs --from-artifact
 ```
 
-Sync writes `atlas.html` + `bodies-search.json` + `preview.jpg` and **preserves** the
-provenance wrapper `index.html`. Requires `gh` for `--from-artifact`, and Playwright
-in `mockifyer-web` for `preview.jpg`.
+Sync regenerates the provenance wrapper + `atlas.html` + `bodies-search.json` +
+`preview.jpg` into this folder (offline fallback / home-page preview). Requires `gh` for
+`--from-artifact`, and Playwright in `mockifyer-web` for `preview.jpg`.
 
-The sync script refuses sources with zero observed requests.
+The prepare/sync scripts refuse sources with zero observed requests.

@@ -145,7 +145,12 @@ npm test
           <p>2. Playwright <code className="bg-muted px-1 rounded">globalTeardown</code> builds Atlas from those events.</p>
           <p>3. CI uploads <code className="bg-muted px-1 rounded">e2e/atlas-report/</code> with <code className="bg-muted px-1 rounded">actions/upload-artifact@v4</code>.</p>
           <p>
-            4. Optional: refresh the marketing asset with{' '}
+            4. On <code className="bg-muted px-1 rounded">main</code>, CI prepares{' '}
+            <code className="bg-muted px-1 rounded">/atlas/wanderweird/</code> on GitHub Pages;
+            mockifyer.dev fetches that package automatically (committed copy is fallback only).
+          </p>
+          <p>
+            5. Optional local refresh of the fallback / preview:{' '}
             <code className="bg-muted px-1 rounded">npm run sync:atlas</code> in{' '}
             <code className="bg-muted px-1 rounded">mockifyer-web</code>.
           </p>

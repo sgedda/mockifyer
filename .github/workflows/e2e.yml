@@ -307,6 +307,23 @@ jobs:
           if-no-files-found: warn
           overwrite: true
 
+      # Public marketing layout for mockifyer.dev (/atlas/wanderweird/): provenance
+      # wrapper + atlas.html + bodies-search.json + manifest. Nested under the
+      # artifact so deploy-pages (e2e + drift) publishes it at Pages
+      # /atlas/wanderweird/ without a separate upload. Refuses empty traffic.
+      - name: Prepare public WanderWeird Atlas package
+        if: ${{ !cancelled() && hashFiles('e2e/atlas-report/index.html') != '' }}
+        continue-on-error: true
+        run: |
+          node mockifyer-web/scripts/prepare-public-wanderweird-atlas.mjs \
+            --from e2e/atlas-report \
+            --out e2e/atlas-report/wanderweird \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            --run-id "${{ github.run_id }}" \
+            --source-label "e2e atlas-architecture run ${{ github.run_id }}"
+          # Optional preview stays on the committed mockifyer-web fallback; do not fail CI without it.
+          ls -la e2e/atlas-report/wanderweird/
+
       - name: Upload Atlas architecture documentation
         if: always()
         uses: actions/upload-artifact@v4
@@ -445,11 +462,29 @@ jobs:
         run: |
           mkdir -p pages-root
           
-          # Copy Atlas report to /atlas/
+          # Copy Atlas report to /atlas/ (includes /atlas/wanderweird/ when prepared)
           if [ -d "atlas-report" ] && [ -n "$(ls -A atlas-report 2>/dev/null)" ]; then
             mkdir -p pages-root/atlas
             cp -r atlas-report/* pages-root/atlas/
             echo "✓ Atlas report copied to /atlas/"
+          fi
+
+          # Never wipe the last good public WanderWeird package if this run lacked one.
+          if [ ! -f "pages-root/atlas/wanderweird/atlas.html" ]; then
+            echo "⚠ No wanderweird public package in this Atlas artifact — preserving from live Pages if available"
+            mkdir -p pages-root/atlas/wanderweird
+            for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md; do
+              curl -fsSL "https://sgedda.github.io/mockifyer/atlas/wanderweird/$f" \
+                -o "pages-root/atlas/wanderweird/$f" 2>/dev/null || true
+            done
+            if [ ! -f "pages-root/atlas/wanderweird/atlas.html" ]; then
+              echo "⚠ Could not preserve live wanderweird package (first publish or Pages empty)"
+              rm -rf pages-root/atlas/wanderweird
+            else
+              echo "✓ Preserved /atlas/wanderweird/ from live Pages"
+            fi
+          else
+            echo "✓ Public WanderWeird package present at /atlas/wanderweird/"
           fi
           
           # Copy Drift report to /drift/
@@ -589,21 +624,43 @@ jobs:
           path: pages-root
           retention-days: 1
 
+      # deploy-pages@v4 occasionally fails to see the github-pages artifact it just
+      # uploaded (API eventual consistency: "Found N artifacts" without github-pages).
+      # Brief wait + one retry so a flake does not fail an otherwise green nightly.
+      - name: Wait for Pages artifact visibility
+        if: steps.check_artifacts.outputs.skip != 'true'
+        run: sleep 15
+
       - name: Deploy to GitHub Pages
         if: steps.check_artifacts.outputs.skip != 'true'
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait before Pages deploy retry
+        if: steps.check_artifacts.outputs.skip != 'true' && steps.deployment.outcome == 'failure'
+        run: sleep 25
+
+      - name: Retry Deploy to GitHub Pages
+        if: steps.check_artifacts.outputs.skip != 'true' && steps.deployment.outcome == 'failure'
+        id: deployment_retry
         uses: actions/deploy-pages@v4
 
       - name: Add Pages link to job summary
-        if: steps.check_artifacts.outputs.skip != 'true' && steps.deployment.outcome == 'success'
+        if: steps.check_artifacts.outputs.skip != 'true' && (steps.deployment.outcome == 'success' || steps.deployment_retry.outcome == 'success')
         run: |
           echo "## 📚 Documentation Published" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Site URL:** ${{ steps.deployment.outputs.page_url }}" >> $GITHUB_STEP_SUMMARY
+          PAGE_URL="${{ steps.deployment.outputs.page_url }}"
+          if [ -z "$PAGE_URL" ]; then
+            PAGE_URL="${{ steps.deployment_retry.outputs.page_url }}"
+          fi
+          echo "**Site URL:** $PAGE_URL" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- 🗺️ [Atlas Architecture](${{ steps.deployment.outputs.page_url }}atlas/)" >> $GITHUB_STEP_SUMMARY
+          echo "- 🗺️ [Atlas Architecture](${PAGE_URL}atlas/)" >> $GITHUB_STEP_SUMMARY
+          echo "- 🗺️ [WanderWeird public Atlas](${PAGE_URL}atlas/wanderweird/) (mockifyer.dev source)" >> $GITHUB_STEP_SUMMARY
           if [ -d "drift-report" ] && [ -n "$(ls -A drift-report 2>/dev/null)" ]; then
-            echo "- 🎭 [Drift Check Showcase](${{ steps.deployment.outputs.page_url }}drift/)" >> $GITHUB_STEP_SUMMARY
+            echo "- 🎭 [Drift Check Showcase](${PAGE_URL}drift/)" >> $GITHUB_STEP_SUMMARY
           fi
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "_Updated from \`main\` branch_" >> $GITHUB_STEP_SUMMARY

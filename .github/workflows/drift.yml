@@ -175,29 +175,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Find the most recent successful e2e run on main that has atlas-architecture artifact
-          echo "Searching for latest Atlas artifact..."
-          RUN_ID=$(gh api \
-            "/repos/${{ github.repository }}/actions/workflows/e2e.yml/runs?branch=main&status=success&per_page=10" \
-            --jq '.workflow_runs[] | select(.conclusion == "success") | .id' | head -1)
+          # Prefer the newest non-expired atlas-architecture artifact (not workflow
+          # conclusion). A deploy-pages flake can mark the e2e workflow failed while
+          # the e2e job still uploaded a good Atlas — those must still publish.
+          echo "Searching for latest atlas-architecture artifact..."
+          ARTIFACT_ID=$(gh api \
+            "/repos/${{ github.repository }}/actions/artifacts?name=atlas-architecture&per_page=20" \
+            --jq '.artifacts[] | select(.expired == false) | .id' | head -1)
           
-          if [ -z "$RUN_ID" ]; then
-            echo "No successful e2e run found with Atlas artifact"
+          if [ -z "$ARTIFACT_ID" ]; then
+            echo "No non-expired atlas-architecture artifact found"
             echo "skip=true" >> $GITHUB_OUTPUT
             exit 0
           fi
           
-          echo "Found e2e run: $RUN_ID"
+          echo "Found atlas-architecture artifact: $ARTIFACT_ID"
           
-          # Download the atlas-architecture artifact from that run
           mkdir -p atlas-report
-          gh api "/repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" \
-            --jq '.artifacts[] | select(.name == "atlas-architecture") | .id' | head -1 | \
-            xargs -I {} gh api "/repos/${{ github.repository }}/actions/artifacts/{}/zip" > atlas.zip || {
-              echo "Failed to download Atlas artifact"
-              echo "skip=true" >> $GITHUB_OUTPUT
-              exit 0
-            }
+          gh api "/repos/${{ github.repository }}/actions/artifacts/${ARTIFACT_ID}/zip" > atlas.zip || {
+            echo "Failed to download Atlas artifact"
+            echo "skip=true" >> $GITHUB_OUTPUT
+            exit 0
+          }
           
           unzip -q atlas.zip -d atlas-report
           rm atlas.zip
@@ -207,7 +206,7 @@ jobs:
             echo "skip=true" >> $GITHUB_OUTPUT
           else
             echo "skip=false" >> $GITHUB_OUTPUT
-            echo "✓ Downloaded Atlas artifact from run $RUN_ID"
+            echo "✓ Downloaded Atlas artifact $ARTIFACT_ID"
           fi
       
       - name: Check artifacts exist
@@ -246,11 +245,29 @@ jobs:
             echo "✓ Drift report copied to /drift/"
           fi
           
-          # Copy Atlas report to /atlas/
+          # Copy Atlas report to /atlas/ (includes /atlas/wanderweird/ when prepared)
           if [ -d "atlas-report" ] && [ -n "$(ls -A atlas-report 2>/dev/null)" ]; then
             mkdir -p pages-root/atlas
             cp -r atlas-report/* pages-root/atlas/
             echo "✓ Atlas report copied to /atlas/"
+          fi
+
+          # Never wipe the last good public WanderWeird package if this artifact lacked one.
+          if [ ! -f "pages-root/atlas/wanderweird/atlas.html" ]; then
+            echo "⚠ No wanderweird public package in Atlas artifact — preserving from live Pages if available"
+            mkdir -p pages-root/atlas/wanderweird
+            for f in index.html atlas.html bodies-search.json manifest.json preview.jpg README.md; do
+              curl -fsSL "https://sgedda.github.io/mockifyer/atlas/wanderweird/$f" \
+                -o "pages-root/atlas/wanderweird/$f" 2>/dev/null || true
+            done
+            if [ ! -f "pages-root/atlas/wanderweird/atlas.html" ]; then
+              echo "⚠ Could not preserve live wanderweird package (first publish or Pages empty)"
+              rm -rf pages-root/atlas/wanderweird
+            else
+              echo "✓ Preserved /atlas/wanderweird/ from live Pages"
+            fi
+          else
+            echo "✓ Public WanderWeird package present at /atlas/wanderweird/"
           fi
           
           # Create root index.html with links to available reports
@@ -367,21 +384,40 @@ jobs:
           path: pages-root
           retention-days: 1
       
+      - name: Wait for Pages artifact visibility
+        if: steps.check_artifacts.outputs.skip != 'true'
+        run: sleep 15
+
       - name: Deploy to GitHub Pages
         if: steps.check_artifacts.outputs.skip != 'true'
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait before Pages deploy retry
+        if: steps.check_artifacts.outputs.skip != 'true' && steps.deployment.outcome == 'failure'
+        run: sleep 25
+
+      - name: Retry Deploy to GitHub Pages
+        if: steps.check_artifacts.outputs.skip != 'true' && steps.deployment.outcome == 'failure'
+        id: deployment_retry
         uses: actions/deploy-pages@v4
       
       - name: Add Pages link to job summary
-        if: steps.check_artifacts.outputs.skip != 'true' && steps.deployment.outcome == 'success'
+        if: steps.check_artifacts.outputs.skip != 'true' && (steps.deployment.outcome == 'success' || steps.deployment_retry.outcome == 'success')
         run: |
           echo "## 📚 Documentation Published" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Site URL:** ${{ steps.deployment.outputs.page_url }}" >> $GITHUB_STEP_SUMMARY
+          PAGE_URL="${{ steps.deployment.outputs.page_url }}"
+          if [ -z "$PAGE_URL" ]; then
+            PAGE_URL="${{ steps.deployment_retry.outputs.page_url }}"
+          fi
+          echo "**Site URL:** $PAGE_URL" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- 🎭 [Drift Check Showcase](${{ steps.deployment.outputs.page_url }}drift/)" >> $GITHUB_STEP_SUMMARY
+          echo "- 🎭 [Drift Check Showcase](${PAGE_URL}drift/)" >> $GITHUB_STEP_SUMMARY
           if [ "${{ steps.prepare_pages.outputs.has_atlas }}" = "true" ]; then
-            echo "- 🗺️ [Atlas Architecture](${{ steps.deployment.outputs.page_url }}atlas/)" >> $GITHUB_STEP_SUMMARY
+            echo "- 🗺️ [Atlas Architecture](${PAGE_URL}atlas/)" >> $GITHUB_STEP_SUMMARY
+            echo "- 🗺️ [WanderWeird public Atlas](${PAGE_URL}atlas/wanderweird/) (mockifyer.dev source)" >> $GITHUB_STEP_SUMMARY
           fi
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "_Updated from \`main\` branch_" >> $GITHUB_STEP_SUMMARY

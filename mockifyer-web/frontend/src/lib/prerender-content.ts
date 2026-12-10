@@ -218,7 +218,7 @@ const GUIDE_BODIES: Record<string, Omit<PrerenderBodyContent, 'links'>> = {
         heading: 'Playwright teardown builds the map',
         paragraphs: [
           'Wire globalTeardown in playwright.config.ts. After the suite, fetch dashboard network events, scrub secrets, and call buildAtlasDocHtmlFiles to write e2e/atlas-report/.',
-          'Upload e2e/atlas-report/ with actions/upload-artifact@v4 (name atlas-architecture) so every CI run keeps an interactive architecture artifact.',
+          'Upload e2e/atlas-report/ with actions/upload-artifact@v4 (name atlas-architecture), including the public /wanderweird/ package Pages publishes for mockifyer.dev.',
         ],
       },
     ],
