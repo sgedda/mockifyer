@@ -395,6 +395,8 @@ export function createWanderweirdAtlasRemoteMiddleware(
   const escapedPrefix = pathPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pathMatcher = new RegExp(`^${escapedPrefix}\\/?(.*)$`);
 
+  // Missing fallback must never crash process boot (/health). Serve empty until
+  // remote refresh — Android may not have a published package yet.
   let cache: AtlasCache;
   try {
     cache = loadFallbackFiles(fallbackDir);

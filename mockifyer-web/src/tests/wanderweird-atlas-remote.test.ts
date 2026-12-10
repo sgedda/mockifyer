@@ -9,6 +9,7 @@ import request from 'supertest';
 import {
   createWanderweirdAtlasRemoteMiddleware,
   createWanderweirdAtlasStackMiddleware,
+  getFallbackDir,
   resolveWanderweirdAtlasHistoryBase,
   resolveWanderweirdAtlasRemoteBase,
   validateWanderweirdAtlasPackageForTests,
@@ -292,5 +293,32 @@ describe('Android Atlas middleware', () => {
     expect(web.status).toBe(200);
     expect(web.headers['x-wanderweird-atlas-platform']).toBe('web');
     expect(web.text).toMatch(/aria-current="page">Web</);
+  });
+
+  it('android middleware boots when fallback dir is empty (optional until first publish)', async () => {
+    const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-android-empty-'));
+    const app = express();
+    app.get('/health', (_req, res) => res.json({ ok: true }));
+    app.use(
+      createWanderweirdAtlasRemoteMiddleware({
+        platform: 'android',
+        remoteBase: null,
+        fallbackDir: emptyDir,
+      })
+    );
+
+    const health = await request(app).get('/health');
+    expect(health.status).toBe(200);
+
+    const missing = await request(app).get('/atlas/wanderweird/android/');
+    expect(missing.status).toBe(404);
+
+    fs.rmSync(emptyDir, { recursive: true, force: true });
+  });
+
+  it('getFallbackDir prefers an existing package tree', () => {
+    const resolved = getFallbackDir({}, 'android');
+    expect(fs.existsSync(path.join(resolved, 'index.html'))).toBe(true);
+    expect(resolved.replace(/\\/g, '/')).toMatch(/atlas\/wanderweird\/android$/);
   });
 });
