@@ -317,12 +317,18 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p /tmp/prev-wanderweird-atlas
-          for f in snapshot.json changelog.json; do
+          # requests.json enables field-shape backfill when the prior snapshot predates shapes
+          for f in snapshot.json changelog.json requests.json; do
             curl -fsSL "https://sgedda.github.io/mockifyer/atlas/wanderweird/$f" \
               -o "/tmp/prev-wanderweird-atlas/$f" 2>/dev/null || true
           done
           if [ -f /tmp/prev-wanderweird-atlas/snapshot.json ]; then
             echo "✓ Loaded previous snapshot from live Pages for diff"
+            if [ -f /tmp/prev-wanderweird-atlas/requests.json ]; then
+              echo "✓ Loaded previous requests.json for field-shape backfill"
+            else
+              echo "ℹ No previous requests.json — field-level compare may wait until next run"
+            fi
           else
             echo "ℹ No previous snapshot on Pages (first publish or preserve path)"
           fi

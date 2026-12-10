@@ -20,6 +20,7 @@ import {
   CHANGELOG_HISTORY_LIMIT,
   buildAtlasRunSnapshot,
   diffAtlasRunSnapshots,
+  enrichSnapshotShapesFromExchange,
   mergeAtlasChangelog,
   renderAtlasChangesPanelHtml,
   summarizeAtlasDiff,
@@ -282,8 +283,9 @@ function escapeHtml(value) {
  * @param {string | null} [options.runUrl]
  * @param {string | null} [options.runId]
  * @param {boolean} [options.writeWrapper=true] - regenerate provenance wrapper
- * @param {string | null} [options.previousDir] - dir with prior snapshot.json + changelog.json (from Pages)
+ * @param {string | null} [options.previousDir] - dir with prior snapshot.json + changelog.json (+ requests.json for shape backfill)
  * @param {object | null} [options.previousSnapshot]
+ * @param {object | null} [options.previousExchange] - prior requests.json / exchange snapshot
  * @param {unknown[] | null} [options.previousChangelog]
  * @param {object | null} [options.testVideosManifest]
  * @returns {{ stats: { observedEndpoints: number, totalRequests: number }, overview: Record<string, unknown> | null, manifest: Record<string, unknown>, snapshot: object, diff: object, changelog: unknown[] }}
@@ -299,6 +301,7 @@ export function preparePublicWanderweirdAtlas(options) {
     writeWrapper = true,
     previousDir = null,
     previousSnapshot: previousSnapshotOpt = null,
+    previousExchange: previousExchangeOpt = null,
     previousChangelog: previousChangelogOpt = null,
     testVideosManifest = null,
   } = options;
@@ -328,26 +331,47 @@ export function preparePublicWanderweirdAtlas(options) {
     }
   }
 
+  let bodiesSearch = {};
+  try {
+    bodiesSearch = JSON.parse(
+      fs.readFileSync(path.join(sourceDir, 'bodies-search.json'), 'utf8')
+    );
+  } catch {
+    bodiesSearch = {};
+  }
+
   const snapshot = buildAtlasRunSnapshot({
     html,
     events: eventsFromFile || undefined,
+    bodiesSearch,
     overview: overview || undefined,
     runId,
     runUrl,
     generatedAt: syncedAt,
   });
 
-  const previousSnapshot =
+  let previousSnapshot =
     previousSnapshotOpt ||
     (previousDir ? readJsonIfExists(path.join(previousDir, 'snapshot.json')) : null);
+  const previousExchange =
+    previousExchangeOpt ||
+    (previousDir ? readJsonIfExists(path.join(previousDir, 'requests.json')) : null);
   const previousChangelog =
     previousChangelogOpt ||
     (previousDir ? readJsonIfExists(path.join(previousDir, 'changelog.json')) : null) ||
     [];
 
+  let fieldCompareNote = null;
+  if (previousSnapshot && previousSnapshot.scrubbed === true) {
+    const enriched = enrichSnapshotShapesFromExchange(previousSnapshot, previousExchange);
+    previousSnapshot = enriched.snapshot;
+    fieldCompareNote = enriched.note;
+  }
+
   const diff = diffAtlasRunSnapshots(
     previousSnapshot && previousSnapshot.scrubbed === true ? previousSnapshot : null,
-    snapshot
+    snapshot,
+    { fieldCompareNote }
   );
   const summary = summarizeAtlasDiff(diff);
   const changelogEntry = {
@@ -386,12 +410,6 @@ export function preparePublicWanderweirdAtlas(options) {
   fs.writeFileSync(path.join(destDir, 'changelog.json'), `${JSON.stringify(changelog, null, 2)}\n`);
 
   // Exchange snapshot for the review UI (also archived on atlas-history).
-  let bodiesSearch = {};
-  try {
-    bodiesSearch = JSON.parse(fs.readFileSync(path.join(destDir, 'bodies-search.json'), 'utf8'));
-  } catch {
-    bodiesSearch = {};
-  }
   const exchange = buildExchangeSnapshot({
     html,
     events: eventsFromFile || undefined,
