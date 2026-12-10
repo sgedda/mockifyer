@@ -400,11 +400,17 @@ describe('diffAtlasRunSnapshots', () => {
     assert.ok(gql.fieldDiff.graphql.added.includes('trips.weatherHint'));
 
     const panel = renderAtlasChangesPanelHtml({ diff, changelog: [] });
-    assert.match(panel, /trips\[\]\.startDate/);
-    assert.match(panel, /trips\[\]\.startsAt/);
+    assert.match(panel, /atlas-diff-headline/);
+    assert.match(panel, /API change/);
+    assert.match(panel, /startDate/);
+    assert.match(panel, /startsAt/);
     assert.match(panel, /weatherHint/);
-    assert.match(panel, /graphql/);
+    assert.match(panel, /Full paths/);
+    assert.match(panel, /trips\[\]\.startDate/);
+    assert.match(panel, /renamed startDate → startsAt \(likely\)/);
     assert.doesNotMatch(panel, /pack a shell|2026-01-01/);
+    // Matching response + GraphQL lists collapse — no separate query-selection note.
+    assert.doesNotMatch(panel, /atlas-diff-query-note/);
   });
 
   it('notes missing baseline shapes when exchange backfill is unavailable', () => {
@@ -853,7 +859,7 @@ describe('mergeAtlasChangelog + panel', () => {
       diff: diffAtlasRunSnapshots(previous, current),
       changelog: [{ generatedAt: '2026-12-09T00:00:00.000Z', summary: '1 endpoint(s) added' }],
     });
-    assert.match(panel, /API changes/);
+    assert.match(panel, /atlas-diff-headline/);
     assert.match(panel, /No API changes/);
     assert.match(panel, /Topology/);
     assert.match(panel, /Added endpoints/);
@@ -862,5 +868,78 @@ describe('mergeAtlasChangelog + panel', () => {
     assert.match(panel, /Recent changes/);
     assert.match(panel, /Browse run history/);
     assert.match(panel, /Request \/ response review/);
+    assert.match(panel, /atlas-diff-footer/);
+  });
+
+  it('collapses duplicate GraphQL hosts and hides trivial avgResponseTime in the panel', () => {
+    const fieldDiff = {
+      response: {
+        added: ['data.trips[].startsAt', 'data.trips[].weatherHint'],
+        removed: ['data.trips[].startDate'],
+        typeChanged: [],
+      },
+      request: { added: [], removed: [], typeChanged: [] },
+      graphql: {
+        added: ['trips.startsAt', 'trips.weatherHint'],
+        removed: ['trips.startDate'],
+      },
+    };
+    const mkChange = (host) => ({
+      key: `POST ${host}/graphql#TravelerDashboard`,
+      changes: ['responseFields', 'graphqlSelection'],
+      before: {
+        key: `POST ${host}/graphql#TravelerDashboard`,
+        method: 'POST',
+        host,
+        path: '/graphql',
+        operationName: 'TravelerDashboard',
+        callCount: 1,
+        statusMix: { '200': 1 },
+        p50Ms: 20,
+      },
+      after: {
+        key: `POST ${host}/graphql#TravelerDashboard`,
+        method: 'POST',
+        host,
+        path: '/graphql',
+        operationName: 'TravelerDashboard',
+        callCount: 1,
+        statusMix: { '200': 1 },
+        p50Ms: 22,
+      },
+      fieldDiff,
+    });
+    const diff = {
+      version: 2,
+      kind: 'changed',
+      hasChanges: true,
+      hasApiChanges: true,
+      from: { generatedAt: '2026-12-09T03:00:00.000Z', runUrl: 'https://example.test/prev' },
+      to: { generatedAt: '2026-12-10T03:00:00.000Z' },
+      sections: {
+        apiChanges: [mkChange('127.0.0.1:4200'), mkChange('127.0.0.1:4206')],
+        upstreamHealth: [],
+        performance: [],
+        topology: {
+          addedEndpoints: [],
+          removedEndpoints: [],
+          addedHosts: [],
+          removedHosts: [],
+          addedEdges: [],
+          removedEdges: [],
+          countDeltas: {
+            avgResponseTime: { before: 261, after: 275, delta: 14 },
+          },
+        },
+      },
+      fieldCompare: { available: true, note: null },
+    };
+    const panel = renderAtlasChangesPanelHtml({ diff, changelog: [] });
+    assert.match(panel, /1 API change \(2 endpoints\)/);
+    assert.match(panel, /on 2 hosts \(:4200, :4206\)/);
+    assert.match(panel, /TravelerDashboard/);
+    assert.match(panel, /renamed startDate → startsAt \(likely\)/);
+    assert.match(panel, /Minor count changes/);
+    assert.equal((panel.match(/atlas-diff-card"/g) || []).length, 1);
   });
 });

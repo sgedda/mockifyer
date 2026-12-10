@@ -23,6 +23,29 @@ import {
   SHAPE_HASH_LEN,
   shapedEndpointKey,
 } from './atlas-body-shape.mjs';
+import {
+  buildAtlasDiffPanelView,
+  buildDiffHeadline,
+  escapeHtml,
+  formatEndpointTitle,
+  mergeResponseAndGraphqlDiff,
+  shortenHost,
+  stripFieldPrefix,
+  summarizeFieldChanges,
+} from './atlas-run-diff-view.mjs';
+
+export {
+  buildAtlasDiffPanelView,
+  buildDiffHeadline,
+  classifyCountDeltas,
+  formatEndpointTitle,
+  longestCommonFieldPrefix,
+  mergeApiChangesAcrossHosts,
+  mergeResponseAndGraphqlDiff,
+  shortenHost,
+  stripFieldPrefix,
+  summarizeFieldChanges,
+} from './atlas-run-diff-view.mjs';
 
 /** Max changelog entries retained on Pages. */
 export const CHANGELOG_HISTORY_LIMIT = 14;
@@ -1572,14 +1595,6 @@ export function mergeAtlasChangelog(previousHistory, entry, limit = CHANGELOG_HI
   return [entry, ...history].slice(0, limit);
 }
 
-function escapeHtml(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 function formatDate(iso) {
   if (!iso || typeof iso !== 'string') return 'previous run';
   return iso.slice(0, 10);
@@ -1591,50 +1606,205 @@ function formatStatusMix(mix) {
   return entries.map(([code, n]) => `${code}×${n}`).join(', ');
 }
 
+function formatDelta(before, after, delta) {
+  const sign = delta >= 0 ? '+' : '';
+  return `${before} → ${after} (${sign}${delta})`;
+}
+
 /**
- * Compact field-diff chips for the panel.
+ * Compact field chips from a merged field list (short names + optional prefix).
+ * Kept for tests / callers that still pass a raw fieldDiff.
  * @param {object | null | undefined} fieldDiff
  */
 export function formatFieldDiffHtml(fieldDiff) {
   if (!fieldDiff) return '';
-  const lines = [];
+  const merged = mergeResponseAndGraphqlDiff(fieldDiff);
+  return formatMergedFieldsHtml(merged);
+}
 
-  const renderSide = (label, side, withTypes) => {
+/**
+ * @param {object} group
+ */
+function formatFieldGroupChipsHtml(group) {
+  const chips = [];
+  for (const r of group.renames || []) {
+    chips.push(
+      `<span class="field-chip rename">${escapeHtml(r.fromLeaf)} → ${escapeHtml(r.toLeaf)}</span>`
+    );
+  }
+  for (const path of group.remainingAdded || []) {
+    const leaf = String(path).split('.').pop()?.replace(/\[\]$/, '') || path;
+    chips.push(`<span class="field-chip added">+${escapeHtml(leaf)}</span>`);
+  }
+  for (const path of group.remainingRemoved || []) {
+    const leaf = String(path).split('.').pop()?.replace(/\[\]$/, '') || path;
+    chips.push(`<span class="field-chip removed">−${escapeHtml(leaf)}</span>`);
+  }
+  for (const t of group.typeChanged || []) {
+    const leaf =
+      String(t.shortPath || t.path)
+        .split('.')
+        .pop()
+        ?.replace(/\[\]$/, '') || t.path;
+    chips.push(
+      `<span class="field-chip type">${escapeHtml(leaf)}: ${escapeHtml(t.before)}→${escapeHtml(t.after)}</span>`
+    );
+  }
+  return chips.join('');
+}
+
+/**
+ * @param {ReturnType<typeof mergeResponseAndGraphqlDiff>} merged
+ */
+function formatMergedFieldsHtml(merged) {
+  if (!merged) return '';
+  const summary = summarizeFieldChanges(merged.fields, {
+    graphqlDiffers: merged.graphqlDiffers,
+    graphqlOnly: merged.graphqlOnly,
+    request: merged.request,
+  });
+
+  const blocks = [];
+  if (summary.prefix) {
+    blocks.push(`<div class="atlas-diff-prefix">${escapeHtml(summary.prefix)}</div>`);
+  }
+
+  if (summary.multiParent && summary.groups?.length) {
+    for (const group of summary.groups) {
+      const chips = formatFieldGroupChipsHtml(group);
+      if (!chips) continue;
+      blocks.push(
+        `<div class="atlas-diff-fields atlas-diff-field-group-row"><span class="atlas-diff-parent">${escapeHtml(
+          group.parent || '(root)'
+        )}</span> ${chips}</div>`
+      );
+    }
+  } else {
+    const chips = formatFieldGroupChipsHtml({
+      renames: summary.renames,
+      remainingAdded: summary.remainingAdded,
+      remainingRemoved: summary.remainingRemoved,
+      typeChanged: (merged.fields.typeChanged || []).map((t) => ({
+        ...t,
+        shortPath: stripFieldPrefix(t.path, summary.prefix),
+      })),
+    });
+    if (chips) {
+      blocks.push(`<div class="atlas-diff-fields">${chips}</div>`);
+    }
+  }
+
+  if (merged.graphqlDiffers) {
+    const gqlChips = [];
+    for (const path of merged.graphqlOnly.added || []) {
+      gqlChips.push(`<span class="field-chip added">+${escapeHtml(path)}</span>`);
+    }
+    for (const path of merged.graphqlOnly.removed || []) {
+      gqlChips.push(`<span class="field-chip removed">−${escapeHtml(path)}</span>`);
+    }
+    blocks.push(
+      `<div class="atlas-diff-fields atlas-diff-query-note"><span class="field-label">query selection</span> ${gqlChips.join('')}</div>`
+    );
+  }
+  if (
+    (merged.request?.added || []).length ||
+    (merged.request?.removed || []).length ||
+    (merged.request?.typeChanged || []).length
+  ) {
+    const reqChips = [];
+    for (const path of merged.request.added || []) {
+      reqChips.push(`<span class="field-chip added">+${escapeHtml(path)}</span>`);
+    }
+    for (const path of merged.request.removed || []) {
+      reqChips.push(`<span class="field-chip removed">−${escapeHtml(path)}</span>`);
+    }
+    for (const t of merged.request.typeChanged || []) {
+      reqChips.push(
+        `<span class="field-chip type">${escapeHtml(t.path)}: ${escapeHtml(t.before)}→${escapeHtml(t.after)}</span>`
+      );
+    }
+    blocks.push(
+      `<div class="atlas-diff-fields"><span class="field-label">request</span> ${reqChips.join('')}</div>`
+    );
+  }
+  return blocks.join('');
+}
+
+/**
+ * Full paths under a per-card details toggle.
+ * @param {object} card
+ */
+function formatApiCardDetailsHtml(card) {
+  const fd = card.fieldDiff || {};
+  const lines = [];
+  const pushSide = (label, side, withTypes) => {
     if (!side) return;
-    const chips = [];
-    for (const path of side.added || []) {
-      chips.push(`<span class="field-chip added">+${escapeHtml(path)}</span>`);
-    }
-    for (const path of side.removed || []) {
-      chips.push(`<span class="field-chip removed">−${escapeHtml(path)}</span>`);
-    }
+    const bits = [];
+    for (const path of side.added || []) bits.push(`+${path}`);
+    for (const path of side.removed || []) bits.push(`−${path}`);
     if (withTypes) {
       for (const t of side.typeChanged || []) {
-        chips.push(
-          `<span class="field-chip type">${escapeHtml(t.path)}: ${escapeHtml(t.before)}→${escapeHtml(t.after)}</span>`
-        );
+        bits.push(`${t.path}: ${t.before}→${t.after}`);
       }
     }
-    if (!chips.length) return;
+    if (!bits.length) return;
     lines.push(
-      `<div class="atlas-diff-fields"><span class="field-label">${escapeHtml(label)}</span> ${chips.join(' ')}</div>`
+      `<div class="atlas-diff-detail-row"><span class="field-label">${escapeHtml(label)}</span> <code>${escapeHtml(bits.join(', '))}</code></div>`
     );
   };
+  pushSide('response', fd.response, true);
+  pushSide('request', fd.request, true);
+  pushSide('graphql', fd.graphql, false);
+  if ((card.keys || []).length > 1) {
+    lines.push(
+      `<div class="atlas-diff-detail-row"><span class="field-label">hosts</span> <code>${escapeHtml(
+        (card.keys || []).join(', ')
+      )}</code></div>`
+    );
+  }
+  if (!lines.length) return '';
+  return `<details class="atlas-diff-card-details"><summary>Full paths</summary>${lines.join('')}</details>`;
+}
 
-  renderSide('response', fieldDiff.response, true);
-  renderSide('request', fieldDiff.request, true);
-  renderSide('graphql', fieldDiff.graphql, false);
-  return lines.join('');
+/**
+ * One compact API-change card.
+ * @param {object} card
+ */
+function formatApiChangeCardHtml(card) {
+  const title = card.title || formatEndpointTitle(card.after || card.before || card.key);
+  const op = title.operationName
+    ? `<span class="atlas-diff-op">${escapeHtml(title.operationName)}</span>`
+    : '';
+  const hosts =
+    card.hostCount > 1
+      ? `<span class="atlas-diff-hosts">${escapeHtml(card.hostsLabel)}</span>`
+      : '';
+  const summaryText = card.summary?.summary || 'fields changed';
+  return `<article class="atlas-diff-card">
+    <header class="atlas-diff-card-head">
+      <span class="atlas-diff-method">${escapeHtml(title.method)}</span>
+      <span class="atlas-diff-endpoint">${escapeHtml(title.endpointLabel)}</span>
+      ${op}
+      ${hosts}
+    </header>
+    <p class="atlas-diff-card-summary">${escapeHtml(summaryText)}</p>
+    ${formatMergedFieldsHtml(card.merged)}
+    ${formatApiCardDetailsHtml(card)}
+  </article>`;
 }
 
 /**
  * HTML for one downstream-impact upstream-health item.
+ * Grouped root cause with missing fields under details (PR #627 behavior).
  * @param {object} impact
  */
 export function formatDownstreamImpactHtml(impact) {
+  const title = formatEndpointTitle(impact.after || impact.before || impact.key);
+  const missingLabel =
+    (impact.missingGroups || []).map((g) => g.topLevel).join(' and ') || 'fields';
   const symptoms = (impact.errorSymptoms || [])
     .map((p) => `<span class="field-chip added">+${escapeHtml(p)}</span>`)
-    .join(' ');
+    .join('');
   const groupBits = (impact.missingGroups || [])
     .map((g) => {
       const fields = (g.fields || [])
@@ -1646,18 +1816,134 @@ export function formatDownstreamImpactHtml(impact) {
   const cause = impact.causeKnown
     ? escapeHtml((impact.causes || []).map((c) => c.summary).join(', '))
     : 'cause unknown';
-  return `<li class="upstream-impact">
-    <div><code>${escapeHtml(impact.key)}</code> <span class="meta">${escapeHtml(
-      (impact.missingGroups || []).map((g) => g.topLevel).join(' and ') || 'fields'
-    )} data missing</span>${symptoms ? ` ${symptoms}` : ''}</div>
+  return `<article class="atlas-diff-card atlas-diff-card-upstream upstream-impact">
+    <header class="atlas-diff-card-head">
+      <span class="atlas-diff-method">${escapeHtml(title.method)}</span>
+      <span class="atlas-diff-endpoint">${escapeHtml(title.endpointLabel)}</span>
+      <span class="pill">downstream</span>
+    </header>
+    <p class="atlas-diff-card-summary">${escapeHtml(missingLabel)} data missing${symptoms ? ` ${symptoms}` : ''}</p>
     <div class="atlas-diff-cause"><span class="field-label">cause</span> ${cause}</div>
     ${groupBits}
-  </li>`;
+  </article>`;
+}
+
+/**
+ * @param {object} row
+ */
+function formatUpstreamStatusCardHtml(row) {
+  const title = formatEndpointTitle(row.after || row.before || row.key);
+  const rate =
+    typeof row.errorRate === 'number' ? ` · error rate ${(row.errorRate * 100).toFixed(0)}%` : '';
+  const label =
+    row.external || row.kind === 'external_status' || row.kind === 'no_response'
+      ? 'external'
+      : 'upstream';
+  return `<article class="atlas-diff-card atlas-diff-card-upstream">
+    <header class="atlas-diff-card-head">
+      <span class="pill">${escapeHtml(label)}</span>
+      <span class="atlas-diff-method">${escapeHtml(title.method)}</span>
+      <span class="atlas-diff-endpoint">${escapeHtml(title.endpointLabel)}</span>
+    </header>
+    <p class="atlas-diff-card-summary">${escapeHtml(row.summary || '')}${escapeHtml(rate)}</p>
+    ${row.shapeNote ? `<p class="atlas-diff-note">${escapeHtml(row.shapeNote)}</p>` : ''}
+  </article>`;
+}
+
+/**
+ * @param {ReturnType<typeof buildAtlasDiffPanelView>['topology']} topo
+ */
+function formatTopologyHtml(topo) {
+  if (!topo) return '';
+  const parts = [];
+  if (topo.addedEndpoints?.length) {
+    parts.push(`
+      <h4>Added endpoints</h4>
+      <ul class="atlas-diff-list added">
+        ${topo.addedEndpoints
+          .map((e) => {
+            const t = formatEndpointTitle(e);
+            return `<li><span class="atlas-diff-method">${escapeHtml(t.method)}</span> <code>${escapeHtml(t.endpointLabel)}</code> <span class="meta">${e.callCount} calls · ${escapeHtml(formatStatusMix(e.statusMix))}</span></li>`;
+          })
+          .join('')}
+      </ul>`);
+  }
+  if (topo.removedEndpoints?.length) {
+    parts.push(`
+      <h4>Removed endpoints</h4>
+      <ul class="atlas-diff-list removed">
+        ${topo.removedEndpoints
+          .map((e) => {
+            const t = formatEndpointTitle(e);
+            return `<li><span class="atlas-diff-method">${escapeHtml(t.method)}</span> <code>${escapeHtml(t.endpointLabel)}</code></li>`;
+          })
+          .join('')}
+      </ul>`);
+  }
+  if (topo.addedHosts?.length || topo.removedHosts?.length) {
+    parts.push(`
+      <h4>Hosts</h4>
+      <ul class="atlas-diff-list">
+        ${(topo.addedHosts || [])
+          .map((h) => `<li class="added">+ <code>${escapeHtml(shortenHost(h))}</code></li>`)
+          .join('')}
+        ${(topo.removedHosts || [])
+          .map((h) => `<li class="removed">− <code>${escapeHtml(shortenHost(h))}</code></li>`)
+          .join('')}
+      </ul>`);
+  }
+  if (topo.addedEdges?.length || topo.removedEdges?.length) {
+    parts.push(`
+      <h4>Hop edges</h4>
+      <ul class="atlas-diff-list">
+        ${(topo.addedEdges || [])
+          .map((e) => {
+            const from = formatEndpointTitle(e.from);
+            const to = formatEndpointTitle(e.to);
+            return `<li class="added">+ <code>${escapeHtml(from.endpointLabel)}</code> → <code>${escapeHtml(to.endpointLabel)}</code></li>`;
+          })
+          .join('')}
+        ${(topo.removedEdges || [])
+          .map((e) => {
+            const from = formatEndpointTitle(e.from);
+            const to = formatEndpointTitle(e.to);
+            return `<li class="removed">− <code>${escapeHtml(from.endpointLabel)}</code> → <code>${escapeHtml(to.endpointLabel)}</code></li>`;
+          })
+          .join('')}
+      </ul>`);
+  }
+  if (topo.notableCounts?.length) {
+    parts.push(`
+      <h4>Counts</h4>
+      <ul class="atlas-diff-list changed">
+        ${topo.notableCounts
+          .map(
+            ([k, v]) =>
+              `<li><code>${escapeHtml(k)}</code> ${escapeHtml(formatDelta(v.before, v.after, v.delta))}</li>`
+          )
+          .join('')}
+      </ul>`);
+  }
+  if (topo.minorCounts?.length) {
+    parts.push(`
+      <details class="atlas-diff-minor">
+        <summary>Minor count changes (${topo.minorCounts.length})</summary>
+        <ul class="atlas-diff-list changed">
+          ${topo.minorCounts
+            .map(
+              ([k, v]) =>
+                `<li><code>${escapeHtml(k)}</code> ${escapeHtml(formatDelta(v.before, v.after, v.delta))}</li>`
+            )
+            .join('')}
+        </ul>
+      </details>`);
+  }
+  if (!parts.length) return '';
+  return `<div class="atlas-diff-group atlas-diff-topology"><h3>Topology</h3>${parts.join('\n')}</div>`;
 }
 
 /**
  * Render the "Changes since …" panel + short changelog for the provenance wrapper.
- * Sections: API changes → upstream health → performance → topology.
  * @param {object} options
  * @param {ReturnType<typeof diffAtlasRunSnapshots>} options.diff
  * @param {unknown[]} [options.changelog]
@@ -1669,167 +1955,69 @@ export function renderAtlasChangesPanelHtml(options) {
     ? ` <a href="${escapeHtml(diff.from.runUrl)}" rel="noopener noreferrer">previous run</a>`
     : '';
 
-  const fieldNoteHtml =
-    diff?.fieldCompare?.note && !diff.fieldCompare?.available
-      ? `<p class="atlas-diff-note">${escapeHtml(diff.fieldCompare.note)}</p>`
-      : '';
+  const view = buildAtlasDiffPanelView(diff);
+  const headline = view.headline || buildDiffHeadline(diff);
+  const headlineHtml = `
+    <div class="atlas-diff-headline" data-tone="${escapeHtml(headline.tone)}">
+      <span class="atlas-diff-status" aria-hidden="true"></span>
+      <span class="atlas-diff-headline-text">${escapeHtml(headline.text)}</span>
+    </div>`;
+
+  const fieldNoteHtml = view.fieldNote
+    ? `<p class="atlas-diff-note">${escapeHtml(view.fieldNote)}</p>`
+    : '';
 
   let body;
-  if (!diff || diff.kind === 'no_previous') {
-    body = `<p class="atlas-diff-empty">no previous run to compare</p>`;
-  } else if (!diff.hasChanges) {
-    body = `<p class="atlas-diff-empty">No API changes</p>${fieldNoteHtml}`;
+  if (view.kind === 'no_previous') {
+    body = `${headlineHtml}<p class="atlas-diff-empty">no previous run to compare</p>`;
+  } else if (view.kind === 'unchanged') {
+    body = `${headlineHtml}<p class="atlas-diff-empty">No API changes</p>${fieldNoteHtml}`;
   } else {
-    const sec = diff.sections || {};
-    const blocks = [];
+    const blocks = [headlineHtml];
     if (fieldNoteHtml) blocks.push(fieldNoteHtml);
 
-    // —— API changes (first) ——
-    const apiItems = sec.apiChanges || [];
-    if (!apiItems.length) {
-      blocks.push(`<div class="atlas-diff-group atlas-diff-api"><h3>API changes</h3><p class="atlas-diff-empty">No API changes</p></div>`);
-    } else {
+    blocks.push(`
+      <div class="atlas-diff-group atlas-diff-api">
+        <h3>API changes</h3>
+        ${
+          view.apiCards.length
+            ? `<div class="atlas-diff-cards">${view.apiCards.map(formatApiChangeCardHtml).join('')}</div>`
+            : `<p class="atlas-diff-empty">No API changes</p>`
+        }
+      </div>`);
+
+    if (view.upstream.length) {
+      const cards = view.upstream
+        .map((u) =>
+          u.kind === 'downstream_impact'
+            ? formatDownstreamImpactHtml(u)
+            : formatUpstreamStatusCardHtml(u)
+        )
+        .join('');
       blocks.push(`
-        <div class="atlas-diff-group atlas-diff-api">
-          <h3>API changes</h3>
+        <div class="atlas-diff-group atlas-diff-upstream">
+          <h3>Upstream health</h3>
+          <div class="atlas-diff-cards">${cards}</div>
+        </div>`);
+    }
+
+    if (view.performance.length) {
+      blocks.push(`
+        <div class="atlas-diff-group atlas-diff-perf">
+          <h3>Performance</h3>
           <ul class="atlas-diff-list changed">
-            ${apiItems
-              .map((c) => {
-                if (c.shapeNote) {
-                  return `<li><code>${escapeHtml(c.key)}</code> <span class="meta">${escapeHtml(c.shapeNote)}</span></li>`;
-                }
-                const bits = [];
-                if (c.changes?.includes('responseFields')) bits.push('response fields');
-                if (c.changes?.includes('requestFields')) bits.push('request fields');
-                if (c.changes?.includes('graphqlSelection')) bits.push('graphql selection');
-                return `<li><code>${escapeHtml(c.key)}</code> <span class="meta">${bits.join(' · ')}</span>${formatFieldDiffHtml(c.fieldDiff)}</li>`;
+            ${view.performance
+              .map((p) => {
+                const t = formatEndpointTitle(p.after || p.before || p.key);
+                return `<li><span class="atlas-diff-method">${escapeHtml(t.method)}</span> <code>${escapeHtml(t.endpointLabel)}</code> <span class="meta">p50 ${p.beforeMs ?? '—'}ms → ${p.afterMs ?? '—'}ms (${(p.deltaMs ?? 0) >= 0 ? '+' : ''}${p.deltaMs ?? 0}ms)</span></li>`;
               })
               .join('')}
           </ul>
         </div>`);
     }
 
-    // —— Upstream health ——
-    const upstream = sec.upstreamHealth || [];
-    if (upstream.length) {
-      const impactHtml = upstream
-        .filter((u) => u.kind === 'downstream_impact')
-        .map((u) => formatDownstreamImpactHtml(u))
-        .join('');
-      const statusHtml = upstream
-        .filter((u) => u.kind !== 'downstream_impact')
-        .map((u) => {
-          const rate =
-            typeof u.errorRate === 'number'
-              ? ` · error rate ${(u.errorRate * 100).toFixed(0)}%`
-              : '';
-          const label = u.external || u.kind === 'external_status' || u.kind === 'no_response'
-            ? 'external'
-            : 'upstream';
-          return `<li><span class="pill">${label}</span> <code>${escapeHtml(u.key)}</code> <span class="meta">${escapeHtml(u.summary || '')}${rate}</span>${
-            u.shapeNote ? ` <span class="meta">· ${escapeHtml(u.shapeNote)}</span>` : ''
-          }</li>`;
-        })
-        .join('');
-      blocks.push(`
-        <div class="atlas-diff-group atlas-diff-upstream">
-          <h3>Upstream health</h3>
-          <ul class="atlas-diff-list upstream">
-            ${impactHtml}
-            ${statusHtml}
-          </ul>
-        </div>`);
-    }
-
-    // —— Performance ——
-    const perf = sec.performance || [];
-    if (perf.length) {
-      blocks.push(`
-        <div class="atlas-diff-group atlas-diff-perf">
-          <h3>Performance</h3>
-          <ul class="atlas-diff-list changed">
-            ${perf
-              .map(
-                (p) =>
-                  `<li><code>${escapeHtml(p.key)}</code> <span class="meta">p50 ${p.beforeMs ?? '—'}ms → ${p.afterMs ?? '—'}ms (${(p.deltaMs ?? 0) >= 0 ? '+' : ''}${p.deltaMs ?? 0}ms)</span></li>`
-              )
-              .join('')}
-          </ul>
-        </div>`);
-    }
-
-    // —— Topology ——
-    const topo = sec.topology || {
-      addedEndpoints: diff.addedEndpoints,
-      removedEndpoints: diff.removedEndpoints,
-      addedHosts: diff.addedHosts,
-      removedHosts: diff.removedHosts,
-      addedEdges: diff.addedEdges,
-      removedEdges: diff.removedEdges,
-      countDeltas: diff.countDeltas,
-    };
-    const topoParts = [];
-    if (topo.addedEndpoints?.length) {
-      topoParts.push(`
-        <h4>Added endpoints</h4>
-        <ul class="atlas-diff-list added">
-          ${topo.addedEndpoints
-            .map(
-              (e) =>
-                `<li><code>${escapeHtml(e.key)}</code> <span class="meta">${e.callCount} calls · ${escapeHtml(formatStatusMix(e.statusMix))}</span></li>`
-            )
-            .join('')}
-        </ul>`);
-    }
-    if (topo.removedEndpoints?.length) {
-      topoParts.push(`
-        <h4>Removed endpoints</h4>
-        <ul class="atlas-diff-list removed">
-          ${topo.removedEndpoints.map((e) => `<li><code>${escapeHtml(e.key)}</code></li>`).join('')}
-        </ul>`);
-    }
-    if (topo.addedHosts?.length || topo.removedHosts?.length) {
-      topoParts.push(`
-        <h4>Hosts</h4>
-        <ul class="atlas-diff-list">
-          ${(topo.addedHosts || []).map((h) => `<li class="added">+ <code>${escapeHtml(h)}</code></li>`).join('')}
-          ${(topo.removedHosts || []).map((h) => `<li class="removed">− <code>${escapeHtml(h)}</code></li>`).join('')}
-        </ul>`);
-    }
-    if (topo.addedEdges?.length || topo.removedEdges?.length) {
-      topoParts.push(`
-        <h4>Hop edges</h4>
-        <ul class="atlas-diff-list">
-          ${(topo.addedEdges || [])
-            .map(
-              (e) =>
-                `<li class="added">+ <code>${escapeHtml(e.from)}</code> → <code>${escapeHtml(e.to)}</code></li>`
-            )
-            .join('')}
-          ${(topo.removedEdges || [])
-            .map(
-              (e) =>
-                `<li class="removed">− <code>${escapeHtml(e.from)}</code> → <code>${escapeHtml(e.to)}</code></li>`
-            )
-            .join('')}
-        </ul>`);
-    }
-    const deltaEntries = Object.entries(topo.countDeltas || {});
-    if (deltaEntries.length) {
-      topoParts.push(`
-        <h4>Counts</h4>
-        <ul class="atlas-diff-list changed">
-          ${deltaEntries
-            .map(
-              ([k, v]) =>
-                `<li><code>${escapeHtml(k)}</code> ${v.before} → ${v.after} <span class="meta">(${v.delta >= 0 ? '+' : ''}${v.delta})</span></li>`
-            )
-            .join('')}
-        </ul>`);
-    }
-    if (topoParts.length) {
-      blocks.push(`<div class="atlas-diff-group atlas-diff-topology"><h3>Topology</h3>${topoParts.join('\n')}</div>`);
-    }
+    const topoHtml = formatTopologyHtml(view.topology);
+    if (topoHtml) blocks.push(topoHtml);
 
     body = blocks.join('\n');
   }
@@ -1850,12 +2038,15 @@ export function renderAtlasChangesPanelHtml(options) {
     ? `<details class="atlas-diff-history"><summary>Recent changes (last ${CHANGELOG_HISTORY_LIMIT})</summary><ol>${historyItems}</ol></details>`
     : '';
 
-  const nav = `
-    <p class="atlas-diff-nav">
-      <a href="/atlas/wanderweird/history.html">Browse run history</a>
-      <span class="sep">·</span>
-      <a href="/atlas/wanderweird/review.html">Request / response review</a>
-    </p>`;
+  const footer = `
+    <div class="atlas-diff-footer">
+      <nav class="atlas-diff-nav" aria-label="Atlas links">
+        <a href="/atlas/wanderweird/history.html">Browse run history</a>
+        <span class="sep">·</span>
+        <a href="/atlas/wanderweird/review.html">Request / response review</a>
+      </nav>
+      ${historyItemsList}
+    </div>`;
 
   return `
 <section class="atlas-diff-panel" id="atlas-run-diff" aria-label="Changes since previous Atlas run">
@@ -1863,8 +2054,7 @@ export function renderAtlasChangesPanelHtml(options) {
     <summary>Changes since ${escapeHtml(fromDate)}${fromLink}</summary>
     <div class="atlas-diff-body">
       ${body}
-      ${nav}
-      ${historyItemsList}
+      ${footer}
     </div>
   </details>
 </section>`;
@@ -1880,34 +2070,135 @@ export const ATLAS_DIFF_PANEL_STYLES = `
     }
     .atlas-diff-panel > details > summary {
       cursor: pointer;
-      padding: 0.55rem 1.5rem;
+      padding: 0.7rem 1.5rem 0.45rem;
       font-weight: 650;
+      font-size: 0.9rem;
       color: hsl(var(--primary));
       list-style: none;
     }
     .atlas-diff-panel > details > summary::-webkit-details-marker { display: none; }
     .atlas-diff-body {
-      padding: 0 1.5rem 0.85rem;
-      max-height: 40vh;
+      padding: 0 1.5rem 1rem;
+      max-width: 52rem;
+      max-height: 48vh;
       overflow: auto;
     }
+    .atlas-diff-headline {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0.15rem 0 0.75rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: hsl(var(--foreground));
+    }
+    .atlas-diff-status {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 999px;
+      flex: 0 0 auto;
+      background: #94a3b8;
+    }
+    .atlas-diff-headline[data-tone="ok"] .atlas-diff-status { background: #16a34a; }
+    .atlas-diff-headline[data-tone="warn"] .atlas-diff-status { background: #d97706; }
+    .atlas-diff-headline[data-tone="issue"] .atlas-diff-status { background: #dc2626; }
+    .atlas-diff-headline[data-tone="neutral"] .atlas-diff-status { background: #94a3b8; }
     .atlas-diff-empty { margin: 0.35rem 0 0; color: hsl(var(--muted-foreground)); }
     .atlas-diff-note {
       margin: 0.35rem 0 0;
       color: #9a3412;
       background: #fff7ed;
       border: 1px solid #fed7aa;
-      border-radius: 4px;
-      padding: 0.35rem 0.5rem;
+      border-radius: 6px;
+      padding: 0.4rem 0.55rem;
       font-size: 0.75rem;
     }
     .atlas-diff-cause {
-      margin-top: 0.2rem;
+      margin-top: 0.35rem;
       color: #9a3412;
       font-size: 0.75rem;
     }
-    .atlas-diff-list.upstream li.upstream-impact { color: #9a3412; }
-    .atlas-diff-list .pill {
+    .atlas-diff-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+    .atlas-diff-card {
+      border: 1px solid hsl(var(--border));
+      border-radius: 8px;
+      background: #fff;
+      padding: 0.65rem 0.75rem 0.7rem;
+    }
+    .atlas-diff-card-upstream {
+      border-color: #fed7aa;
+      background: #fffbeb;
+    }
+    .atlas-diff-card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.35rem 0.5rem;
+      margin-bottom: 0.25rem;
+    }
+    .atlas-diff-method {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: hsl(var(--muted-foreground));
+    }
+    .atlas-diff-endpoint {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      color: hsl(var(--foreground));
+    }
+    .atlas-diff-op {
+      font-weight: 700;
+      font-size: 0.8125rem;
+      color: hsl(var(--foreground));
+    }
+    .atlas-diff-hosts {
+      margin-left: auto;
+      font-size: 0.72rem;
+      color: hsl(var(--muted-foreground));
+    }
+    .atlas-diff-card-summary {
+      margin: 0.15rem 0 0.35rem;
+      font-size: 0.8125rem;
+      line-height: 1.4;
+      color: hsl(var(--foreground));
+    }
+    .atlas-diff-prefix {
+      margin: 0 0 0.25rem;
+      font-size: 0.7rem;
+      color: hsl(var(--muted-foreground));
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .atlas-diff-field-group-row {
+      margin-top: 0.2rem;
+    }
+    .atlas-diff-parent {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: hsl(var(--muted-foreground));
+      margin-right: 0.15rem;
+    }
+    .atlas-diff-parent::after { content: ':'; }
+    .atlas-diff-card-details {
+      margin-top: 0.4rem;
+      font-size: 0.72rem;
+      color: hsl(var(--muted-foreground));
+    }
+    .atlas-diff-card-details summary { cursor: pointer; font-weight: 600; }
+    .atlas-diff-detail-row { margin: 0.2rem 0 0; line-height: 1.4; }
+    .atlas-diff-detail-row code {
+      font-size: 0.68rem;
+      word-break: break-word;
+    }
+    .atlas-diff-list .pill,
+    .atlas-diff-card .pill {
       display: inline-block;
       font-size: 0.65rem;
       text-transform: uppercase;
@@ -1917,9 +2208,8 @@ export const ATLAS_DIFF_PANEL_STYLES = `
       background: #fff7ed;
       border: 1px solid #fed7aa;
       color: #9a3412;
-      margin-right: 0.25rem;
     }
-    .atlas-diff-field-group { margin: 0.2rem 0 0.15rem 0.2rem; }
+    .atlas-diff-field-group { margin: 0.35rem 0 0.1rem; }
     .atlas-diff-field-group summary { cursor: pointer; }
     .atlas-diff-field-list {
       margin: 0.15rem 0 0.25rem;
@@ -1929,45 +2219,56 @@ export const ATLAS_DIFF_PANEL_STYLES = `
       color: hsl(var(--muted-foreground));
     }
     .atlas-diff-group h4 {
-      margin: 0.45rem 0 0.2rem;
+      margin: 0.55rem 0 0.25rem;
       font-size: 0.7rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: hsl(var(--muted-foreground));
       font-weight: 600;
     }
-    .atlas-diff-fields { margin-top: 0.2rem; line-height: 1.5; }
-    .atlas-diff-fields .field-label {
+    .atlas-diff-fields {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      margin-top: 0.15rem;
+      line-height: 1.4;
+      align-items: center;
+    }
+    .atlas-diff-fields .field-label,
+    .atlas-diff-cause .field-label,
+    .atlas-diff-detail-row .field-label {
       display: inline-block;
       min-width: 4.2rem;
       color: hsl(var(--muted-foreground));
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }
+    .atlas-diff-query-note { margin-top: 0.35rem; }
     .field-chip {
       display: inline-block;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.68rem;
-      padding: 0.05rem 0.28rem;
-      margin: 0.05rem 0.15rem 0.05rem 0;
-      border-radius: 3px;
+      font-size: 0.7rem;
+      padding: 0.08rem 0.32rem;
+      border-radius: 4px;
       background: hsl(210 40% 98%);
       border: 1px solid hsl(var(--border));
     }
     .field-chip.added { color: #166534; background: #f0fdf4; border-color: #bbf7d0; }
     .field-chip.removed { color: #991b1b; background: #fef2f2; border-color: #fecaca; }
     .field-chip.type { color: #92400e; background: #fffbeb; border-color: #fde68a; }
-    .atlas-diff-group { margin-top: 0.65rem; }
+    .field-chip.rename { color: #1e40af; background: #eff6ff; border-color: #bfdbfe; }
+    .atlas-diff-group { margin-top: 0.85rem; }
     .atlas-diff-group h3 {
-      margin: 0 0 0.25rem;
-      font-size: 0.75rem;
+      margin: 0 0 0.4rem;
+      font-size: 0.72rem;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
       color: hsl(var(--muted-foreground));
+      font-weight: 700;
     }
     .atlas-diff-list { margin: 0; padding-left: 1.1rem; }
-    .atlas-diff-list li { margin: 0.15rem 0; line-height: 1.35; }
+    .atlas-diff-list li { margin: 0.2rem 0; line-height: 1.4; }
     .atlas-diff-list.added li,
     .atlas-diff-list li.added { color: #166534; }
     .atlas-diff-list.removed li,
@@ -1980,19 +2281,38 @@ export const ATLAS_DIFF_PANEL_STYLES = `
       padding: 0.05rem 0.3rem;
       border-radius: 4px;
     }
-    .atlas-diff-history { margin-top: 0.75rem; }
+    .atlas-diff-minor {
+      margin-top: 0.45rem;
+      font-size: 0.75rem;
+      color: hsl(var(--muted-foreground));
+    }
+    .atlas-diff-minor summary { cursor: pointer; font-weight: 600; }
+    .atlas-diff-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem 1.25rem;
+      margin-top: 1rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid hsl(var(--border));
+    }
+    .atlas-diff-history { margin: 0; }
     .atlas-diff-history summary {
       cursor: pointer;
       font-weight: 600;
       color: hsl(var(--muted-foreground));
+      font-size: 0.75rem;
     }
     .atlas-diff-history ol { margin: 0.35rem 0 0; padding-left: 1.2rem; }
-    .atlas-diff-history li { margin: 0.2rem 0; color: hsl(var(--muted-foreground)); }
-    .atlas-diff-panel a { color: hsl(var(--primary)); }
-    .atlas-diff-nav { margin: 0.65rem 0 0; font-size: 0.75rem; }
-    .atlas-diff-nav .sep { margin: 0 0.35rem; opacity: 0.55; }
+    .atlas-diff-history li { margin: 0.2rem 0; color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
+    .atlas-diff-panel a { color: hsl(var(--primary)); text-decoration: none; }
+    .atlas-diff-panel a:hover { text-decoration: underline; }
+    .atlas-diff-nav { margin: 0; font-size: 0.75rem; }
+    .atlas-diff-nav .sep { margin: 0 0.4rem; opacity: 0.45; }
     @media (max-width: 720px) {
       .atlas-diff-panel > details > summary,
       .atlas-diff-body { padding-left: 1rem; padding-right: 1rem; }
+      .atlas-diff-hosts { margin-left: 0; width: 100%; }
     }
 `;
