@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>WanderWeird Atlas — run history | Mockifyer</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --border: 240 5.9% 90%;
+      --primary: 221.2 83.2% 53.3%;
+      --muted: 240 3.8% 46.1%;
+      --fg: 240 10% 3.9%;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      color: hsl(var(--fg));
+      background: #fff;
+      line-height: 1.45;
+    }
+    header {
+      padding: 0.75rem 1.5rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(210 40% 98%);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 1rem; }
+    header a { color: hsl(var(--primary)); text-decoration: none; font-size: 0.8125rem; font-weight: 650; }
+    header a:hover { text-decoration: underline; }
+    main { padding: 1rem 1.5rem 2rem; max-width: 960px; }
+    .sample-banner {
+      display: none;
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.8125rem;
+      font-weight: 650;
+      margin-bottom: 1rem;
+    }
+    .sample-banner.show { display: block; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: end;
+      margin-bottom: 1rem;
+      padding: 0.75rem;
+      background: hsl(210 40% 98%);
+      border: 1px solid hsl(var(--border));
+      border-radius: 8px;
+    }
+    label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.75rem; color: hsl(var(--muted)); }
+    select { min-width: 14rem; padding: 0.35rem 0.5rem; font-size: 0.8125rem; }
+    button {
+      padding: 0.4rem 0.75rem;
+      font-size: 0.8125rem;
+      font-weight: 650;
+      border-radius: 6px;
+      border: 1px solid hsl(221.2 83.2% 53.3% / 0.35);
+      background: hsl(221.2 83.2% 53.3% / 0.1);
+      color: hsl(221.2 83.2% 35%);
+      cursor: pointer;
+    }
+    .status { font-size: 0.8125rem; color: hsl(var(--muted)); margin: 0 0 0.75rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+    th, td { text-align: left; padding: 0.45rem 0.4rem; border-bottom: 1px solid hsl(var(--border)); vertical-align: top; }
+    th { color: hsl(var(--muted)); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em; }
+    code { font-size: 0.75rem; background: hsl(210 40% 98%); padding: 0.05rem 0.3rem; border-radius: 4px; }
+    .muted { color: hsl(var(--muted)); }
+    .pill {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 650;
+      padding: 0.1rem 0.4rem;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: #166534;
+    }
+    .pill.unchanged { background: #f1f5f9; color: #475569; }
+    #diff-panel {
+      margin-top: 1.25rem;
+      border: 1px solid hsl(var(--border));
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      background: #fff;
+    }
+    #diff-panel h2 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+    .added { color: #166534; }
+    .removed { color: #991b1b; }
+    .changed { color: #92400e; }
+    ul { margin: 0.25rem 0; padding-left: 1.1rem; }
+    @media (max-width: 720px) {
+      header, main { padding-left: 1rem; padding-right: 1rem; }
+      select { min-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>WanderWeird Atlas — run history</h1>
+    <nav>
+      <a href="/atlas/wanderweird/">Latest Atlas</a>
+      ·
+      <a href="/atlas/wanderweird/review.html">Request / response review</a>
+    </nav>
+  </header>
+  <main>
+    <div id="sample-banner" class="sample-banner">SAMPLE DATA — fabricated runs for screenshot / demo only</div>
+    <p class="status" id="status">Loading history index…</p>
+    <div class="toolbar">
+      <label>Compare from
+        <select id="run-a"></select>
+      </label>
+      <label>Compare to
+        <select id="run-b"></select>
+      </label>
+      <button type="button" id="btn-diff">Show snapshot diff</button>
+      <button type="button" id="btn-review">Open review</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Summary</th>
+          <th>Counts</th>
+          <th>Links</th>
+        </tr>
+      </thead>
+      <tbody id="runs-body"></tbody>
+    </table>
+    <section id="diff-panel" hidden>
+      <h2 id="diff-title">Diff</h2>
+      <div id="diff-body"></div>
+    </section>
+  </main>
+  <script src="./atlas-history-app.js"></script>
+</body>
+</html>

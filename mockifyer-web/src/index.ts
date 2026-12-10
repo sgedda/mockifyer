@@ -35,6 +35,7 @@ import {
   getHtmlRoutes,
   resolvePrerenderedHtmlPath,
 } from './lib/seo-html';
+import { createWanderweirdAtlasRemoteMiddleware } from './lib/wanderweird-atlas-remote';
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -98,6 +99,10 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+// WanderWeird Atlas: prefer latest scrubbed package from GitHub Pages (cached),
+// fall back to the committed copy under public/atlas/wanderweird/. Resfeber stays static.
+app.use(createWanderweirdAtlasRemoteMiddleware());
 
 // Server-side 301 redirects
 const REDIRECTS: Record<string, string> = {

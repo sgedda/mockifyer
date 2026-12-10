@@ -168,8 +168,10 @@ export const PAGE_SEO: Record<string, PageSeoConfig> = {
     path: '/tools/mock-data-generator',
   },
   /**
-   * Static Atlas HTML (not an SPA route). Prerender skips /atlas/* and Express
-   * serves frontend/public/atlas/<slug>/index.html. Listed for SEO/sitemap.
+   * Static Atlas HTML (not an SPA route). Prerender skips /atlas/*.
+   * WanderWeird is served from the latest scrubbed GitHub Pages package when
+   * available, with frontend/public/atlas/wanderweird/ as offline fallback.
+   * Listed for SEO/sitemap.
    */
   '/atlas/wanderweird': {
     title: 'WanderWeird Atlas — Live Architecture Map',
