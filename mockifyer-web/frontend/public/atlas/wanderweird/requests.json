@@ -1,0 +1,594 @@
+{
+  "endpoints": [
+    {
+      "host": "127.0.0.1:4200",
+      "key": "GET 127.0.0.1:4200/api/discover",
+      "method": "GET",
+      "path": "/api/discover",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {
+              "destinationKey": "atlantis"
+            }
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "127.0.0.1:4201",
+      "key": "GET 127.0.0.1:4201/me",
+      "method": "GET",
+      "path": "/me",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/passport/u-wanderer",
+      "method": "GET",
+      "path": "/passport/u-wanderer",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "path": "/trips",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {
+              "userId": "u-wanderer"
+            }
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "path": "/discover",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {
+              "destinationKey": "atlantis"
+            }
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "127.0.0.1:4204",
+      "key": "GET 127.0.0.1:4204/navigation",
+      "method": "GET",
+      "path": "/navigation",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "127.0.0.1:4205",
+      "key": "GET 127.0.0.1:4205/navigation",
+      "method": "GET",
+      "path": "/navigation",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "127.0.0.1:4400",
+      "key": "GET 127.0.0.1:4400/umbraco/delivery/api/v2/content",
+      "method": "GET",
+      "path": "/umbraco/delivery/api/v2/content",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {
+              "expand": "properties[$all]",
+              "filter": "contentType:mobileApp",
+              "take": "1"
+            }
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 500
+          }
+        }
+      ]
+    },
+    {
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "path": "/advice",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "api.frankfurter.app",
+      "key": "GET api.frankfurter.app/latest",
+      "method": "GET",
+      "path": "/latest",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {
+              "from": "EUR",
+              "to": "GBP"
+            }
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {
+              "from": "EUR",
+              "to": "BMD"
+            }
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 404
+          }
+        },
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {
+              "from": "EUR",
+              "to": "CHF"
+            }
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "path": "/v1/forecast",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {
+              "current": "temperature_2m,weather_code,wind_speed_10m",
+              "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+              "forecast_days": "3",
+              "latitude": "37.9838",
+              "longitude": "23.7275",
+              "timezone": "auto"
+            }
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {
+              "current": "temperature_2m,weather_code,wind_speed_10m",
+              "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+              "forecast_days": "3",
+              "latitude": "51.5074",
+              "longitude": "-0.1278",
+              "timezone": "auto"
+            }
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {
+              "current": "temperature_2m,weather_code,wind_speed_10m",
+              "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+              "forecast_days": "3",
+              "latitude": "37.9838",
+              "longitude": "23.7275",
+              "timezone": "auto"
+            }
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 503
+          }
+        }
+      ]
+    },
+    {
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "path": "/random",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/bermuda",
+      "method": "GET",
+      "path": "/countries/name/bermuda",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/greece",
+      "method": "GET",
+      "path": "/countries/name/greece",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/iceland",
+      "method": "GET",
+      "path": "/countries/name/iceland",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/portugal",
+      "method": "GET",
+      "path": "/countries/name/portugal",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/switzerland",
+      "method": "GET",
+      "path": "/countries/name/switzerland",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/united kingdom",
+      "method": "GET",
+      "path": "/countries/name/united kingdom",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "127.0.0.1:4200",
+      "key": "POST 127.0.0.1:4200/graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "variants": [
+        {
+          "request": {
+            "body": "query TravelerDashboard($userId: ID!) {\n    travelerDashboard(userId: $userId) {\n      userId\n      headline\n      moodLine\n      tripCount\n      averageChaos\n      hops\n      nextTrip {\n        id\n        title\n        destination\n        chaosScore\n        chaosBand\n        daysUntil\n        packingProgress\n      }\n      trips {\n        id\n        userId\n        title\n        destination\n        destinationKey\n        startDate\n        endDate\n        status\n        vibe\n        notes\n        chaosScore\n        chaosBand\n        stampEarned\n        packingProgress\n        daysUntil\n        packingList { id label packed absurdity }\n        itinerary { day title detail }\n        createdAt\n        updatedAt\n      }\n      featuredStory {\n        id\n        title\n        topics\n        vibeIndex\n      }\n    }\n  }\n\n# Variables\n{\n  \"userId\": \"u-wanderer\"\n}",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "127.0.0.1:4201",
+      "key": "POST 127.0.0.1:4201/login",
+      "method": "POST",
+      "path": "/login",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "host": "127.0.0.1:4206",
+      "key": "POST 127.0.0.1:4206/graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "variants": [
+        {
+          "request": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "body": "query TravelerDashboard($userId: ID!) {\n    travelerDashboard(userId: $userId) {\n      userId\n      headline\n      moodLine\n      tripCount\n      averageChaos\n      hops\n      nextTrip {\n        id\n        title\n        destination\n        chaosScore\n        chaosBand\n        daysUntil\n        packingProgress\n      }\n      trips {\n        id\n        userId\n        title\n        destination\n        destinationKey\n        startDate\n        endDate\n        status\n        vibe\n        notes\n        chaosScore\n        chaosBand\n        stampEarned\n        packingProgress\n        daysUntil\n        packingList { id label packed absurdity }\n        itinerary { day title detail }\n        createdAt\n        updatedAt\n      }\n      featuredStory {\n        id\n        title\n        topics\n        vibeIndex\n      }\n    }\n  }\n\n# Variables\n{\n  \"userId\": \"u-wanderer\"\n}",
+            "bodyTruncated": false,
+            "headers": {},
+            "query": {}
+          },
+          "response": {
+            "body": "body not captured",
+            "bodyTruncated": false,
+            "headers": {},
+            "status": 200
+          }
+        }
+      ]
+    }
+  ],
+  "kind": "exchange",
+  "scrubbed": true,
+  "variantCap": 3,
+  "version": 1
+}

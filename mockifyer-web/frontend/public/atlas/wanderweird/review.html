@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>WanderWeird Atlas — request / response review | Mockifyer</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --border: 240 5.9% 90%;
+      --primary: 221.2 83.2% 53.3%;
+      --muted: 240 3.8% 46.1%;
+      --fg: 240 10% 3.9%;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: hsl(var(--fg));
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding: 0.65rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(210 40% 98%);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 0.95rem; font-family: inherit; }
+    header a { color: hsl(var(--primary)); text-decoration: none; font-size: 0.8125rem; font-weight: 650; }
+    .sample-banner {
+      display: none;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #fef3c7;
+      border-bottom: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 0.4rem 1rem;
+      font-size: 0.8125rem;
+      font-weight: 650;
+    }
+    .sample-banner.show { display: block; }
+    .toolbar {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem 1rem;
+      align-items: center;
+      padding: 0.5rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      font-size: 0.8125rem;
+    }
+    label { display: inline-flex; align-items: center; gap: 0.35rem; color: hsl(var(--muted)); }
+    select { font-size: 0.8125rem; padding: 0.25rem 0.4rem; }
+    .layout { flex: 1; display: grid; grid-template-columns: minmax(220px, 320px) 1fr; min-height: 0; }
+    .sidebar {
+      border-right: 1px solid hsl(var(--border));
+      overflow: auto;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segue UI', Roboto, sans-serif;
+      font-size: 0.8125rem;
+      padding: 0.5rem 0;
+    }
+    .group-title {
+      margin: 0.5rem 0.75rem 0.25rem;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: hsl(var(--muted));
+      font-weight: 700;
+    }
+    .ep {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      padding: 0.4rem 0.75rem;
+      cursor: pointer;
+      font: inherit;
+      border-left: 3px solid transparent;
+    }
+    .ep:hover { background: hsl(210 40% 98%); }
+    .ep.active { background: hsl(221.2 83.2% 53.3% / 0.08); border-left-color: hsl(var(--primary)); }
+    .ep .key { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; word-break: break-all; }
+    .badges { margin-top: 0.2rem; display: flex; flex-wrap: wrap; gap: 0.2rem; }
+    .badge {
+      font-size: 0.65rem;
+      font-weight: 650;
+      padding: 0.05rem 0.35rem;
+      border-radius: 999px;
+      background: #ffedd5;
+      color: #9a3412;
+    }
+    .badge.added { background: #dcfce7; color: #166534; }
+    .badge.removed { background: #fee2e2; color: #991b1b; }
+    details.unchanged-group { margin: 0.35rem 0.5rem; }
+    details.unchanged-group summary { cursor: pointer; color: hsl(var(--muted)); font-size: 0.75rem; }
+    .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .tabs {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      gap: 0.25rem;
+      padding: 0.4rem 0.75rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .tabs button {
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 0.3rem 0.65rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .tabs button.active { background: hsl(221.2 83.2% 53.3% / 0.12); color: hsl(221.2 83.2% 35%); }
+    .diff-view { flex: 1; overflow: auto; padding: 0.5rem 0.75rem 1rem; font-size: 0.75rem; line-height: 1.4; }
+    .line { white-space: pre-wrap; word-break: break-word; padding: 0 0.35rem; border-radius: 2px; }
+    .line.add { background: #dcfce7; }
+    .line.del { background: #fee2e2; }
+    .line.ctx { color: #64748b; }
+    .empty { color: hsl(var(--muted)); padding: 1rem; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    .hint { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 0.75rem; color: hsl(var(--muted)); padding: 0 1rem 0.5rem; }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; grid-template-rows: 40vh 1fr; }
+      .sidebar { border-right: 0; border-bottom: 1px solid hsl(var(--border)); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Request / response review</h1>
+    <nav>
+      <a href="/atlas/wanderweird/">Latest</a>
+      ·
+      <a href="/atlas/wanderweird/history.html">History</a>
+    </nav>
+  </header>
+  <div id="sample-banner" class="sample-banner">SAMPLE DATA — fabricated exchanges for screenshot / demo only</div>
+  <div class="toolbar">
+    <label>Run A <select id="run-a"></select></label>
+    <label>Run B <select id="run-b"></select></label>
+    <label><input type="checkbox" id="shape-only" /> shape only</label>
+    <label><input type="checkbox" id="show-ignored" /> show ignored fields</label>
+    <label><input type="checkbox" id="unified" checked /> unified</label>
+    <span class="hint">j / k · n / p = next/prev change</span>
+  </div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <section class="main">
+      <div class="tabs">
+        <button type="button" class="active" data-tab="request">Request</button>
+        <button type="button" data-tab="response">Response</button>
+      </div>
+      <p class="hint" id="status">Loading…</p>
+      <div class="diff-view" id="diff-view"></div>
+    </section>
+  </div>
+  <script src="./atlas-review-app.js"></script>
+</body>
+</html>
