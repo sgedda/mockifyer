@@ -2,7 +2,7 @@ import * as crypto from 'crypto';
 import { MockData, StoredRequest } from '../types';
 import { mockPassesThroughToRealApi } from '../utils/mock-passthrough';
 import { mockShouldBeIncludedInRequestMatch } from '../utils/mock-replay-mode';
-import { CachedMockData, generateRequestKey, filterIgnoredQueryParams } from '../utils/mock-matcher';
+import { CachedMockData, generateRequestKey, filterIgnoredQueryParams, collectRequestQueryParams } from '../utils/mock-matcher';
 import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './types';
 import { getCurrentScenario, getScratchScenarioTtlSec, isScratchScenario } from '../utils/scenario';
 import {
@@ -303,11 +303,10 @@ export class RedisProvider implements DatabaseProvider {
       const keys = await Promise.all(members.map((h: string) => this.dataKey(h)));
       const values = await redisMget(client, keys);
 
-      // Prepare request query params with filter applied BEFORE conflict check
-      const rawRequestQueryParams = request.queryParams || {};
-      const requestQueryParams = queryBehavior === 'ignore' 
-        ? {} 
-        : filterIgnoredQueryParams(rawRequestQueryParams, options?.ignoreQueryParams);
+      // URL search and queryParams, with the ignore list applied BEFORE the conflict check.
+      const requestQueryParams = queryBehavior === 'ignore'
+        ? {}
+        : filterIgnoredQueryParams(collectRequestQueryParams(request), options?.ignoreQueryParams);
 
       for (let i = 0; i < members.length; i++) {
         const raw = values[i];
@@ -322,11 +321,12 @@ export class RedisProvider implements DatabaseProvider {
               continue;
             }
             
-            // Apply ignoreQueryParams filter BEFORE conflict check
-            const rawMockQueryParams = mockData.request.queryParams || {};
-            const mockQueryParams = queryBehavior === 'ignore' 
-              ? {} 
-              : filterIgnoredQueryParams(rawMockQueryParams, options?.ignoreQueryParams);
+            const mockQueryParams = queryBehavior === 'ignore'
+              ? {}
+              : filterIgnoredQueryParams(
+                  collectRequestQueryParams(mockData.request),
+                  options?.ignoreQueryParams
+                );
             
             // Calculate query param match score
             let matchingParams = 0;

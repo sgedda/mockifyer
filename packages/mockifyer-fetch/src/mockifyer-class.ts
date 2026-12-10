@@ -51,6 +51,7 @@ import {
   shouldApplyMockifyer,
   resolveSimilarMatchQueryBehavior,
   filterIgnoredQueryParams,
+  isGraphQLRequest,
   isScenarioLaunchFromNativeArguments,
   tryGetClientIdFromLaunchArguments,
   MOCKIFYER_LAUNCH_ARGUMENT_CLIENT_ID_KEY,
@@ -715,9 +716,10 @@ export class MockifyerClass {
       return exactMatch;
     }
 
-    // Try similar match if enabled
+    // Try similar match if enabled. GraphQL stays exact-only: a different
+    // document on the same URL must not reuse another operation's body.
     const queryBehavior = resolveSimilarMatchQueryBehavior(this.config.useSimilarMatch);
-    if (queryBehavior) {
+    if (queryBehavior && !isGraphQLRequest(request)) {
       const similarMatches = await this.databaseProvider.findAllForSimilarMatch(request, {
         ignoreQueryParams: this.config.requestMatching?.ignoreQueryParams as Array<string | RegExp> | undefined,
         queryParamsBehavior: queryBehavior,
