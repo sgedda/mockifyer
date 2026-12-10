@@ -282,6 +282,7 @@ jobs:
           path: |
             e2e/gui-videos/individual/*.webm
             e2e/test-results/**/*.webm
+            e2e/test-results/results.json
             !e2e/test-results/dashboard-gui-*/**
           retention-days: 30
           if-no-files-found: warn

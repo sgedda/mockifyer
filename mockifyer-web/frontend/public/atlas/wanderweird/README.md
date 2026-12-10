@@ -40,6 +40,10 @@ Served at `/atlas/wanderweird/` on mockifyer-web. Archived runs:
 6. **mockifyer.dev** fetches latest from Pages (~30 min cache) and archives from
    `raw.githubusercontent.com/.../atlas-history/...` (gunzip + content types). Falls back
    to this committed directory if remote is empty, failed, or unscubbed.
+7. Playwright videos are **not** committed. CI creates a prerelease
+   `atlas-run-<date>-<runId>` with scrubbed webm assets (ffmpeg frame OCR via tesseract;
+   withhold on hit/failure). Archived Atlas pages show a **Test runs** panel with lazy
+   `<video preload=none>`, download links, and approximate traffic↔test links.
 
 Failed or empty e2e runs never replace the last good Pages copy (deploy is skipped or the
 previous `/atlas/wanderweird/` is preserved). No nightly commits of Atlas HTML onto `main`.
