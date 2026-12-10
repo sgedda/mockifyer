@@ -1,12 +1,12 @@
 {
   "counts": {
-    "avgResponseTime": 1449,
-    "edges": 15,
+    "avgResponseTime": 261,
+    "edges": 14,
     "errorRate": 0.12,
     "hosts": 11,
-    "observedEndpoints": 14,
-    "shapedEndpoints": 13,
-    "totalEndpoints": 18,
+    "observedEndpoints": 13,
+    "shapedEndpoints": 11,
+    "totalEndpoints": 17,
     "totalRequests": 34
   },
   "edges": [
@@ -31,14 +31,9 @@
       "to": "GET bored-api.appbrewery.com/random"
     },
     {
-      "count": 4,
+      "count": 5,
       "from": "GET 127.0.0.1:4203/discover",
-      "to": "GET www.apicountries.com/countries/name/greece"
-    },
-    {
-      "count": 1,
-      "from": "GET 127.0.0.1:4203/discover",
-      "to": "GET www.apicountries.com/countries/name/portugal"
+      "to": "GET www.apicountries.com/countries/name/{country}"
     },
     {
       "count": 1,
@@ -94,7 +89,7 @@
       "key": "GET 127.0.0.1:4200/api/discover",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 572,
+      "p50Ms": 513,
       "path": "/api/discover",
       "requestShape": null,
       "responseShape": {
@@ -160,7 +155,7 @@
       "key": "GET 127.0.0.1:4202/passport/u-wanderer",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 19,
+      "p50Ms": 11,
       "path": "/passport/u-wanderer",
       "requestShape": null,
       "responseShape": {
@@ -184,7 +179,7 @@
       "key": "GET 127.0.0.1:4202/trips",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 5,
+      "p50Ms": 3,
       "path": "/trips",
       "requestShape": null,
       "responseShape": {
@@ -224,7 +219,7 @@
       "key": "GET 127.0.0.1:4203/discover",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 455,
+      "p50Ms": 454,
       "path": "/discover",
       "requestShape": null,
       "responseShape": {
@@ -290,7 +285,7 @@
       "key": "GET 127.0.0.1:4204/navigation",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 33,
+      "p50Ms": 31,
       "path": "/navigation",
       "requestShape": null,
       "responseShape": {
@@ -310,7 +305,7 @@
       "key": "GET 127.0.0.1:4205/navigation",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 529,
+      "p50Ms": 542,
       "path": "/navigation",
       "requestShape": null,
       "responseShape": {
@@ -330,7 +325,7 @@
       "key": "GET 127.0.0.1:4400/umbraco/delivery/api/v2/content",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 2,
+      "p50Ms": 3,
       "path": "/umbraco/delivery/api/v2/content",
       "requestShape": null,
       "responseShape": null,
@@ -345,7 +340,7 @@
       "key": "GET api.adviceslip.com/advice",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 424,
+      "p50Ms": 425,
       "path": "/advice",
       "requestShape": null,
       "responseShape": {
@@ -369,40 +364,10 @@
       "p50Ms": 1,
       "path": "/v1/forecast",
       "requestShape": null,
-      "responseShape": {
-        "fields": {
-          "current.interval": "number",
-          "current.temperature_2m": "number",
-          "current.time": "string",
-          "current.weather_code": "number",
-          "current.wind_speed_10m": "number",
-          "current_units.interval": "string",
-          "current_units.temperature_2m": "string",
-          "current_units.time": "string",
-          "current_units.weather_code": "string",
-          "current_units.wind_speed_10m": "string",
-          "daily.precipitation_probability_max[]": "number",
-          "daily.temperature_2m_max[]": "number",
-          "daily.temperature_2m_min[]": "number",
-          "daily.time[]": "string",
-          "daily_units.precipitation_probability_max": "string",
-          "daily_units.temperature_2m_max": "string",
-          "daily_units.temperature_2m_min": "string",
-          "daily_units.time": "string",
-          "elevation": "number",
-          "generationtime_ms": "number",
-          "latitude": "number",
-          "longitude": "number",
-          "timezone": "string",
-          "timezone_abbreviation": "string",
-          "utc_offset_seconds": "number"
-        },
-        "hash": "5cb97a89441281a5"
-      },
+      "responseShape": null,
       "statusMix": {
         "200": 2,
-        "500": 1,
-        "503": 2
+        "503": 3
       }
     },
     {
@@ -412,7 +377,7 @@
       "key": "GET bored-api.appbrewery.com/random",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 138,
+      "p50Ms": 134,
       "path": "/random",
       "requestShape": null,
       "responseShape": {
@@ -434,14 +399,14 @@
       }
     },
     {
-      "callCount": 4,
+      "callCount": 5,
       "graphql": null,
       "host": "www.apicountries.com",
-      "key": "GET www.apicountries.com/countries/name/greece",
+      "key": "GET www.apicountries.com/countries/name/{country}",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 268,
-      "path": "/countries/name/greece",
+      "p50Ms": 271,
+      "path": "/countries/name/{country}",
       "requestShape": null,
       "responseShape": {
         "fields": {
@@ -479,56 +444,7 @@
         "hash": "80a3d096d62f950d"
       },
       "statusMix": {
-        "200": 4
-      }
-    },
-    {
-      "callCount": 1,
-      "graphql": null,
-      "host": "www.apicountries.com",
-      "key": "GET www.apicountries.com/countries/name/portugal",
-      "method": "GET",
-      "operationName": null,
-      "p50Ms": 328,
-      "path": "/countries/name/portugal",
-      "requestShape": null,
-      "responseShape": {
-        "fields": {
-          "[].alpha2Code": "string",
-          "[].alpha3Code": "string",
-          "[].area": "number",
-          "[].borders[]": "string",
-          "[].callingCodes[]": "string",
-          "[].capital": "string",
-          "[].cioc": "string",
-          "[].currencies[].code": "string",
-          "[].currencies[].name": "string",
-          "[].currencies[].symbol": "string",
-          "[].demonym": "string",
-          "[].flag": "string",
-          "[].flags.png": "string",
-          "[].flags.svg": "string",
-          "[].gini": "number",
-          "[].independent": "boolean",
-          "[].languages[].iso639_1": "string",
-          "[].languages[].iso639_2": "string",
-          "[].languages[].name": "string",
-          "[].languages[].nativeName": "string",
-          "[].latlng[]": "number",
-          "[].name": "string",
-          "[].nativeName": "string",
-          "[].numericCode": "string",
-          "[].population": "number",
-          "[].populationDensity": "number",
-          "[].region": "string",
-          "[].subregion": "string",
-          "[].timezones[]": "string",
-          "[].topLevelDomain[]": "string"
-        },
-        "hash": "80a3d096d62f950d"
-      },
-      "statusMix": {
-        "200": 1
+        "200": 5
       }
     },
     {
@@ -584,7 +500,7 @@
       "key": "POST 127.0.0.1:4200/graphql#TravelerDashboard",
       "method": "POST",
       "operationName": "TravelerDashboard",
-      "p50Ms": 10505,
+      "p50Ms": 579,
       "path": "/graphql",
       "requestShape": null,
       "responseShape": {
@@ -690,7 +606,7 @@
       "key": "POST 127.0.0.1:4206/graphql#TravelerDashboard",
       "method": "POST",
       "operationName": "TravelerDashboard",
-      "p50Ms": 10489,
+      "p50Ms": 569,
       "path": "/graphql",
       "requestShape": null,
       "responseShape": {
@@ -758,12 +674,12 @@
     "www.apicountries.com"
   ],
   "overview": {
-    "avgResponseTime": 1449,
+    "avgResponseTime": 261,
     "codeOnlyEndpoints": 3,
     "errorRate": 0.12,
-    "observedEndpoints": 14,
-    "summary": "Application with 18 endpoints across 13 hosts",
-    "totalEndpoints": 18,
+    "observedEndpoints": 13,
+    "summary": "Application with 17 endpoints across 13 hosts",
+    "totalEndpoints": 17,
     "totalRequests": 34,
     "unresolvedEndpoints": 1
   },
