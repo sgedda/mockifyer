@@ -28,6 +28,16 @@ const StartPageMockGenerator = lazy(() => import('@/components/StartPageMockGene
 const STACKBLITZ_QUICKSTART_URL =
   'https://stackblitz.com/github/sgedda/mockifyer/tree/main/examples/stackblitz-quickstart'
 
+const ATLAS_IN_5_MINUTES_URL =
+  'https://github.com/sgedda/mockifyer/blob/main/docs/ATLAS_IN_5_MINUTES.md'
+
+const ATLAS_PLAYWRIGHT_REPORTER = `reporter: [['list'], ['@sgedda/mockifyer-core/playwright']]`
+
+const ATLAS_HAR_CLI = `npx -p @sgedda/mockifyer-core mockifyer-atlas-har \\
+  --har ./my.har \\
+  --atlas-dir ./atlas-out \\
+  --title "My App"`
+
 const NODE_SETUP = `import { setupMockifyer } from '@sgedda/mockifyer-axios';
 
 setupMockifyer({
@@ -484,6 +494,58 @@ export default function Introduction() {
               className="w-full h-auto"
             />
           </a>
+        </div>
+
+        <div className="mt-12" aria-labelledby="atlas-how-to-heading">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
+            <h3 id="atlas-how-to-heading" className="text-xl font-semibold tracking-tight">
+              How to use it
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Requires the next mockifyer-core release
+            </p>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+              <div className="text-xs font-semibold text-primary">
+                Already have Playwright tests? Add one line
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Add this in <code className="bg-muted px-1 rounded">playwright.config.ts</code>. Run
+                your tests with the app going through Mockifyer — Atlas HTML is generated after the
+                run. Optional:{' '}
+                <code className="bg-muted px-1 rounded">mockifyer.atlas.config.js</code>.
+              </p>
+              <CodeBlock language="typescript" code={ATLAS_PLAYWRIGHT_REPORTER} small />
+            </div>
+
+            <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+              <div className="text-xs font-semibold text-primary">
+                No tests yet? Try it from a HAR
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Export a HAR from the DevTools Network tab, then run the CLI. By default only
+                fetch/XHR/API calls are kept — pass{' '}
+                <code className="bg-muted px-1 rounded">--include-all</code> for everything.
+              </p>
+              <CodeBlock language="bash" code={ATLAS_HAR_CLI} small />
+            </div>
+          </div>
+
+          <p className="mt-4 text-sm text-muted-foreground">
+            Details:{' '}
+            <a
+              href={ATLAS_IN_5_MINUTES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline font-medium inline-flex items-center gap-1"
+            >
+              Atlas in 5 minutes
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+            . Test-to-request links in Atlas are approximate.
+          </p>
         </div>
       </section>
 
