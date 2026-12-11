@@ -1,7 +1,7 @@
 import { MockData, StoredRequest, ENV_VARS } from '../types';
 import { mockPassesThroughToRealApi } from '../utils/mock-passthrough';
 import { mockShouldBeIncludedInRequestMatch } from '../utils/mock-replay-mode';
-import { CachedMockData, generateRequestKey, filterIgnoredQueryParams } from '../utils/mock-matcher';
+import { CachedMockData, generateRequestKey, filterIgnoredQueryParams, collectRequestQueryParams } from '../utils/mock-matcher';
 import { shouldExcludeUrl } from '../utils/url-exclusion';
 import { DatabaseProvider, DatabaseProviderConfig, SaveMockOptions } from './types';
 import { logger } from '../utils/logger';
@@ -1063,11 +1063,10 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
     
     const results: CachedMockData[] = [];
     
-    // Apply ignoreQueryParams filter BEFORE conflict check
-    const rawRequestQueryParams = request.queryParams || {};
-    const requestQueryParams = queryBehavior === 'ignore' 
-      ? {} 
-      : filterIgnoredQueryParams(rawRequestQueryParams, options?.ignoreQueryParams);
+    // URL search and queryParams, with the ignore list applied BEFORE the conflict check.
+    const requestQueryParams = queryBehavior === 'ignore'
+      ? {}
+      : filterIgnoredQueryParams(collectRequestQueryParams(request), options?.ignoreQueryParams);
 
     for (const file of index.filesForPathMethod(request)) {
       try {
@@ -1082,11 +1081,12 @@ export class ExpoFileSystemProvider implements DatabaseProvider {
           filename: file,
           scenarioPath,
         })) {
-          // Apply ignoreQueryParams filter BEFORE conflict check
-          const rawMockQueryParams = mockData.request.queryParams || {};
-          const mockQueryParams = queryBehavior === 'ignore' 
-            ? {} 
-            : filterIgnoredQueryParams(rawMockQueryParams, options?.ignoreQueryParams);
+          const mockQueryParams = queryBehavior === 'ignore'
+            ? {}
+            : filterIgnoredQueryParams(
+                collectRequestQueryParams(mockData.request),
+                options?.ignoreQueryParams
+              );
           
           // Calculate query param match score
           let matchingParams = 0;

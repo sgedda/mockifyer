@@ -171,6 +171,44 @@ export function filterIgnoredQueryParams(
 }
 
 /**
+ * Query params for similar-match conflict checks.
+ * Merges the URL search string with `request.queryParams` (the object wins).
+ * Dashboard recordings and hand-written fixtures often leave `queryParams` empty
+ * and keep the query on `request.url`. Ignoring that string treats every value as
+ * a match and can replay a different resource.
+ */
+export function collectRequestQueryParams(
+  request: Pick<StoredRequest, 'url' | 'queryParams'> | undefined
+): Record<string, string> {
+  const merged: Record<string, string> = {};
+  const rawUrl = request?.url || '';
+  if (rawUrl.includes('?')) {
+    let search = '';
+    try {
+      search = new URL(rawUrl).search;
+    } catch {
+      const queryAndHash = rawUrl.slice(rawUrl.indexOf('?') + 1);
+      const hashIndex = queryAndHash.indexOf('#');
+      search = hashIndex === -1 ? queryAndHash : queryAndHash.slice(0, hashIndex);
+    }
+    if (search) {
+      const urlParams = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+      for (const [key, value] of urlParams.entries()) {
+        merged[key] = value;
+      }
+    }
+  }
+  if (request?.queryParams) {
+    for (const [key, value] of Object.entries(request.queryParams)) {
+      if (value !== undefined && value !== null) {
+        merged[key] = String(value);
+      }
+    }
+  }
+  return merged;
+}
+
+/**
  * Generates a unique key for a request based on method, URL, query parameters, and body data
  */
 export function generateRequestKey(
