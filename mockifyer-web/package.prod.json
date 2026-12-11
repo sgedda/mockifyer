@@ -9,8 +9,9 @@
   },
   "scripts": {
     "preinstall": "rm -f package-lock.json package-lock.prod.json || true",
-    "build": "npm run build:frontend && npm run build:seo && npm run build:backend",
+    "build": "npm run build:frontend && npm run sync:atlas:pages && npm run build:seo && npm run build:backend",
     "build:frontend": "if [ -f spa-railway-upload.tar.gz ]; then mkdir -p public && tar -xzf spa-railway-upload.tar.gz -C public && echo 'Extracted prebuilt frontend from spa-railway-upload.tar.gz'; elif [ -f frontend-public.tar.gz ]; then mkdir -p public && tar -xzf frontend-public.tar.gz -C public && echo 'Extracted prebuilt frontend from frontend-public.tar.gz'; elif [ -f public/index.html ] && [ -d public/assets ]; then echo 'Using prebuilt frontend in public/'; else cd frontend && npm install --legacy-peer-deps --no-audit --no-fund && npm run build; fi",
+    "sync:atlas:pages": "node scripts/sync-wanderweird-atlas-from-pages.mjs --out public/atlas/wanderweird",
     "build:seo": "npm run prerender && npm run generate:sitemap && npm run verify:prerender",
     "prerender": "tsx scripts/prerender-static.ts",
     "generate:sitemap": "tsx scripts/generate-sitemap.ts",

@@ -75,6 +75,14 @@ Railway offers a free tier with automatic deployments from GitHub.
    - Or trigger manually from the Railway dashboard
    - Mock data will persist in the volume across deployments
 
+### WanderWeird Atlas on mockifyer.dev
+
+`/atlas/wanderweird/` is **not** a static-only copy of `frontend/public/atlas/wanderweird`.
+
+1. **Build time (Nixpacks):** `scripts/sync-wanderweird-atlas-from-pages.mjs` pulls the latest scrubbed package from GitHub Pages into `public/atlas/wanderweird/` so the image fallback matches Pages even before runtime refresh.
+2. **Runtime:** `createWanderweirdAtlasRemoteMiddleware` refreshes from Pages into an in-memory cache (`NODE_ENV=production` or Railway env). History / archived runs load from the `atlas-history` branch (raw.githubusercontent.com, with jsDelivr CDN fallback).
+3. **Diagnostics:** responses include `X-Wanderweird-Atlas-Source` (`remote` | `fallback` | `history-remote`) and `X-Wanderweird-Atlas-Synced-At`.
+
 ### Railway Auto-Deploy
 
 Railway automatically deploys when you push to the main branch. No GitHub Actions needed!

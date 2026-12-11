@@ -3,7 +3,8 @@
  * with an in-memory cache and filesystem fallback to the committed copy.
  *
  * Archived runs and the history index come from the orphan `atlas-history`
- * branch (raw.githubusercontent.com), gunzipping `.gz` objects on the fly.
+ * branch (raw.githubusercontent.com, with jsDelivr CDN fallback), gunzipping
+ * `.gz` objects on the fly.
  *
  * Why raw git instead of publishing every run on Pages?
  * - Pages stays a thin "latest" package (~1 MB) for fast deploy-pages.
@@ -11,10 +12,15 @@
  *   atlas-history where `git log -p` / compare work.
  * - mockifyer.dev already uses fetch+cache; Express sets content types.
  *
+ * Railway also syncs Pages → public/atlas/wanderweird at image build time
+ * (see scripts/sync-wanderweird-atlas-from-pages.mjs) so cold starts still
+ * serve a fresh fallback when runtime refresh fails.
+ *
  * Pages URL (latest):
  *   https://sgedda.github.io/mockifyer/atlas/wanderweird/
  * History branch (archives):
  *   https://raw.githubusercontent.com/sgedda/mockifyer/atlas-history/wanderweird/
+ *   https://cdn.jsdelivr.net/gh/sgedda/mockifyer@atlas-history/wanderweird/
  */
 
 import fs from 'fs';
@@ -23,10 +29,14 @@ import zlib from 'zlib';
 import type { NextFunction, Request, Response } from 'express';
 
 const DEFAULT_REMOTE_BASE = 'https://sgedda.github.io/mockifyer/atlas/wanderweird';
-const DEFAULT_HISTORY_BASE =
-  'https://raw.githubusercontent.com/sgedda/mockifyer/atlas-history/wanderweird';
+const DEFAULT_HISTORY_BASES = [
+  'https://raw.githubusercontent.com/sgedda/mockifyer/atlas-history/wanderweird',
+  'https://cdn.jsdelivr.net/gh/sgedda/mockifyer@atlas-history/wanderweird',
+] as const;
 const CACHE_TTL_MS = 30 * 60 * 1000; // ~30 minutes — within the "about an hour" SLA
-const FETCH_TIMEOUT_MS = 12_000;
+const FETCH_TIMEOUT_MS = 25_000;
+/** Wait briefly on first request so a successful refresh beats the stale disk fallback. */
+const FIRST_REQUEST_REFRESH_WAIT_MS = 8_000;
 const WRAPPER_MARKER = 'atlas-origin-banner';
 
 /** Files fetched from Pages when refreshing the latest package cache. */
@@ -81,6 +91,18 @@ function contentTypeFor(fileName: string): string {
   return CONTENT_TYPES[path.extname(fileName).toLowerCase()] || 'application/octet-stream';
 }
 
+/** Railway / production hosts should pull from Pages even if NODE_ENV is mis-set. */
+export function isWanderweirdAtlasHostedRuntime(
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
+  return (
+    env.NODE_ENV === 'production' ||
+    env.WANDERWEIRD_ATLAS_REMOTE === '1' ||
+    Boolean(env.RAILWAY_ENVIRONMENT?.trim()) ||
+    Boolean(env.RAILWAY_SERVICE_ID?.trim())
+  );
+}
+
 /**
  * Resolve remote base URL. Empty / "off" / "false" disables remote fetch
  * (tests and local default to committed fallback unless explicitly enabled).
@@ -95,27 +117,32 @@ export function resolveWanderweirdAtlasRemoteBase(
   if (explicit) {
     return explicit.replace(/\/$/, '');
   }
-  // Production Railway (and similar) should pull from Pages; local/test stay on disk.
-  if (env.NODE_ENV === 'production' || env.WANDERWEIRD_ATLAS_REMOTE === '1') {
+  if (isWanderweirdAtlasHostedRuntime(env)) {
     return DEFAULT_REMOTE_BASE;
   }
   return null;
 }
 
+export function resolveWanderweirdAtlasHistoryBases(
+  env: NodeJS.ProcessEnv = process.env
+): string[] {
+  const explicit = env.WANDERWEIRD_ATLAS_HISTORY_URL?.trim();
+  if (explicit === '' || explicit === 'off' || explicit === 'false') {
+    return [];
+  }
+  if (explicit) {
+    return [explicit.replace(/\/$/, '')];
+  }
+  if (isWanderweirdAtlasHostedRuntime(env)) {
+    return [...DEFAULT_HISTORY_BASES];
+  }
+  return [];
+}
+
 export function resolveWanderweirdAtlasHistoryBase(
   env: NodeJS.ProcessEnv = process.env
 ): string | null {
-  const explicit = env.WANDERWEIRD_ATLAS_HISTORY_URL?.trim();
-  if (explicit === '' || explicit === 'off' || explicit === 'false') {
-    return null;
-  }
-  if (explicit) {
-    return explicit.replace(/\/$/, '');
-  }
-  if (env.NODE_ENV === 'production' || env.WANDERWEIRD_ATLAS_REMOTE === '1') {
-    return DEFAULT_HISTORY_BASE;
-  }
-  return null;
+  return resolveWanderweirdAtlasHistoryBases(env)[0] ?? null;
 }
 
 export function getFallbackDir(env: NodeJS.ProcessEnv = process.env): string {
@@ -146,7 +173,7 @@ function assertUsablePackage(files: Map<string, CachedFile>): string | null {
     throw new Error('Remote package missing provenance wrapper marker');
   }
   if (!/"totalRequests"\s*:\s*[1-9]/.test(atlas) && !/"observedEndpoints"\s*:\s*[1-9]/.test(atlas)) {
-    throw new Error('Remote package has zero observed traffic — refusing to replace cache');
+    throw new Error('Remote package has zero observed traffic - refusing to replace cache');
   }
   if (!files.has('bodies-search.json')) {
     throw new Error('Remote package missing bodies-search.json');
@@ -201,10 +228,11 @@ function loadFallbackFiles(fallbackDir: string): AtlasCache {
 
 async function fetchRemoteBytes(
   url: string,
-  fetchImpl: typeof fetch
+  fetchImpl: typeof fetch,
+  timeoutMs: number = FETCH_TIMEOUT_MS
 ): Promise<Buffer | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetchImpl(url, {
       signal: controller.signal,
@@ -235,22 +263,34 @@ async function fetchRemoteFile(
 
 /**
  * Try logical name, then `.gz` sibling (history branch stores large files gzipped).
+ * Accepts one base or several (raw GitHub then jsDelivr).
  */
 export async function fetchHistoryLogicalFile(
-  historyBase: string,
+  historyBase: string | string[],
   relativePath: string,
   fetchImpl: typeof fetch
 ): Promise<CachedFile | null> {
-  const plain = await fetchRemoteBytes(`${historyBase}/${relativePath}`, fetchImpl);
-  if (plain) {
-    return { body: plain, contentType: contentTypeFor(relativePath) };
+  const bases = Array.isArray(historyBase) ? historyBase : [historyBase];
+  let lastError: Error | null = null;
+  for (const base of bases) {
+    if (!base) continue;
+    try {
+      const plain = await fetchRemoteBytes(`${base}/${relativePath}`, fetchImpl);
+      if (plain) {
+        return { body: plain, contentType: contentTypeFor(relativePath) };
+      }
+      const gz = await fetchRemoteBytes(`${base}/${relativePath}.gz`, fetchImpl);
+      if (!gz) continue;
+      return {
+        body: zlib.gunzipSync(gz),
+        contentType: contentTypeFor(relativePath),
+      };
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+    }
   }
-  const gz = await fetchRemoteBytes(`${historyBase}/${relativePath}.gz`, fetchImpl);
-  if (!gz) return null;
-  return {
-    body: zlib.gunzipSync(gz),
-    contentType: contentTypeFor(relativePath),
-  };
+  if (lastError) throw lastError;
+  return null;
 }
 
 /**
@@ -277,6 +317,8 @@ export function readHistoryLogicalFileFromDisk(
 export interface WanderweirdAtlasRemoteOptions {
   remoteBase?: string | null;
   historyBase?: string | null;
+  /** Prefer over historyBase when set (raw + CDN). */
+  historyBases?: string[] | null;
   /** Local atlas-history/wanderweird checkout for tests / offline. */
   historyDir?: string | null;
   fallbackDir?: string;
@@ -284,6 +326,8 @@ export interface WanderweirdAtlasRemoteOptions {
   fetchImpl?: typeof fetch;
   /** Injected clock for tests. */
   now?: () => number;
+  /** Override first-request refresh wait (ms). */
+  firstRequestRefreshWaitMs?: number;
 }
 
 /**
@@ -297,15 +341,21 @@ export function createWanderweirdAtlasRemoteMiddleware(
     options.remoteBase === undefined
       ? resolveWanderweirdAtlasRemoteBase()
       : options.remoteBase;
-  const historyBase =
-    options.historyBase === undefined
-      ? resolveWanderweirdAtlasHistoryBase()
-      : options.historyBase;
+  const historyBases =
+    options.historyBases !== undefined
+      ? options.historyBases ?? []
+      : options.historyBase !== undefined
+        ? options.historyBase
+          ? [options.historyBase]
+          : []
+        : resolveWanderweirdAtlasHistoryBases();
   const historyDir = options.historyDir ?? null;
   const fallbackDir = options.fallbackDir ?? getFallbackDir();
   const cacheTtlMs = options.cacheTtlMs ?? CACHE_TTL_MS;
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? Date.now;
+  const firstRequestRefreshWaitMs =
+    options.firstRequestRefreshWaitMs ?? FIRST_REQUEST_REFRESH_WAIT_MS;
 
   let cache: AtlasCache;
   try {
@@ -323,13 +373,19 @@ export function createWanderweirdAtlasRemoteMiddleware(
     };
   }
   let refreshPromise: Promise<void> | null = null;
+  let lastRefreshError: string | null = null;
   const historyCache = new Map<string, HistoryFileCache>();
 
   async function refreshFromRemote(): Promise<void> {
     if (!remoteBase) return;
+    const entries = await Promise.all(
+      REMOTE_FILES.map(async (name) => {
+        const file = await fetchRemoteFile(remoteBase, name, fetchImpl);
+        return [name, file] as const;
+      })
+    );
     const files = new Map<string, CachedFile>();
-    for (const name of REMOTE_FILES) {
-      const file = await fetchRemoteFile(remoteBase, name, fetchImpl);
+    for (const [name, file] of entries) {
       if (file) files.set(name, file);
     }
     // Optional assets — fill from fallback if remote omitted them.
@@ -357,6 +413,7 @@ export function createWanderweirdAtlasRemoteMiddleware(
       fetchedAt: now(),
       source: 'remote',
     };
+    lastRefreshError = null;
   }
 
   function scheduleRefresh(): void {
@@ -366,6 +423,7 @@ export function createWanderweirdAtlasRemoteMiddleware(
     refreshPromise = refreshFromRemote()
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
+        lastRefreshError = message.slice(0, 240);
         console.warn(`[wanderweird-atlas] remote refresh failed; keeping ${cache.source}: ${message}`);
         // Bump fetchedAt so we do not hammer a broken remote every request.
         cache = { ...cache, fetchedAt: now() };
@@ -373,6 +431,18 @@ export function createWanderweirdAtlasRemoteMiddleware(
       .finally(() => {
         refreshPromise = null;
       });
+  }
+
+  async function awaitInitialRefreshIfNeeded(): Promise<void> {
+    if (!remoteBase || cache.source === 'remote') return;
+    scheduleRefresh();
+    if (!refreshPromise) return;
+    await Promise.race([
+      refreshPromise,
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, firstRequestRefreshWaitMs);
+      }),
+    ]);
   }
 
   async function loadHistoryFile(relativePath: string): Promise<CachedFile | null> {
@@ -383,13 +453,25 @@ export function createWanderweirdAtlasRemoteMiddleware(
     let file: CachedFile | null = null;
     if (historyDir) {
       file = readHistoryLogicalFileFromDisk(historyDir, relativePath);
-    } else if (historyBase) {
-      file = await fetchHistoryLogicalFile(historyBase, relativePath, fetchImpl);
+    } else if (historyBases.length > 0) {
+      file = await fetchHistoryLogicalFile(historyBases, relativePath, fetchImpl);
     }
     if (file) {
       historyCache.set(relativePath, { ...file, fetchedAt: now() });
     }
     return file;
+  }
+
+  function applyLatestHeaders(res: Response): void {
+    res.setHeader('X-Wanderweird-Atlas-Source', cache.source);
+    if (cache.syncedAt) {
+      res.setHeader('X-Wanderweird-Atlas-Synced-At', cache.syncedAt);
+    }
+    if (lastRefreshError && cache.source === 'fallback') {
+      // HTTP headers must be ASCII — strip fancy punctuation from error text.
+      const safe = lastRefreshError.replace(/[^\x20-\x7E]/g, ' ').slice(0, 200);
+      res.setHeader('X-Wanderweird-Atlas-Refresh-Error', safe);
+    }
   }
 
   // Kick an initial refresh in production without blocking listen().
@@ -430,7 +512,10 @@ export function createWanderweirdAtlasRemoteMiddleware(
           }
           res.setHeader('Content-Type', file.contentType);
           res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-          res.setHeader('X-Wanderweird-Atlas-Source', historyDir ? 'history-disk' : 'history-remote');
+          res.setHeader(
+            'X-Wanderweird-Atlas-Source',
+            historyDir ? 'history-disk' : 'history-remote'
+          );
           if (req.method === 'HEAD') {
             res.status(200).end();
             return;
@@ -462,7 +547,10 @@ export function createWanderweirdAtlasRemoteMiddleware(
           }
           res.setHeader('Content-Type', file.contentType);
           res.setHeader('Cache-Control', 'public, max-age=300');
-          res.setHeader('X-Wanderweird-Atlas-Source', historyDir ? 'history-disk' : 'history-remote');
+          res.setHeader(
+            'X-Wanderweird-Atlas-Source',
+            historyDir ? 'history-disk' : 'history-remote'
+          );
           if (req.method === 'HEAD') {
             res.status(200).end();
             return;
@@ -483,22 +571,26 @@ export function createWanderweirdAtlasRemoteMiddleware(
     }
 
     const fileName = rel;
-    const cached = cache.files.get(fileName);
-    if (!cached) {
-      // Fall through to express.static / 404 for unexpected names.
-      return next();
-    }
-
-    res.setHeader('Content-Type', cached.contentType);
-    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-    res.setHeader('X-Wanderweird-Atlas-Source', cache.source);
-    if (cache.syncedAt) {
-      res.setHeader('X-Wanderweird-Atlas-Synced-At', cache.syncedAt);
-    }
-    if (req.method === 'HEAD') {
-      return res.status(200).end();
-    }
-    return res.status(200).send(cached.body);
+    void (async () => {
+      try {
+        await awaitInitialRefreshIfNeeded();
+        const cached = cache.files.get(fileName);
+        if (!cached) {
+          next();
+          return;
+        }
+        res.setHeader('Content-Type', cached.contentType);
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        applyLatestHeaders(res);
+        if (req.method === 'HEAD') {
+          res.status(200).end();
+          return;
+        }
+        res.status(200).send(cached.body);
+      } catch (err) {
+        next(err);
+      }
+    })();
   };
 }
 
