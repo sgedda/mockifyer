@@ -16,6 +16,7 @@
     "generate:sitemap": "tsx scripts/generate-sitemap.ts",
     "verify:prerender": "tsx scripts/verify-prerender.ts",
     "sync:atlas": "node scripts/sync-wanderweird-atlas.mjs",
+    "sync:atlas:pages": "node scripts/sync-wanderweird-atlas-from-pages.mjs --out public/atlas/wanderweird",
     "build:backend": "tsc",
     "start": "node dist/index.js",
     "test:fetch": "MOCKIFYER_MODE=on MOCKIFYER_RECORD=true npx ts-node src/fetch-auto-mock.ts",

@@ -100,8 +100,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// WanderWeird Atlas: prefer latest scrubbed package from GitHub Pages (cached),
-// fall back to the committed copy under public/atlas/wanderweird/. Resfeber stays static.
+// WanderWeird Atlas: prefer latest scrubbed package from GitHub Pages (cached).
+// Railway nixpacks also syncs Pages → public/atlas/wanderweird at build time so
+// cold starts do not ship the stale committed Nov copy when runtime refresh fails.
+// Archives come from atlas-history (raw GitHub + jsDelivr). Resfeber stays static.
 app.use(createWanderweirdAtlasRemoteMiddleware());
 
 // Server-side 301 redirects

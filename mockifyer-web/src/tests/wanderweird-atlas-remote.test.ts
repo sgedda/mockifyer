@@ -8,7 +8,9 @@ import express from 'express';
 import request from 'supertest';
 import {
   createWanderweirdAtlasRemoteMiddleware,
+  isWanderweirdAtlasHostedRuntime,
   resolveWanderweirdAtlasHistoryBase,
+  resolveWanderweirdAtlasHistoryBases,
   resolveWanderweirdAtlasRemoteBase,
   validateWanderweirdAtlasPackageForTests,
 } from '../lib/wanderweird-atlas-remote';
@@ -35,6 +37,16 @@ describe('resolveWanderweirdAtlasRemoteBase', () => {
     expect(resolveWanderweirdAtlasRemoteBase({ NODE_ENV: 'production' })).toBe(
       'https://sgedda.github.io/mockifyer/atlas/wanderweird'
     );
+  });
+
+  it('enables Pages on Railway even when NODE_ENV is not production', () => {
+    expect(isWanderweirdAtlasHostedRuntime({ RAILWAY_ENVIRONMENT: 'production' })).toBe(true);
+    expect(
+      resolveWanderweirdAtlasRemoteBase({
+        NODE_ENV: 'development',
+        RAILWAY_ENVIRONMENT: 'production',
+      })
+    ).toBe('https://sgedda.github.io/mockifyer/atlas/wanderweird');
   });
 });
 
@@ -226,6 +238,12 @@ describe('resolveWanderweirdAtlasHistoryBase', () => {
     );
     expect(resolveWanderweirdAtlasHistoryBase({ WANDERWEIRD_ATLAS_HISTORY_URL: 'off' })).toBeNull();
   });
+
+  it('includes jsDelivr CDN as a secondary history base', () => {
+    const bases = resolveWanderweirdAtlasHistoryBases({ NODE_ENV: 'production' });
+    expect(bases[0]).toMatch(/raw\.githubusercontent\.com.*atlas-history\/wanderweird$/);
+    expect(bases[1]).toMatch(/cdn\.jsdelivr\.net\/gh\/sgedda\/mockifyer@atlas-history\/wanderweird$/);
+  });
 });
 
 describe('createWanderweirdAtlasRemoteMiddleware resilience', () => {
@@ -245,5 +263,42 @@ describe('createWanderweirdAtlasRemoteMiddleware resilience', () => {
     const health = await request(app).get('/health');
     expect(health.status).toBe(200);
     expect(health.body.status).toBe('ok');
+  });
+
+  it('falls back to a secondary history base when the primary fails', async () => {
+    const app = express();
+    const fetchImpl: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes('raw.githubusercontent.com')) {
+        return new Response('blocked', { status: 403 });
+      }
+      if (url.endsWith('/index.json')) {
+        return new Response(
+          JSON.stringify({
+            version: 1,
+            scrubbed: true,
+            runs: [{ id: '2026-12-10-cdn', date: '2026-12-10' }],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('missing', { status: 404 });
+    };
+    app.use(
+      createWanderweirdAtlasRemoteMiddleware({
+        remoteBase: null,
+        historyBases: [
+          'https://raw.githubusercontent.com/example/mockifyer/atlas-history/wanderweird',
+          'https://cdn.jsdelivr.net/gh/example/mockifyer@atlas-history/wanderweird',
+        ],
+        fallbackDir: FALLBACK_DIR,
+        fetchImpl,
+      })
+    );
+
+    const index = await request(app).get('/atlas/wanderweird/history/index.json');
+    expect(index.status).toBe(200);
+    expect(index.body.runs[0].id).toBe('2026-12-10-cdn');
+    expect(index.headers['x-wanderweird-atlas-source']).toBe('history-remote');
   });
 });
