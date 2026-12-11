@@ -92,6 +92,10 @@
       "react-native": "./dist/react/index.native.js",
       "types": "./dist/react/index.d.ts",
       "default": "./dist/react/index.js"
+    },
+    "./playwright": {
+      "types": "./dist/playwright/index.d.ts",
+      "default": "./dist/playwright/index.js"
     }
   },
   "bin": {
@@ -130,11 +134,15 @@
   },
   "license": "MIT",
   "peerDependencies": {
+    "@playwright/test": ">=1.40.0",
     "ioredis": ">=5.0.0",
     "react": ">=17.0.0",
     "react-native-launch-arguments": ">=1.0.0"
   },
   "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    },
     "ioredis": {
       "optional": true
     },

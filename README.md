@@ -45,6 +45,8 @@ This repository is a **monorepo**. Prefer the scoped packages below; the root `p
 
 **Runtime Toggle:** see **[docs/RUNTIME_TOGGLE.md](./docs/RUNTIME_TOGGLE.md)** to enable/disable Mockifyer at runtime (completely bypass dashboard, Redis, and proxy with a button press).
 
+**Atlas in 5 minutes:** export a HAR from DevTools and run `mockifyer-atlas-har`, or add the Playwright reporter — **[docs/ATLAS_IN_5_MINUTES.md](./docs/ATLAS_IN_5_MINUTES.md)**.
+
 ## Installation
 
 ```bash
@@ -165,6 +167,7 @@ See [e2e/README.md](./e2e/README.md) for full documentation, test descriptions, 
 - **Status override** — simulate error responses (500, 429, 404) without modifying stored response data
 - **Response delay** — add artificial latency to test slow network conditions
 - **Drift check** — detect when live APIs diverge from committed mocks (CI-friendly contract drift detection) — [docs/DRIFT_CHECK.md](./docs/DRIFT_CHECK.md)
+- **Atlas from HAR / Playwright** — [docs/ATLAS_IN_5_MINUTES.md](./docs/ATLAS_IN_5_MINUTES.md) (`mockifyer-atlas-har --har`, `@sgedda/mockifyer-core/playwright`)
 - **Easy discovery** — JSON files in the repo (searchable in your IDE)
 - **React Native** — device storage + optional Metro sync to keep repo and simulator in sync ([REACT_NATIVE.md](./REACT_NATIVE.md))
 

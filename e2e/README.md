@@ -263,7 +263,7 @@ demo data), composes the GUI clips and writes the run docs. Artifacts of every r
 | `e2e-videos` | individual recordings: `gui-videos/individual/*.{app,dashboard}.webm` plus any other test's video (failures, or all with `E2E_VIDEO=on`) |
 | `e2e-report` | Playwright HTML report (`npx playwright show-report <dir>`) |
 | `e2e-traces` | `trace.zip` per GUI test, plus traces of failed tests (`npx playwright show-trace <zip>`) |
-| `atlas-architecture` | interactive Atlas HTML from global teardown (`e2e/atlas-report/`; the Atlas GUI test also regenerates this mid-run to film it). On success with real traffic, also includes `wanderweird/` — the scrubbed public package (wrapper + changes panel, snapshot/diff/changelog JSON) published to Pages `/atlas/wanderweird/` for mockifyer.dev |
+| `atlas-architecture` | interactive Atlas HTML from the `@sgedda/mockifyer-core/playwright` reporter (`e2e/atlas-report/`, configured by `mockifyer.atlas.config.js`; the Atlas GUI test also regenerates this mid-run to film it). On success with real traffic, also includes `wanderweird/` — the scrubbed public package (wrapper + changes panel, snapshot/diff/changelog JSON) published to Pages `/atlas/wanderweird/` for mockifyer.dev |
 | `e2e-logs` | on failure only: `test-results/` and the dashboard, services, Metro and wander-api logs |
 
 Demo data seeding (`seed-demo-data.ts`) creates the three scenarios (guide-demo-2 99°, heatwave 44°,

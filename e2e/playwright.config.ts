@@ -32,8 +32,11 @@ export default defineConfig({
     ['html', { open: 'never' }],
     ['json', { outputFile: RESULTS_JSON }],
     ...(process.env.CI ? [['junit', { outputFile: 'test-results/junit.xml' }] as const] : []),
+    // Builds e2e/atlas-report/ from dashboard network events (see mockifyer.atlas.config.js).
+    ['@sgedda/mockifyer-core/playwright'],
   ],
   globalSetup: './global-setup.ts',
+  // No-op: Atlas HTML comes from the Mockifyer reporter above (same output paths for e2e.yml).
   globalTeardown: './global-teardown.ts',
   metadata: { cwd: path.relative(REPO_ROOT, process.cwd()) || '.', env: recordedEnv },
   use: {
