@@ -1,0 +1,21 @@
+{
+  "contentHash": "b94e5087733dc6bcb0867af46c8c12c49cbfa41612990cec6fb9ef1eeef4c291",
+  "files": {
+    "atlas.html": {
+      "bytesRaw": 479477,
+      "storedAs": "atlas.html.gz"
+    },
+    "bodies-search.json": {
+      "bytesRaw": 48224,
+      "storedAs": "bodies-search.json.gz"
+    },
+    "index.html": {
+      "note": "wrapper with archive banner injected",
+      "storedAs": "index.html"
+    }
+  },
+  "generatedAt": "2026-12-11T19:13:39.837Z",
+  "runId": "48851105244",
+  "runUrl": "https://github.com/sgedda/mockifyer/actions/runs/48851105244",
+  "scrubbed": true
+}

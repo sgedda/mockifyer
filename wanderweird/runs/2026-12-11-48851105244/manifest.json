@@ -1,0 +1,61 @@
+{
+  "source": "e2e atlas-architecture run 48851105244",
+  "artifactId": null,
+  "runId": "48851105244",
+  "runUrl": "https://github.com/sgedda/mockifyer/actions/runs/48851105244",
+  "generatedVia": "e2e/global-teardown.ts → scrubNetworkEvent + buildAtlasDocHtmlFiles",
+  "scenario": "WanderWeird E2E Run",
+  "overview": {
+    "summary": "Application with 17 endpoints across 13 hosts",
+    "totalEndpoints": 17,
+    "observedEndpoints": 13,
+    "codeOnlyEndpoints": 3,
+    "unresolvedEndpoints": 1,
+    "totalRequests": 34,
+    "avgResponseTime": 254,
+    "errorRate": 0.12
+  },
+  "scrubbed": true,
+  "colorScheme": "light",
+  "syncedAt": "2026-12-11T19:11:49.813Z",
+  "diffSummary": "No API changes, 6 latency change(s)",
+  "diffKind": "changed",
+  "files": {
+    "atlas.html": {
+      "bytes": 438303
+    },
+    "index.html": {
+      "note": "provenance wrapper (banner + changes panel + iframe); regenerated each publish"
+    },
+    "bodies-search.json": {
+      "bytes": 48224
+    },
+    "snapshot.json": {
+      "bytes": 24913
+    },
+    "latest-diff.json": {
+      "bytes": 15113
+    },
+    "changelog.json": {
+      "bytes": 78233,
+      "entries": 7,
+      "retain": 14
+    },
+    "requests.json": {
+      "bytes": 122414
+    },
+    "history.html": {
+      "note": "run history UI (index from atlas-history branch)"
+    },
+    "review.html": {
+      "note": "request/response review UI"
+    },
+    "preview.jpg": null
+  },
+  "omitted": [
+    "atlas.har",
+    "atlas-events.json"
+  ],
+  "omitReason": "Hop events are embedded in atlas.html; HAR is unused by the interactive page. Keeps the static asset small. Snapshot/diff JSON replace raw events for run-to-run compare. Full run archives live on the atlas-history branch.",
+  "historyBranch": "atlas-history"
+}
