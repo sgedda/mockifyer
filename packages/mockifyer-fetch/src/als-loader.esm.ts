@@ -1,17 +1,37 @@
 /**
- * ESM async_hooks loader with static VALUE import for workerd.
- * Used by build-worker-esm.mjs via esbuild alias.
+ * ESM async_hooks loader for the workerd bundle.
+ *
+ * Dynamic import so the Worker module can evaluate when `nodejs_compat` is off.
+ * A top-level `import from 'node:async_hooks'` fails module instantiation and
+ * takes down every request. The failure is caught in {@link loadAsyncLocalStorage}.
  */
-import { AsyncLocalStorage } from 'node:async_hooks';
+import type { AsyncLocalStorage as AsyncLocalStorageClass } from 'node:async_hooks';
 
-export type { AsyncLocalStorage };
-export function getAsyncLocalStorage(): typeof AsyncLocalStorage | null {
+export type AsyncLocalStorage = typeof AsyncLocalStorageClass;
+
+type ALSConstructor = typeof AsyncLocalStorageClass;
+
+let cached: ALSConstructor | null | undefined;
+
+/**
+ * Load `AsyncLocalStorage` when the runtime provides `node:async_hooks`.
+ * Returns null when the import rejects (Workers without `nodejs_compat`).
+ */
+export async function loadAsyncLocalStorage(): Promise<ALSConstructor | null> {
+  if (cached !== undefined) {
+    return cached;
+  }
+
   try {
-    if (typeof AsyncLocalStorage === 'function') {
-      return AsyncLocalStorage;
+    const asyncHooks = await import('node:async_hooks');
+    if (typeof asyncHooks.AsyncLocalStorage === 'function') {
+      cached = asyncHooks.AsyncLocalStorage;
+      return cached;
     }
   } catch {
-    // nodejs_compat not available
+    // nodejs_compat is off, or this runtime has no node:async_hooks.
   }
+
+  cached = null;
   return null;
 }
