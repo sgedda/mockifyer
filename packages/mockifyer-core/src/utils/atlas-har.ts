@@ -6,6 +6,11 @@
 import { formatUsageLabel } from './atlas-usage-annotations';
 import { usageListForHop } from './hop-display';
 import type { NetworkEvent } from './network-event-types';
+import {
+  filterHarEntriesForAtlas,
+  formatHarImportSummary,
+  type HarFilterResult,
+} from './atlas-har-filter';
 
 /** Soft cap so HAR files stay openable in browsers. */
 const MAX_HAR_BODY_CHARS = 512_000;
@@ -71,6 +76,8 @@ export interface HarEntry {
   serverIPAddress?: string;
   connection?: string;
   comment?: string;
+  /** Chrome DevTools HAR extension — `fetch` / `xhr` / `document` / … */
+  _resourceType?: string;
 }
 
 export interface HarLog {
@@ -275,4 +282,181 @@ export function buildAtlasHarJson(
   options?: BuildAtlasHarOptions
 ): string {
   return `${JSON.stringify(buildAtlasHarDocument(networkEvents, options), null, 2)}\n`;
+}
+
+export interface NetworkEventsFromHarOptions {
+  scenario?: string;
+  /** When true, keep entries with no request URL (default false). */
+  includeEmpty?: boolean;
+  /**
+   * Keep every HAR entry (document/JS/CSS/images/…). Default false —
+   * only API-like traffic is imported.
+   */
+  includeAll?: boolean;
+  /** Force-keep URLs matching these globs or `/regex/` patterns. */
+  include?: string[];
+  /** Force-drop URLs matching these globs or `/regex/` patterns. */
+  exclude?: string[];
+  /**
+   * Keep `text/html` when the URL looks like an API host/path
+   * (`api.`, `/api/`, `/graphql`, …). Default false.
+   */
+  keepHtmlFromApiHosts?: boolean;
+}
+
+export interface NetworkEventsFromHarResult {
+  events: NetworkEvent[];
+  /** Import filter summary (total / kept / filtered-by-reason). */
+  filter: HarFilterResult;
+  /** One-line summary for CLI logs. */
+  summary: string;
+}
+
+function headersFromHar(headers: HarHeader[] | undefined): Record<string, string> | undefined {
+  if (!headers?.length) return undefined;
+  const out: Record<string, string> = {};
+  for (const h of headers) {
+    if (!h?.name) continue;
+    out[h.name] = String(h.value ?? '');
+  }
+  return out;
+}
+
+function truncatePreview(text: string | undefined, max = 48_000): string | undefined {
+  if (text == null || text === '') return undefined;
+  if (text.length <= max) return text;
+  return `${text.slice(0, max)}\n… [truncated ${text.length - max} chars]`;
+}
+
+function decodeBase64ToUtf8(text: string): string {
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(text, 'base64').toString('utf8');
+  }
+  if (typeof atob === 'function') {
+    const binary = atob(text);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    if (typeof TextDecoder !== 'undefined') {
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+    return binary;
+  }
+  return text;
+}
+
+function decodeHarContentText(content: HarContent | undefined): string | undefined {
+  if (!content?.text) return undefined;
+  if (content.encoding === 'base64') {
+    try {
+      return decodeBase64ToUtf8(content.text);
+    } catch {
+      return content.text;
+    }
+  }
+  return content.text;
+}
+
+/** Convert one HAR entry into a NetworkEvent hop. */
+export function harEntryToNetworkEvent(
+  entry: HarEntry,
+  index: number,
+  options?: NetworkEventsFromHarOptions
+): NetworkEvent {
+  const url = entry.request?.url || '';
+  let host: string | undefined;
+  let pathName: string | undefined;
+  let query: string | undefined;
+  try {
+    const u = new URL(url);
+    host = u.host;
+    pathName = u.pathname;
+    query = u.search ? u.search.slice(1) : undefined;
+  } catch {
+    pathName = url || undefined;
+  }
+
+  const method = (entry.request?.method || 'GET').toUpperCase();
+  const status = entry.response?.status;
+  const durationMs =
+    typeof entry.time === 'number' && Number.isFinite(entry.time) ? Math.max(0, entry.time) : undefined;
+  const reqText = truncatePreview(entry.request?.postData?.text);
+  const resText = truncatePreview(decodeHarContentText(entry.response?.content));
+  const scenario = options?.scenario?.trim() || 'default';
+
+  return {
+    id: `har-${index}-${Date.now().toString(36)}`,
+    timestamp: entry.startedDateTime || new Date().toISOString(),
+    scenario,
+    transport: 'app',
+    method,
+    url,
+    host,
+    path: pathName,
+    query,
+    status: typeof status === 'number' ? status : undefined,
+    durationMs,
+    source: 'upstream',
+    requestHeaders: headersFromHar(entry.request?.headers),
+    responseHeaders: headersFromHar(entry.response?.headers),
+    requestBodyPreview: reqText,
+    responseBodyPreview: resText,
+  };
+}
+
+/**
+ * Parse a HAR 1.2 document (or `{ log: { entries } }`) into NetworkEvent hops
+ * suitable for {@link buildAtlasDocHtmlFiles}.
+ *
+ * By default drops browser static assets (documents, scripts, CSS, images, …)
+ * and keeps XHR/fetch / JSON-ish API traffic. See {@link filterHarEntriesForAtlas}.
+ *
+ * Returns `{ events, filter, summary }`. For a bare event array use
+ * {@link networkEventsFromHar} (same filter, events only).
+ */
+export function networkEventsFromHarDetailed(
+  har: HarDocument | { log?: { entries?: HarEntry[] } } | unknown,
+  options?: NetworkEventsFromHarOptions
+): NetworkEventsFromHarResult {
+  const entries =
+    har &&
+    typeof har === 'object' &&
+    (har as HarDocument).log &&
+    Array.isArray((har as HarDocument).log.entries)
+      ? (har as HarDocument).log.entries
+      : null;
+  if (!entries) {
+    throw new Error('Expected a HAR 1.2 document with log.entries[]');
+  }
+
+  const filter = filterHarEntriesForAtlas(entries, {
+    includeAll: options?.includeAll,
+    include: options?.include,
+    exclude: options?.exclude,
+    keepHtmlFromApiHosts: options?.keepHtmlFromApiHosts,
+  });
+
+  const includeEmpty = options?.includeEmpty === true;
+  const events: NetworkEvent[] = [];
+  filter.kept.forEach((entry, index) => {
+    if (!entry?.request) return;
+    if (!includeEmpty && !entry.request.url && !entry.request.method) return;
+    events.push(harEntryToNetworkEvent(entry, index, options));
+  });
+
+  return {
+    events,
+    filter,
+    summary: formatHarImportSummary(filter),
+  };
+}
+
+/**
+ * Parse a HAR 1.2 document into NetworkEvent hops (API filter on by default).
+ * Prefer {@link networkEventsFromHarDetailed} when you need the filter summary.
+ */
+export function networkEventsFromHar(
+  har: HarDocument | { log?: { entries?: HarEntry[] } } | unknown,
+  options?: NetworkEventsFromHarOptions
+): NetworkEvent[] {
+  return networkEventsFromHarDetailed(har, options).events;
 }

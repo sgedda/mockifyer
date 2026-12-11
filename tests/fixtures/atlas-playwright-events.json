@@ -1,0 +1,55 @@
+{
+  "events": [
+    {
+      "id": "evt-1",
+      "timestamp": "2026-01-15T12:00:00.000Z",
+      "scenario": "default",
+      "transport": "fetch",
+      "method": "GET",
+      "url": "https://api.example.com/v1/weather?city=Atlantis&apikey=secret-demo-key",
+      "host": "api.example.com",
+      "path": "/v1/weather",
+      "query": "city=Atlantis&apikey=secret-demo-key",
+      "status": 200,
+      "durationMs": 42,
+      "source": "upstream",
+      "requestHeaders": {
+        "Authorization": "Bearer demo-token-not-real",
+        "Accept": "application/json"
+      },
+      "responseHeaders": {
+        "Content-Type": "application/json"
+      },
+      "responseBodyPreview": "{\"city\":\"Atlantis\",\"tempC\":22}"
+    },
+    {
+      "id": "evt-2",
+      "timestamp": "2026-01-15T12:00:00.100Z",
+      "scenario": "default",
+      "transport": "fetch",
+      "method": "GET",
+      "url": "https://api.example.com/healthz",
+      "host": "api.example.com",
+      "path": "/healthz",
+      "status": 200,
+      "durationMs": 5,
+      "source": "upstream",
+      "responseBodyPreview": "{\"ok\":true}"
+    },
+    {
+      "id": "evt-3",
+      "timestamp": "2026-01-15T12:00:00.200Z",
+      "scenario": "default",
+      "transport": "fetch",
+      "method": "POST",
+      "url": "https://api.example.com/v1/trips",
+      "host": "api.example.com",
+      "path": "/v1/trips",
+      "status": 201,
+      "durationMs": 18,
+      "source": "upstream",
+      "requestBodyPreview": "{\"destination\":\"Atlantis\",\"access_token\":\"should-redact\"}",
+      "responseBodyPreview": "{\"id\":\"trip-1\"}"
+    }
+  ]
+}
