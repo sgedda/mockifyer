@@ -3,7 +3,9 @@ import { describe, it } from 'node:test';
 import {
   approximateTestTrafficLinks,
   buildTestVideosManifest,
+  injectTestsTabIntoAtlasHtml,
   renderTestRunsPanelHtml,
+  stripTestsTabFromAtlasHtml,
 } from './atlas-test-videos.mjs';
 
 const sampleReport = {
@@ -40,6 +42,25 @@ const sampleReport = {
   ],
 };
 
+const atlasShell = `<!DOCTYPE html><html><head><style>.panel{display:none}.panel.active{display:block}</style></head><body>
+<div id="atlas-app">
+  <div class="tabs">
+    <button type="button" class="active" data-view="architecture">Architecture</button>
+    <button type="button" data-view="timeline">Timeline</button>
+    <button type="button" data-view="data">Data</button>
+  </div>
+  <div class="layout">
+    <div style="max-width: 100%;">
+      <div id="view-architecture" class="panel active"></div>
+      <div id="view-timeline" class="panel"></div>
+      <div id="view-data" class="panel"><div id="data-content"></div></div>
+      <div id="view-map" class="panel" style="display:none"></div>
+      <aside id="hop-detail" class="detail"></aside>
+    </div>
+  </div>
+</div>
+</body></html>`;
+
 describe('approximateTestTrafficLinks', () => {
   it('labels overlap as approximate', () => {
     const links = approximateTestTrafficLinks({
@@ -63,8 +84,8 @@ describe('approximateTestTrafficLinks', () => {
   });
 });
 
-describe('buildTestVideosManifest + panel', () => {
-  it('marks withheld videos and renders sample panel', () => {
+describe('buildTestVideosManifest + Tests tab', () => {
+  it('marks withheld videos and injects a compact Tests tab', () => {
     const manifest = buildTestVideosManifest({
       report: sampleReport,
       runId: '9002',
@@ -95,11 +116,26 @@ describe('buildTestVideosManifest + panel', () => {
     assert.equal(manifest.tests[0].videos[1].status, 'withheld');
     assert.ok(manifest.endpointsSeenInTests['GET api.example.com/trips']);
 
-    const html = renderTestRunsPanelHtml({ manifest, sample: true });
+    const html = injectTestsTabIntoAtlasHtml(atlasShell, { manifest, sample: true });
+    assert.match(html, /data-view="tests">Tests \(1\)/);
+    assert.match(html, /id="view-tests"/);
     assert.match(html, /SAMPLE DATA/);
-    assert.match(html, /Test runs/);
+    assert.match(html, /atlas-test-row/);
     assert.match(html, /withheld/);
-    assert.match(html, /preload="none"/);
-    assert.match(html, /approximate/);
+    assert.match(html, /atlas-video-host/);
+    assert.doesNotMatch(html, /<video\b/);
+    assert.match(html, /\.\/review\.html\?endpoint=/);
+    assert.match(html, /data-atlas-tests-bootstrap/);
+
+    const archived = injectTestsTabIntoAtlasHtml(stripTestsTabFromAtlasHtml(html), {
+      manifest,
+      pageKind: 'archived',
+    });
+    assert.match(archived, /\.\.\/\.\.\/review\.html\?endpoint=/);
+    assert.equal((archived.match(/data-view="tests"/g) || []).length, 1);
+
+    const panel = renderTestRunsPanelHtml({ manifest, sample: true });
+    assert.match(panel, /Tests \(1\)/);
+    assert.match(panel, /approximate/);
   });
 });

@@ -125,7 +125,7 @@
       snapshotCache = sampleSnapshots();
       return;
     }
-    const res = await fetch('/atlas/wanderweird/history/index.json', {
+    const res = await fetch('./history/index.json', {
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) throw new Error(`history index HTTP ${res.status}`);
@@ -135,7 +135,7 @@
   async function loadSnapshot(runId) {
     if (snapshotCache[runId]) return snapshotCache[runId];
     if (sampleMode) return null;
-    const res = await fetch(`/atlas/wanderweird/runs/${encodeURIComponent(runId)}/snapshot.json`);
+    const res = await fetch(`./runs/${encodeURIComponent(runId)}/snapshot.json`);
     if (!res.ok) throw new Error(`snapshot ${runId} HTTP ${res.status}`);
     const snap = await res.json();
     snapshotCache[runId] = snap;
@@ -156,7 +156,7 @@
     bodyEl.innerHTML = index.runs
       .map((r) => {
         const open = r.archived
-          ? `<a href="/atlas/wanderweird/runs/${esc(r.id)}/">Open Atlas</a>`
+          ? `<a href="./runs/${esc(r.id)}/">Open Atlas</a>`
           : `<span class="muted">full Atlas not archived (identical)</span>`;
         const ci = r.runUrl
           ? `<a href="${esc(r.runUrl)}" rel="noopener noreferrer">CI</a>`
@@ -234,7 +234,7 @@
       );
     }
     if (!parts.length) parts.push('<p class="muted">no changes</p>');
-    const reviewHref = `/atlas/wanderweird/review.html?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}${sampleMode ? '&sample=1' : ''}`;
+    const reviewHref = `./review.html?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}${sampleMode ? '&sample=1' : ''}`;
     parts.push(`<p><a href="${reviewHref}">Open request / response review for this pair →</a></p>`);
     diffBody.innerHTML = parts.join('');
   }
@@ -247,7 +247,7 @@
   document.getElementById('btn-review').addEventListener('click', () => {
     const a = runA.value;
     const b = runB.value;
-    location.href = `/atlas/wanderweird/review.html?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}${sampleMode ? '&sample=1' : ''}`;
+    location.href = `./review.html?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}${sampleMode ? '&sample=1' : ''}`;
   });
 
   loadIndex()

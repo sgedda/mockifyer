@@ -80,6 +80,7 @@ describe('injectArchivedRunBanner', () => {
     assert.ok(out.includes('id="atlas-archive-banner"'));
     assert.ok(out.includes('Archived Atlas from'));
     assert.ok(out.includes('View latest'));
+    assert.ok(out.includes('href="../../"'));
     assert.ok(out.includes('src="./atlas.html"'));
     assert.ok(
       out.indexOf('id="atlas-origin-banner"') < out.indexOf('id="atlas-archive-banner"')

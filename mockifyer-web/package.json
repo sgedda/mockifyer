@@ -23,7 +23,7 @@
     "dev:frontend": "cd frontend && npm run dev",
     "dev:all": "concurrently \"npm run dev\" \"npm run dev:frontend\"",
     "dev:source": "nodemon --exec 'ts-node -r tsconfig-paths/register -P tsconfig.json src/index.ts'",
-    "test": "jest && node --test scripts/lib/atlas-run-diff.test.mjs scripts/lib/atlas-run-diff-view.test.mjs scripts/lib/atlas-body-shape.test.mjs scripts/lib/atlas-exchange.test.mjs scripts/lib/atlas-history.test.mjs scripts/lib/atlas-video-scrub.test.mjs scripts/lib/atlas-test-videos.test.mjs",
+    "test": "jest && node --test scripts/lib/atlas-run-diff.test.mjs scripts/lib/atlas-run-diff-view.test.mjs scripts/lib/atlas-body-shape.test.mjs scripts/lib/atlas-exchange.test.mjs scripts/lib/atlas-history.test.mjs scripts/lib/atlas-video-scrub.test.mjs scripts/lib/atlas-test-videos.test.mjs scripts/lib/atlas-paths.test.mjs",
     "test:watch": "jest --watch",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",

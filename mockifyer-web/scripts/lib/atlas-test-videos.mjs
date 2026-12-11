@@ -1,11 +1,12 @@
 /**
- * Build a scrubbed test-videos manifest for an Atlas run and render the
- * "Test runs" panel (lazy <video>, download links, approximate traffic links).
+ * Build a scrubbed test-videos manifest for an Atlas run and inject a compact
+ * "Tests (N)" tab into interactive atlas.html (lazy video on expand).
  */
 
 import fs from 'fs';
 import path from 'path';
 import { hostAndPathFromUrl, endpointKey, parseAtlasDataScript } from './atlas-run-diff.mjs';
+import { atlasLinkPaths } from './atlas-paths.mjs';
 import { stableStringify } from './stable-json.mjs';
 
 /**
@@ -239,182 +240,449 @@ function formatDuration(ms) {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
+function countByStatus(tests) {
+  let passed = 0;
+  let failed = 0;
+  let skipped = 0;
+  for (const t of tests) {
+    if (t.status === 'passed') passed += 1;
+    else if (t.status === 'skipped') skipped += 1;
+    else failed += 1;
+  }
+  return { passed, failed, skipped };
+}
+
+function overlapBadgeHtml(t) {
+  if (t.traffic?.quality === 'approximate' && t.traffic.endpoints?.length) {
+    return `<span class="approx" title="Time-window overlap (approximate)">APPROXIMATE · ${t.traffic.endpoints.length}</span>`;
+  }
+  if (t.traffic?.quality === 'approximate') {
+    return `<span class="approx-empty">— no overlapping endpoints</span>`;
+  }
+  return `<span class="approx-empty">—</span>`;
+}
+
+function videoMountHtml(v) {
+  if (v.status === 'withheld') {
+    return `<span class="withheld" title="${escapeHtml(v.reason || '')}">${escapeHtml(v.role)}: withheld</span>`;
+  }
+  if (v.status === 'published' && v.url) {
+    const dlMp4 = v.mp4Url
+      ? ` · <a href="${escapeHtml(v.mp4Url)}" download>mp4</a>`
+      : '';
+    return `<div class="vid">
+      <div class="atlas-video-host" data-src="${escapeHtml(v.url)}"${v.mp4Url ? ` data-src-mp4="${escapeHtml(v.mp4Url)}"` : ''}></div>
+      <a href="${escapeHtml(v.url)}" download>Download ${escapeHtml(v.role)} (webm)</a>${dlMp4}
+    </div>`;
+  }
+  return `<span class="muted">${escapeHtml(v.role)}: ${escapeHtml(v.status)}</span>`;
+}
+
+function trafficLinksHtml(t, reviewEndpoint) {
+  if (t.traffic?.quality !== 'approximate' || !t.traffic.endpoints?.length) return '';
+  return `<div class="traffic"><span class="approx">approximate</span> requests:
+    ${t.traffic.endpoints
+      .slice(0, 6)
+      .map(
+        (ep) =>
+          `<a href="${escapeHtml(reviewEndpoint(ep))}"><code>${escapeHtml(ep)}</code></a>`
+      )
+      .join(' ')}
+  </div>`;
+}
+
 /**
- * Render Test runs panel HTML for the provenance wrapper / archived pages.
- * @param {{ manifest: object, sample?: boolean }} options
+ * Compact Tests tab body (rows; video mounts created on expand).
+ * @param {{ manifest: object, sample?: boolean, reviewEndpoint?: (ep: string) => string }} options
  */
-export function renderTestRunsPanelHtml(options) {
+export function renderTestsTabBodyHtml(options) {
   const { manifest, sample = false } = options;
+  const reviewEndpoint =
+    options.reviewEndpoint || atlasLinkPaths('latest').reviewEndpoint;
   const tests = Array.isArray(manifest?.tests) ? manifest.tests : [];
   const sampleBanner = sample
     ? `<div class="atlas-tests-sample">SAMPLE DATA — fabricated test videos for screenshot / demo only</div>`
     : '';
 
   if (!tests.length) {
-    return `
-<section class="atlas-tests-panel" id="atlas-test-runs" aria-label="Playwright test runs">
-  ${sampleBanner}
-  <details>
-    <summary>Test runs</summary>
-    <p class="atlas-tests-empty">No Playwright videos published for this run.</p>
-  </details>
-</section>`;
+    return `${sampleBanner}<p class="atlas-tests-empty">No Playwright videos published for this run.</p>`;
   }
+
+  const counts = countByStatus(tests);
+  const summary = `<div class="atlas-tests-summary" role="status">
+    <span>${tests.length} tests</span>
+    <span class="sep">·</span>
+    <span class="pass">${counts.passed} passed</span>
+    <span class="sep">·</span>
+    <span class="fail">${counts.failed} failed</span>
+    ${counts.skipped ? `<span class="sep">·</span><span class="skip">${counts.skipped} skipped</span>` : ''}
+  </div>
+  <div class="atlas-tests-filter" role="group" aria-label="Filter tests">
+    <button type="button" class="active" data-tests-filter="all">All</button>
+    <button type="button" data-tests-filter="passed">Passed</button>
+    <button type="button" data-tests-filter="failed">Failed</button>
+    <button type="button" data-tests-filter="skipped">Skipped</button>
+  </div>`;
 
   const rows = tests
     .map((t) => {
       const statusClass = t.status === 'passed' ? 'pass' : t.status === 'skipped' ? 'skip' : 'fail';
-      const videoBits = (t.videos || [])
-        .map((v) => {
-          if (v.status === 'withheld') {
-            return `<span class="withheld" title="${escapeHtml(v.reason || '')}">${escapeHtml(v.role)}: withheld</span>`;
-          }
-          if (v.status === 'published' && v.url) {
-            const mp4 = v.mp4Url
-              ? `<source data-src-mp4="${escapeHtml(v.mp4Url)}" type="video/mp4" />`
-              : '';
-            const dlMp4 = v.mp4Url
-              ? ` · <a href="${escapeHtml(v.mp4Url)}" download>mp4</a>`
-              : '';
-            return `<div class="vid">
-              <video controls preload="none" poster="" data-src="${escapeHtml(v.url)}"${v.mp4Url ? ` data-src-mp4="${escapeHtml(v.mp4Url)}"` : ''}>
-                <source data-src="${escapeHtml(v.url)}" type="video/webm" />
-                ${mp4}
-              </video>
-              <a href="${escapeHtml(v.url)}" download>Download ${escapeHtml(v.role)} (webm)</a>${dlMp4}
-            </div>`;
-          }
-          return `<span class="muted">${escapeHtml(v.role)}: ${escapeHtml(v.status)}</span>`;
-        })
-        .join('');
-      const traffic =
-        t.traffic?.quality === 'approximate' && t.traffic.endpoints?.length
-          ? `<div class="traffic"><span class="approx">approximate</span> requests:
-              ${t.traffic.endpoints
-                .slice(0, 6)
-                .map(
-                  (ep) =>
-                    `<a href="/atlas/wanderweird/review.html?endpoint=${encodeURIComponent(ep)}"><code>${escapeHtml(ep)}</code></a>`
-                )
-                .join(' ')}
-            </div>`
-          : t.traffic?.quality === 'approximate'
-            ? `<div class="traffic"><span class="approx">approximate</span> — no overlapping endpoints</div>`
-            : '';
-      return `<article class="atlas-test" data-test-id="${escapeHtml(t.id)}">
-        <header>
+      const hasVideo = (t.videos || []).some((v) => v.status === 'published' && v.url);
+      const videoBits = (t.videos || []).map(videoMountHtml).join('');
+      const watchHint = hasVideo
+        ? `<button type="button" class="watch-btn" data-watch>Watch</button>`
+        : '';
+      return `<details class="atlas-test-row" data-test-id="${escapeHtml(t.id)}" data-status="${escapeHtml(t.status)}">
+        <summary>
           <span class="status ${statusClass}">${escapeHtml(t.status)}</span>
-          <strong>${escapeHtml(t.title)}</strong>
-          <span class="meta">${escapeHtml(t.project)} · ${escapeHtml(formatDuration(t.durationMs))}</span>
-        </header>
-        ${videoBits}
-        ${traffic}
-      </article>`;
+          <span class="title">${escapeHtml(t.title)}</span>
+          <span class="meta">${escapeHtml(t.project || '—')}</span>
+          <span class="meta dur">${escapeHtml(formatDuration(t.durationMs))}</span>
+          ${overlapBadgeHtml(t)}
+          ${watchHint}
+        </summary>
+        <div class="atlas-test-expand">
+          ${videoBits || '<p class="muted">No video for this test.</p>'}
+          ${trafficLinksHtml(t, reviewEndpoint)}
+        </div>
+      </details>`;
     })
     .join('\n');
 
-  return `
-<section class="atlas-tests-panel" id="atlas-test-runs" aria-label="Playwright test runs">
-  ${sampleBanner}
-  <details open>
-    <summary>Test runs (${tests.length})</summary>
-    <div class="atlas-tests-body">
-      ${rows}
-    </div>
-  </details>
-</section>
-<script>
-(function(){
-  document.querySelectorAll('.atlas-tests-panel video[data-src]').forEach(function(v){
-    var load = function(){
-      if (v.dataset.loaded) return;
-      v.dataset.loaded = '1';
-      var src = v.getAttribute('data-src');
-      var mp4 = v.getAttribute('data-src-mp4');
-      v.querySelectorAll('source').forEach(function(source){
-        if (source.getAttribute('type') === 'video/mp4' && mp4) source.src = mp4;
-        else if (source.getAttribute('data-src')) source.src = source.getAttribute('data-src');
-      });
-      if (mp4 && /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent)) {
-        v.src = mp4;
-      } else {
-        v.src = src;
-      }
-      v.load();
-    };
-    v.addEventListener('pointerenter', load, { once: true });
-    v.addEventListener('focus', load, { once: true });
-  });
-})();
-</script>`;
+  return `${sampleBanner}${summary}<div class="atlas-tests-list">${rows}</div>`;
 }
 
+/**
+ * @deprecated Prefer injectTestsTabIntoAtlasHtml — kept for unit tests / samples.
+ * @param {{ manifest: object, sample?: boolean, pageKind?: import('./atlas-paths.mjs').AtlasPageKind }} options
+ */
+export function renderTestRunsPanelHtml(options) {
+  const links = atlasLinkPaths(options.pageKind || 'latest');
+  const body = renderTestsTabBodyHtml({
+    manifest: options.manifest,
+    sample: options.sample,
+    reviewEndpoint: links.reviewEndpoint,
+  });
+  const n = Array.isArray(options.manifest?.tests) ? options.manifest.tests.length : 0;
+  return `
+<section class="atlas-tests-panel" id="atlas-test-runs" aria-label="Playwright test runs">
+  <div class="atlas-tests-tab-chrome"><strong>Tests (${n})</strong></div>
+  <div class="atlas-tests-tab-body">
+    ${body}
+  </div>
+</section>
+${ATLAS_TESTS_CLIENT_SCRIPT}`;
+}
+
+/**
+ * Inject a fourth Architecture/Timeline/Data/Tests tab into interactive atlas.html.
+ * No-op when already injected or when there are no tests (unless sample).
+ *
+ * @param {string} atlasHtml
+ * @param {{
+ *   manifest: object,
+ *   sample?: boolean,
+ *   pageKind?: import('./atlas-paths.mjs').AtlasPageKind,
+ * }} options
+ */
+export function injectTestsTabIntoAtlasHtml(atlasHtml, options) {
+  const { manifest, sample = false, pageKind = 'latest' } = options;
+  if (!atlasHtml || typeof atlasHtml !== 'string') return atlasHtml;
+  if (atlasHtml.includes('id="view-tests"') || atlasHtml.includes('data-view="tests"')) {
+    return atlasHtml;
+  }
+  const tests = Array.isArray(manifest?.tests) ? manifest.tests : [];
+  if (!tests.length && !sample) return atlasHtml;
+
+  const links = atlasLinkPaths(pageKind);
+  const body = renderTestsTabBodyHtml({
+    manifest,
+    sample,
+    reviewEndpoint: links.reviewEndpoint,
+  });
+  const n = tests.length;
+  const tabBtn = `<button type="button" data-view="tests">Tests (${n})</button>`;
+
+  let html = atlasHtml;
+  if (!/data-view="data"[^>]*>\s*Data\s*<\/button>/.test(html)) {
+    return atlasHtml;
+  }
+  html = html.replace(
+    /(<button type="button"[^>]*data-view="data"[^>]*>\s*Data\s*<\/button>)/,
+    `$1\n    ${tabBtn}`
+  );
+
+  const panel = `<!--atlas-tests-panel-start--><div id="view-tests" class="panel" aria-label="Playwright test runs">${body}</div><!--atlas-tests-panel-end-->`;
+  if (html.includes('id="view-map"')) {
+    html = html.replace(/<div id="view-map"(?=[\s>])/, (match) => `${panel}\n      ${match}`);
+  } else if (html.includes('id="hop-detail"')) {
+    html = html.replace(/<aside id="hop-detail"(?=[\s>])/, (match) => `${panel}\n      ${match}`);
+  } else {
+    return atlasHtml;
+  }
+
+  if (!html.includes('/* atlas-tests-tab-styles */')) {
+    const styles = `/* atlas-tests-tab-styles */\n${ATLAS_TEST_RUNS_STYLES}`;
+    if (html.includes('</style>')) {
+      html = html.replace('</style>', `${styles}\n  </style>`);
+    } else if (html.includes('</head>')) {
+      html = html.replace('</head>', `<style>${styles}</style>\n</head>`);
+    }
+  }
+
+  if (!html.includes('atlas-tests-bootstrap')) {
+    const script = ATLAS_TESTS_CLIENT_SCRIPT;
+    if (html.includes('</body>')) {
+      html = html.replace('</body>', `${script}\n</body>`);
+    } else {
+      html += script;
+    }
+  }
+
+  return html;
+}
+
+/** Strip legacy top-of-page Test runs panel from a provenance wrapper. */
+export function stripLegacyTestRunsPanel(wrapperHtml) {
+  if (!wrapperHtml || !wrapperHtml.includes('atlas-tests-panel')) return wrapperHtml;
+  let html = wrapperHtml.replace(
+    /<section class="atlas-tests-panel"[\s\S]*?<\/section>\s*(?:<script>[\s\S]*?<\/script>\s*)?/g,
+    ''
+  );
+  html = html.replace(/\n\s*\.atlas-tests-panel[\s\S]*?@media \(max-width: 720px\) \{\s*\.atlas-tests-panel[\s\S]*?\}\s*/g, '\n');
+  return html;
+}
+
+/** Remove a previously injected Tests tab so it can be re-injected with new link depth. */
+export function stripTestsTabFromAtlasHtml(atlasHtml) {
+  if (!atlasHtml || typeof atlasHtml !== 'string') return atlasHtml;
+  let html = atlasHtml;
+  html = html.replace(/\n?\s*<button type="button" data-view="tests">[\s\S]*?<\/button>/g, '');
+  html = html.replace(
+    /\n?\s*<!--atlas-tests-panel-start-->[\s\S]*?<!--atlas-tests-panel-end-->/g,
+    ''
+  );
+  // Legacy inject without markers: drop from view-tests open through the next top-level sibling.
+  html = html.replace(
+    /\n?\s*<div id="view-tests" class="panel"[^>]*>[\s\S]*?(?=\n\s*<div id="view-map"|\n\s*<aside id="hop-detail")/g,
+    '\n      '
+  );
+  html = html.replace(/\n?\s*<script data-atlas-tests-bootstrap>[\s\S]*?<\/script>/g, '');
+  return html;
+}
+
+export const ATLAS_TESTS_CLIENT_SCRIPT = `
+<script data-atlas-tests-bootstrap>
+(function(){
+  function mountVideo(host){
+    if (!host || host.dataset.loaded) return;
+    host.dataset.loaded = '1';
+    var src = host.getAttribute('data-src');
+    var mp4 = host.getAttribute('data-src-mp4');
+    if (!src) return;
+    var video = document.createElement('video');
+    video.controls = true;
+    video.preload = 'none';
+    video.setAttribute('playsinline', '');
+    if (mp4 && /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent)) {
+      video.src = mp4;
+    } else {
+      var webm = document.createElement('source');
+      webm.src = src;
+      webm.type = 'video/webm';
+      video.appendChild(webm);
+      if (mp4) {
+        var mp4Source = document.createElement('source');
+        mp4Source.src = mp4;
+        mp4Source.type = 'video/mp4';
+        video.appendChild(mp4Source);
+      }
+      video.src = src;
+    }
+    host.appendChild(video);
+    try { video.load(); } catch (e) { /* ignore */ }
+  }
+
+  function bindRow(row){
+    row.addEventListener('toggle', function(){
+      if (!row.open) return;
+      row.querySelectorAll('.atlas-video-host').forEach(mountVideo);
+    });
+    var watch = row.querySelector('[data-watch]');
+    if (watch) {
+      watch.addEventListener('click', function(ev){
+        ev.preventDefault();
+        ev.stopPropagation();
+        row.open = true;
+        row.querySelectorAll('.atlas-video-host').forEach(mountVideo);
+      });
+    }
+  }
+
+  function applyFilter(root, status){
+    root.querySelectorAll('.atlas-test-row').forEach(function(row){
+      var match = status === 'all' || row.getAttribute('data-status') === status;
+      row.hidden = !match;
+    });
+    root.querySelectorAll('[data-tests-filter]').forEach(function(btn){
+      btn.classList.toggle('active', btn.getAttribute('data-tests-filter') === status);
+    });
+  }
+
+  function boot(){
+    var root = document.getElementById('view-tests');
+    if (!root) return;
+    root.querySelectorAll('.atlas-test-row').forEach(bindRow);
+    root.querySelectorAll('[data-tests-filter]').forEach(function(btn){
+      btn.addEventListener('click', function(ev){
+        ev.preventDefault();
+        ev.stopPropagation();
+        applyFilter(root, btn.getAttribute('data-tests-filter') || 'all');
+      });
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>`;
+
 export const ATLAS_TEST_RUNS_STYLES = `
-    .atlas-tests-panel {
-      border-bottom: 1px solid hsl(var(--border));
-      background: #fff;
+    #view-tests {
+      padding: 0.5rem 0 1rem;
       font-size: 0.8125rem;
     }
-    .atlas-tests-panel > details > summary {
-      cursor: pointer;
-      padding: 0.55rem 1.5rem;
-      font-weight: 650;
-      color: hsl(var(--primary));
-      list-style: none;
-    }
-    .atlas-tests-panel > details > summary::-webkit-details-marker { display: none; }
     .atlas-tests-sample {
       background: #fef3c7;
-      border-bottom: 1px solid #f59e0b;
+      border: 1px solid #f59e0b;
       color: #92400e;
       font-weight: 650;
-      padding: 0.4rem 1.5rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      margin-bottom: 0.65rem;
     }
-    .atlas-tests-body { padding: 0 1.5rem 0.85rem; max-height: 45vh; overflow: auto; }
-    .atlas-tests-empty { margin: 0.35rem 1.5rem 0.85rem; color: hsl(var(--muted-foreground)); }
-    .atlas-test {
+    .atlas-tests-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.45rem;
+      align-items: baseline;
+      color: hsl(var(--muted-foreground));
+      margin-bottom: 0.45rem;
+    }
+    .atlas-tests-summary .pass { color: #166534; font-weight: 650; }
+    .atlas-tests-summary .fail { color: #991b1b; font-weight: 650; }
+    .atlas-tests-summary .skip { color: #475569; font-weight: 650; }
+    .atlas-tests-summary .sep { opacity: 0.5; }
+    .atlas-tests-filter {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+      margin-bottom: 0.55rem;
+    }
+    .atlas-tests-filter button {
       border: 1px solid hsl(var(--border));
-      border-radius: 8px;
-      padding: 0.55rem 0.7rem;
-      margin: 0.45rem 0;
-      background: hsl(210 40% 98%);
+      background: #fff;
+      border-radius: 999px;
+      padding: 0.15rem 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 650;
+      cursor: pointer;
+      color: hsl(var(--muted-foreground));
     }
-    .atlas-test header { display: flex; flex-wrap: wrap; gap: 0.35rem 0.65rem; align-items: baseline; }
-    .atlas-test .status {
-      font-size: 0.7rem;
+    .atlas-tests-filter button.active {
+      background: hsl(221.2 83.2% 53.3% / 0.12);
+      color: hsl(221.2 83.2% 35%);
+      border-color: hsl(221.2 83.2% 53.3% / 0.35);
+    }
+    .atlas-tests-empty { color: hsl(var(--muted-foreground)); margin: 0.5rem 0; }
+    .atlas-tests-list { display: flex; flex-direction: column; gap: 0.25rem; }
+    .atlas-test-row {
+      border: 1px solid hsl(var(--border));
+      border-radius: 6px;
+      background: #fff;
+    }
+    .atlas-test-row > summary {
+      list-style: none;
+      cursor: pointer;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+      gap: 0.35rem 0.55rem;
+      align-items: center;
+      padding: 0.35rem 0.55rem;
+    }
+    .atlas-test-row > summary::-webkit-details-marker { display: none; }
+    .atlas-test-row .title {
+      font-weight: 600;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .atlas-test-row .meta { color: hsl(var(--muted-foreground)); font-size: 0.75rem; white-space: nowrap; }
+    .atlas-test-row .status {
+      font-size: 0.65rem;
       font-weight: 700;
       text-transform: uppercase;
-      padding: 0.1rem 0.4rem;
+      padding: 0.08rem 0.35rem;
       border-radius: 999px;
+      white-space: nowrap;
     }
-    .atlas-test .status.pass { background: #dcfce7; color: #166534; }
-    .atlas-test .status.fail { background: #fee2e2; color: #991b1b; }
-    .atlas-test .status.skip { background: #f1f5f9; color: #475569; }
-    .atlas-test .meta { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
-    .atlas-test .vid { margin-top: 0.45rem; }
-    .atlas-test video {
-      width: min(100%, 420px);
-      max-height: 180px;
-      background: #0f172a;
-      border-radius: 6px;
-      display: block;
-    }
-    .atlas-test .withheld { color: #92400e; }
-    .atlas-test .traffic { margin-top: 0.35rem; color: hsl(var(--muted-foreground)); }
-    .atlas-test .approx {
-      font-size: 0.65rem;
+    .atlas-test-row .status.pass { background: #dcfce7; color: #166534; }
+    .atlas-test-row .status.fail { background: #fee2e2; color: #991b1b; }
+    .atlas-test-row .status.skip { background: #f1f5f9; color: #475569; }
+    .atlas-test-row .approx {
+      font-size: 0.62rem;
       font-weight: 700;
       text-transform: uppercase;
       color: #9a3412;
       background: #ffedd5;
       padding: 0.05rem 0.35rem;
       border-radius: 999px;
+      white-space: nowrap;
     }
-    .atlas-test a { color: hsl(var(--primary)); }
+    .atlas-test-row .approx-empty {
+      font-size: 0.7rem;
+      color: hsl(var(--muted-foreground));
+      white-space: nowrap;
+    }
+    .atlas-test-row .watch-btn {
+      border: 1px solid hsl(221.2 83.2% 53.3% / 0.35);
+      background: hsl(221.2 83.2% 53.3% / 0.08);
+      color: hsl(221.2 83.2% 35%);
+      border-radius: 999px;
+      padding: 0.1rem 0.5rem;
+      font-size: 0.7rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .atlas-test-expand {
+      border-top: 1px solid hsl(var(--border));
+      padding: 0.55rem 0.65rem 0.7rem;
+      background: hsl(210 40% 98%);
+    }
+    .atlas-test-expand .vid { margin: 0.35rem 0; }
+    .atlas-test-expand .atlas-video-host:empty { display: none; }
+    .atlas-test-expand video {
+      width: min(100%, 480px);
+      max-height: 220px;
+      background: #0f172a;
+      border-radius: 6px;
+      display: block;
+      margin-bottom: 0.25rem;
+    }
+    .atlas-test-expand .withheld { color: #92400e; }
+    .atlas-test-expand .traffic { margin-top: 0.35rem; color: hsl(var(--muted-foreground)); }
+    .atlas-test-expand .muted { color: hsl(var(--muted-foreground)); }
+    .atlas-test-expand a { color: hsl(var(--primary)); }
+    .atlas-tests-tab-chrome { padding: 0.35rem 0; font-size: 0.9rem; }
+    .atlas-tests-panel { padding: 0.5rem 1rem 1rem; }
     @media (max-width: 720px) {
-      .atlas-tests-panel > details > summary,
-      .atlas-tests-body,
-      .atlas-tests-sample { padding-left: 1rem; padding-right: 1rem; }
+      .atlas-test-row > summary {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
     }
 `;
 

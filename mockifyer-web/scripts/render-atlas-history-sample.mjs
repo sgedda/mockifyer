@@ -54,7 +54,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif
       date: '2026-12-09',
       runId: '9001',
       runUrl: 'https://github.com/sgedda/mockifyer/actions/runs/9001',
-      latestHref: '/atlas/wanderweird/',
+      latestHref: '../../',
     }
   );
   // Label sample

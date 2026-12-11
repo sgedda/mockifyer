@@ -1947,9 +1947,16 @@ function formatTopologyHtml(topo) {
  * @param {object} options
  * @param {ReturnType<typeof diffAtlasRunSnapshots>} options.diff
  * @param {unknown[]} [options.changelog]
+ * @param {string} [options.historyHref]
+ * @param {string} [options.reviewHref]
  */
 export function renderAtlasChangesPanelHtml(options) {
-  const { diff, changelog = [] } = options;
+  const {
+    diff,
+    changelog = [],
+    historyHref = './history.html',
+    reviewHref = './review.html',
+  } = options;
   const fromDate = formatDate(diff?.from?.generatedAt);
   const fromLink = diff?.from?.runUrl
     ? ` <a href="${escapeHtml(diff.from.runUrl)}" rel="noopener noreferrer">previous run</a>`
@@ -2041,9 +2048,9 @@ export function renderAtlasChangesPanelHtml(options) {
   const footer = `
     <div class="atlas-diff-footer">
       <nav class="atlas-diff-nav" aria-label="Atlas links">
-        <a href="/atlas/wanderweird/history.html">Browse run history</a>
+        <a href="${escapeHtml(historyHref)}">Browse run history</a>
         <span class="sep">·</span>
-        <a href="/atlas/wanderweird/review.html">Request / response review</a>
+        <a href="${escapeHtml(reviewHref)}">Request / response review</a>
       </nav>
       ${historyItemsList}
     </div>`;
