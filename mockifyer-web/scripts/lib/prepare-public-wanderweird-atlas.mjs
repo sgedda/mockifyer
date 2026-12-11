@@ -26,10 +26,8 @@ import {
   summarizeAtlasDiff,
 } from './atlas-run-diff.mjs';
 import { buildExchangeSnapshot, serializeExchangeSnapshot } from './atlas-exchange.mjs';
-import {
-  ATLAS_TEST_RUNS_STYLES,
-  renderTestRunsPanelHtml,
-} from './atlas-test-videos.mjs';
+import { injectTestsTabIntoAtlasHtml } from './atlas-test-videos.mjs';
+import { atlasLinkPaths } from './atlas-paths.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS_DIR = path.join(__dirname, '../assets');
@@ -93,7 +91,7 @@ export function extractOverview(html) {
  *   runDate: string,
  *   runUrl?: string | null,
  *   changesPanelHtml?: string,
- *   testRunsPanelHtml?: string,
+ *   pageKind?: import('./atlas-paths.mjs').AtlasPageKind,
  * }} opts
  */
 export function buildProvenanceWrapperHtml(opts) {
@@ -103,12 +101,13 @@ export function buildProvenanceWrapperHtml(opts) {
     runDate,
     runUrl,
     changesPanelHtml = '',
-    testRunsPanelHtml = '',
+    pageKind = 'latest',
   } = opts;
+  const links = atlasLinkPaths(pageKind);
   const runLink = runUrl
     ? `<a class="primary" href="${escapeHtml(runUrl)}" rel="noopener noreferrer">CI run →</a>`
     : '';
-  const extraPanels = Boolean(changesPanelHtml || testRunsPanelHtml);
+  const extraPanels = Boolean(changesPanelHtml);
   const frameOffset = extraPanels ? '7.5rem' : '2.75rem';
   return `<!DOCTYPE html>
 <html lang="en">
@@ -215,7 +214,6 @@ export function buildProvenanceWrapperHtml(opts) {
       display: block;
     }
     ${ATLAS_DIFF_PANEL_STYLES}
-    ${ATLAS_TEST_RUNS_STYLES}
     @media (max-width: 720px) {
       .banner { padding: 0.55rem 1rem; }
       .banner-inner { align-items: flex-start; }
@@ -233,14 +231,13 @@ export function buildProvenanceWrapperHtml(opts) {
         </span>
       </div>
       <div class="banner-right">
-        <a class="primary" href="/guides/atlas-from-playwright">How it's generated →</a>
+        <a class="primary" href="${escapeHtml(links.guide)}">How it's generated →</a>
         ${runLink}
-        <a class="home" href="/">← Mockifyer home</a>
+        <a class="home" href="${escapeHtml(links.home)}">← Mockifyer home</a>
       </div>
     </div>
   </header>
   ${changesPanelHtml}
-  ${testRunsPanelHtml}
   <div class="frame-wrap">
     <iframe
       title="Interactive WanderWeird Atlas"
@@ -391,13 +388,23 @@ export function preparePublicWanderweirdAtlas(options) {
     CHANGELOG_HISTORY_LIMIT
   );
 
-  const changesPanelHtml = renderAtlasChangesPanelHtml({ diff, changelog });
-  const testRunsPanelHtml = testVideosManifest
-    ? renderTestRunsPanelHtml({ manifest: testVideosManifest })
-    : '';
+  const links = atlasLinkPaths('latest');
+  const changesPanelHtml = renderAtlasChangesPanelHtml({
+    diff,
+    changelog,
+    historyHref: links.history,
+    reviewHref: links.review,
+  });
 
   fs.mkdirSync(destDir, { recursive: true });
-  fs.copyFileSync(path.join(sourceDir, 'index.html'), path.join(destDir, DEST_INTERACTIVE));
+  let interactiveHtml = fs.readFileSync(path.join(sourceDir, 'index.html'), 'utf8');
+  if (testVideosManifest) {
+    interactiveHtml = injectTestsTabIntoAtlasHtml(interactiveHtml, {
+      manifest: testVideosManifest,
+      pageKind: 'latest',
+    });
+  }
+  fs.writeFileSync(path.join(destDir, DEST_INTERACTIVE), interactiveHtml, 'utf8');
   fs.copyFileSync(path.join(sourceDir, 'bodies-search.json'), path.join(destDir, 'bodies-search.json'));
 
   for (const name of OPTIONAL_OMIT) {
@@ -442,7 +449,7 @@ export function preparePublicWanderweirdAtlas(options) {
         runDate,
         runUrl,
         changesPanelHtml,
-        testRunsPanelHtml,
+        pageKind: 'latest',
       }),
       'utf8'
     );

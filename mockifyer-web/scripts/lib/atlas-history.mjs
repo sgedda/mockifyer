@@ -29,7 +29,43 @@ import {
   toDeterministicExchangeContent,
 } from './atlas-exchange.mjs';
 import { stableStringify, stableStringifyCompact } from './stable-json.mjs';
-import { renderTestRunsPanelHtml, ATLAS_TEST_RUNS_STYLES } from './atlas-test-videos.mjs';
+import {
+  injectTestsTabIntoAtlasHtml,
+  stripLegacyTestRunsPanel,
+  stripTestsTabFromAtlasHtml,
+} from './atlas-test-videos.mjs';
+import { atlasLinkPaths } from './atlas-paths.mjs';
+
+/**
+ * Point wrapper banner / diff-footer / home links at archived-run relative depth.
+ * @param {string} wrapperHtml
+ * @param {ReturnType<typeof atlasLinkPaths>} links
+ */
+export function rewriteWrapperLinksForArchived(wrapperHtml, links) {
+  if (!wrapperHtml) return wrapperHtml;
+  let html = wrapperHtml;
+  html = html.replace(
+    /href="(?:\/guides\/atlas-from-playwright|\.\.\/\.\.\/guides\/atlas-from-playwright)"/g,
+    `href="${links.guide}"`
+  );
+  html = html.replace(
+    /(<a class="home" href=")(?:\/|\.\.\/\.\.\/)(")/g,
+    `$1${links.home}$2`
+  );
+  html = html.replace(
+    /href="(?:\/atlas\/wanderweird\/|\.\/)"(?=[^>]*>View latest)/g,
+    `href="${links.latest}"`
+  );
+  html = html.replace(
+    /href="(?:\/atlas\/wanderweird\/history\.html|\.\/history\.html)"/g,
+    `href="${links.history}"`
+  );
+  html = html.replace(
+    /href="(?:\/atlas\/wanderweird\/review\.html|\.\/review\.html)"/g,
+    `href="${links.review}"`
+  );
+  return html;
+}
 
 /** Files copied verbatim into a run archive (may be gzipped). */
 export const ARCHIVE_PLAIN_FILES = ['index.html', 'manifest.json', 'snapshot.json'];
@@ -66,7 +102,7 @@ export function formatRunDirName(date, runId) {
  */
 export function injectArchivedRunBanner(wrapperHtml, opts) {
   const date = opts.date || 'unknown date';
-  const latestHref = opts.latestHref || '/atlas/wanderweird/';
+  const latestHref = opts.latestHref || atlasLinkPaths('archived').latest;
   const runBit = opts.runUrl
     ? ` <a href="${escapeHtml(opts.runUrl)}" rel="noopener noreferrer">CI run</a>`
     : opts.runId
@@ -91,6 +127,14 @@ export function injectArchivedRunBanner(wrapperHtml, opts) {
     }
 `;
   let html = wrapperHtml;
+  if (html.includes('id="atlas-archive-banner"')) {
+    // Re-archive of an already-bannered wrapper: refresh the latest href only.
+    html = html.replace(
+      /(<section class="atlas-archive-banner"[^>]*>[\s\S]*?<a href=")[^"]+(">View latest →<\/a>)/,
+      `$1${escapeHtml(latestHref)}$2`
+    );
+    return html;
+  }
   if (!html.includes('atlas-archive-banner')) {
     html = html.replace('</style>', `${styles}\n  </style>`);
   }
@@ -152,27 +196,28 @@ export function writeRunArchive(options) {
 
   fs.mkdirSync(archiveRunDir, { recursive: true });
 
-  const atlasHtml = fs.readFileSync(path.join(packageDir, 'atlas.html'));
+  let atlasHtmlText = fs.readFileSync(path.join(packageDir, 'atlas.html'), 'utf8');
   const bodies = fs.readFileSync(path.join(packageDir, 'bodies-search.json'));
   let wrapper = fs.readFileSync(path.join(packageDir, 'index.html'), 'utf8');
+  wrapper = stripLegacyTestRunsPanel(wrapper);
 
-  // Merge Test runs panel when test-videos.json was attached (from Release publish job).
+  // Inject Tests tab into interactive Atlas when test-videos.json is present.
   const testVideosPath = path.join(packageDir, 'test-videos.json');
-  if (fs.existsSync(testVideosPath) && !wrapper.includes('atlas-test-runs')) {
+  const archivedLinks = atlasLinkPaths('archived');
+  if (fs.existsSync(testVideosPath)) {
     try {
       const manifest = JSON.parse(fs.readFileSync(testVideosPath, 'utf8'));
-      const panel = renderTestRunsPanelHtml({ manifest });
-      if (!wrapper.includes('atlas-tests-panel')) {
-        wrapper = wrapper.replace('</style>', `${ATLAS_TEST_RUNS_STYLES}\n  </style>`);
-      }
-      wrapper = wrapper.replace(
-        /(<div class="frame-wrap">)/,
-        `${panel}\n  $1`
-      );
+      atlasHtmlText = injectTestsTabIntoAtlasHtml(stripTestsTabFromAtlasHtml(atlasHtmlText), {
+        manifest,
+        pageKind: 'archived',
+      });
     } catch {
-      /* keep wrapper */
+      /* keep atlas.html */
     }
   }
+
+  // Rewrite absolute Atlas nav links in the wrapper for archived depth.
+  wrapper = rewriteWrapperLinksForArchived(wrapper, archivedLinks);
 
   if (injectBanner) {
     const date = (snapshot.generatedAt || '').slice(0, 10) || 'unknown';
@@ -180,7 +225,7 @@ export function writeRunArchive(options) {
       date,
       runId: snapshot.runId,
       runUrl: snapshot.runUrl,
-      latestHref: '/atlas/wanderweird/',
+      latestHref: archivedLinks.latest,
     });
   }
 
@@ -188,6 +233,7 @@ export function writeRunArchive(options) {
     fs.copyFileSync(testVideosPath, path.join(archiveRunDir, 'test-videos.json'));
   }
 
+  const atlasHtml = Buffer.from(atlasHtmlText);
   fs.writeFileSync(path.join(archiveRunDir, 'index.html'), wrapper, 'utf8');
   fs.writeFileSync(path.join(archiveRunDir, 'atlas.html.gz'), gzipBuffer(atlasHtml));
   fs.writeFileSync(path.join(archiveRunDir, 'bodies-search.json.gz'), gzipBuffer(bodies));

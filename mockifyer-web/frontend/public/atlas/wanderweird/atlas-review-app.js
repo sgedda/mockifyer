@@ -258,7 +258,7 @@
       index = sampleIndex();
       return;
     }
-    const res = await fetch('/atlas/wanderweird/history/index.json');
+    const res = await fetch('./history/index.json');
     if (!res.ok) throw new Error(`index HTTP ${res.status}`);
     index = await res.json();
   }
@@ -269,7 +269,7 @@
       exchangeCache[runId] = sampleExchange(runId);
       return exchangeCache[runId];
     }
-    const res = await fetch(`/atlas/wanderweird/runs/${encodeURIComponent(runId)}/requests.json`);
+    const res = await fetch(`./runs/${encodeURIComponent(runId)}/requests.json`);
     if (!res.ok) throw new Error(`requests ${runId} HTTP ${res.status}`);
     exchangeCache[runId] = await res.json();
     return exchangeCache[runId];
@@ -288,7 +288,7 @@
       return testVideosCache[runId];
     }
     try {
-      const res = await fetch(`/atlas/wanderweird/runs/${encodeURIComponent(runId)}/test-videos.json`);
+      const res = await fetch(`./runs/${encodeURIComponent(runId)}/test-videos.json`);
       if (!res.ok) {
         testVideosCache[runId] = { endpointsSeenInTests: {}, tests: [] };
         return testVideosCache[runId];
