@@ -9,13 +9,16 @@
  *
  * HAR → Atlas (Chrome DevTools export → interactive HTML):
  *   npx -p @sgedda/mockifyer-core mockifyer-atlas-har --har ./session.har --atlas-dir ./atlas-out
+ *
+ * By default HAR import keeps only API-like traffic (fetch/xhr / JSON-ish).
+ * Use --include-all to keep documents, scripts, CSS, images, etc.
  */
 
 import fs from 'fs';
 import path from 'path';
 import {
   buildAtlasHarJson,
-  networkEventsFromHar,
+  networkEventsFromHarDetailed,
   type HarDocument,
 } from '../utils/atlas-har';
 import type { NetworkEvent } from '../utils/network-event-types';
@@ -31,6 +34,10 @@ interface CliOptions {
   har?: string;
   atlasDir?: string;
   title?: string;
+  includeAll?: boolean;
+  include?: string[];
+  exclude?: string[];
+  keepHtmlFromApiHosts?: boolean;
   help?: boolean;
 }
 
@@ -58,6 +65,24 @@ function parseArgs(): CliOptions {
       options.atlasDir = args[++i];
     } else if (arg === '--title') {
       options.title = args[++i];
+    } else if (arg === '--include-all') {
+      options.includeAll = true;
+    } else if (arg === '--include') {
+      const value = args[++i];
+      if (!value) {
+        throw new Error('--include requires a glob or /regex/ pattern');
+      }
+      if (!options.include) options.include = [];
+      options.include.push(value);
+    } else if (arg === '--exclude') {
+      const value = args[++i];
+      if (!value) {
+        throw new Error('--exclude requires a glob or /regex/ pattern');
+      }
+      if (!options.exclude) options.exclude = [];
+      options.exclude.push(value);
+    } else if (arg === '--keep-html-api') {
+      options.keepHtmlFromApiHosts = true;
     }
   }
 
@@ -80,6 +105,10 @@ Atlas → HAR 1.2 (Chrome DevTools → Network → Import HAR, Proxyman, Charles
 HAR → Atlas HTML (no CI — paste a DevTools HAR export):
   mockifyer-atlas-har --har <session.har> [--atlas-dir <out-dir>] [--title "My App"]
 
+  Default import filter keeps API-like traffic only (Chrome _resourceType fetch/xhr,
+  or JSON/XML/SOAP mime / non-GET with body). Documents, JS, CSS, images, fonts,
+  media, wasm, data:/blob:/chrome-extension:, and websockets are dropped.
+
 Options:
   -d, --dir <path>           Atlas HTML output dir (reads atlas-events.json) → writes HAR
   -e, --events <path>        JSON array of NetworkEvent hops → writes HAR
@@ -88,6 +117,10 @@ Options:
       --atlas-dir <path>     Output dir for Atlas HTML (default: ./atlas-report)
       --title <name>         Atlas title when importing HAR (default: HAR Import)
   -s, --scenario <name>      Scenario comment / hop scenario field
+      --include-all          Keep every HAR entry (no API filter)
+      --include <pattern>    Force-keep URL (glob or /regex/; repeatable)
+      --exclude <pattern>    Force-drop URL (glob or /regex/; repeatable)
+      --keep-html-api        Keep text/html from API-like hosts/paths
       --include-incidents    Include incident rows (Atlas → HAR only)
   -h, --help                 Show this help
 
@@ -98,8 +131,12 @@ Examples:
   # From a saved hop dump
   mockifyer-atlas-har --events ./hops.json -o ./session.har
 
-  # From a Chrome DevTools HAR export
+  # From a Chrome DevTools HAR export (API filter on)
   mockifyer-atlas-har --har ./capture.har --atlas-dir ./atlas-out --title "My App"
+
+  # Keep everything, or pin specific URLs
+  mockifyer-atlas-har --har ./capture.har --include-all
+  mockifyer-atlas-har --har ./capture.har --include '*://api.example.com/*' --exclude '*/healthz'
 `);
 }
 
@@ -148,7 +185,15 @@ function writeAtlasFromHar(options: CliOptions): void {
   const scenario = options.scenario?.trim() || 'default';
 
   const har = loadHarDocument(harPath);
-  const events = networkEventsFromHar(har, { scenario });
+  const { events, summary } = networkEventsFromHarDetailed(har, {
+    scenario,
+    includeAll: options.includeAll,
+    include: options.include,
+    exclude: options.exclude,
+    keepHtmlFromApiHosts: options.keepHtmlFromApiHosts,
+  });
+  console.log(summary);
+
   const map = createEmptyAtlasDocMap(title);
   map.updatedAt = new Date().toISOString();
   const files = buildAtlasDocHtmlFiles(map, events);
@@ -161,9 +206,7 @@ function writeAtlasFromHar(options: CliOptions): void {
   }
 
   const indexPath = path.join(atlasDir, 'index.html');
-  console.log(
-    `Wrote Atlas (${events.length} hop(s) from HAR) → ${indexPath}`
-  );
+  console.log(`Wrote Atlas (${events.length} hop(s) from HAR) → ${indexPath}`);
 }
 
 function writeHarFromEvents(options: CliOptions): void {

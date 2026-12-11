@@ -29,6 +29,8 @@ npx -p @sgedda/mockifyer-core mockifyer-atlas-har \
 
 Open `./atlas-out/index.html` in a browser.
 
+**Default import filter (API-only):** browser DevTools HARs also contain documents, JS, CSS, images, fonts, media, and websockets. Those are dropped unless you opt out. Chrome entries with `_resourceType` `fetch` / `xhr` are kept; when that field is missing (Firefox/Safari/other), the importer keeps JSON-ish / XML / SOAP responses and non-GET requests with a body. It prints a one-line summary, e.g. `Imported 34 of 212 entries (178 filtered: 90 image, 40 script, …)`.
+
 Useful flags (from the CLI `--help`):
 
 | Flag | Meaning |
@@ -37,6 +39,21 @@ Useful flags (from the CLI `--help`):
 | `--atlas-dir <path>` | Output directory (default `./atlas-report`) |
 | `--title <name>` | Atlas title |
 | `-s, --scenario <name>` | Scenario field on imported hops |
+| `--include-all` | Keep every HAR entry (no API filter) |
+| `--include <pattern>` | Force-keep URL (glob or `/regex/`; repeatable) |
+| `--exclude <pattern>` | Force-drop URL (glob or `/regex/`; repeatable) |
+| `--keep-html-api` | Keep `text/html` from API-like hosts/paths (`api.`, `/api/`, …) |
+
+```bash
+# Keep everything from the capture
+npx -p @sgedda/mockifyer-core mockifyer-atlas-har --har ./capture.har --include-all
+
+# Pin or drop specific URLs
+npx -p @sgedda/mockifyer-core mockifyer-atlas-har \
+  --har ./capture.har \
+  --include '*://api.example.com/*' \
+  --exclude '*/healthz'
+```
 
 The same binary can also **export** HAR from an existing Atlas folder (`--dir`) or hop dump (`--events` / `-o`).
 

@@ -6,6 +6,11 @@
 import { formatUsageLabel } from './atlas-usage-annotations';
 import { usageListForHop } from './hop-display';
 import type { NetworkEvent } from './network-event-types';
+import {
+  filterHarEntriesForAtlas,
+  formatHarImportSummary,
+  type HarFilterResult,
+} from './atlas-har-filter';
 
 /** Soft cap so HAR files stay openable in browsers. */
 const MAX_HAR_BODY_CHARS = 512_000;
@@ -71,6 +76,8 @@ export interface HarEntry {
   serverIPAddress?: string;
   connection?: string;
   comment?: string;
+  /** Chrome DevTools HAR extension — `fetch` / `xhr` / `document` / … */
+  _resourceType?: string;
 }
 
 export interface HarLog {
@@ -281,6 +288,28 @@ export interface NetworkEventsFromHarOptions {
   scenario?: string;
   /** When true, keep entries with no request URL (default false). */
   includeEmpty?: boolean;
+  /**
+   * Keep every HAR entry (document/JS/CSS/images/…). Default false —
+   * only API-like traffic is imported.
+   */
+  includeAll?: boolean;
+  /** Force-keep URLs matching these globs or `/regex/` patterns. */
+  include?: string[];
+  /** Force-drop URLs matching these globs or `/regex/` patterns. */
+  exclude?: string[];
+  /**
+   * Keep `text/html` when the URL looks like an API host/path
+   * (`api.`, `/api/`, `/graphql`, …). Default false.
+   */
+  keepHtmlFromApiHosts?: boolean;
+}
+
+export interface NetworkEventsFromHarResult {
+  events: NetworkEvent[];
+  /** Import filter summary (total / kept / filtered-by-reason). */
+  filter: HarFilterResult;
+  /** One-line summary for CLI logs. */
+  summary: string;
 }
 
 function headersFromHar(headers: HarHeader[] | undefined): Record<string, string> | undefined {
@@ -377,11 +406,17 @@ export function harEntryToNetworkEvent(
 /**
  * Parse a HAR 1.2 document (or `{ log: { entries } }`) into NetworkEvent hops
  * suitable for {@link buildAtlasDocHtmlFiles}.
+ *
+ * By default drops browser static assets (documents, scripts, CSS, images, …)
+ * and keeps XHR/fetch / JSON-ish API traffic. See {@link filterHarEntriesForAtlas}.
+ *
+ * Returns `{ events, filter, summary }`. For a bare event array use
+ * {@link networkEventsFromHar} (same filter, events only).
  */
-export function networkEventsFromHar(
+export function networkEventsFromHarDetailed(
   har: HarDocument | { log?: { entries?: HarEntry[] } } | unknown,
   options?: NetworkEventsFromHarOptions
-): NetworkEvent[] {
+): NetworkEventsFromHarResult {
   const entries =
     har &&
     typeof har === 'object' &&
@@ -392,12 +427,36 @@ export function networkEventsFromHar(
   if (!entries) {
     throw new Error('Expected a HAR 1.2 document with log.entries[]');
   }
+
+  const filter = filterHarEntriesForAtlas(entries, {
+    includeAll: options?.includeAll,
+    include: options?.include,
+    exclude: options?.exclude,
+    keepHtmlFromApiHosts: options?.keepHtmlFromApiHosts,
+  });
+
   const includeEmpty = options?.includeEmpty === true;
   const events: NetworkEvent[] = [];
-  entries.forEach((entry, index) => {
+  filter.kept.forEach((entry, index) => {
     if (!entry?.request) return;
     if (!includeEmpty && !entry.request.url && !entry.request.method) return;
     events.push(harEntryToNetworkEvent(entry, index, options));
   });
-  return events;
+
+  return {
+    events,
+    filter,
+    summary: formatHarImportSummary(filter),
+  };
+}
+
+/**
+ * Parse a HAR 1.2 document into NetworkEvent hops (API filter on by default).
+ * Prefer {@link networkEventsFromHarDetailed} when you need the filter summary.
+ */
+export function networkEventsFromHar(
+  har: HarDocument | { log?: { entries?: HarEntry[] } } | unknown,
+  options?: NetworkEventsFromHarOptions
+): NetworkEvent[] {
+  return networkEventsFromHarDetailed(har, options).events;
 }
