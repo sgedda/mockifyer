@@ -136,6 +136,38 @@
       border-radius: 999px;
       margin-right: 0.35rem;
     }
+
+    .split-diff { display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; }
+    .diff-row {
+      border: 1px solid hsl(var(--border));
+      border-radius: 6px;
+      padding: 0.45rem 0.55rem;
+      margin: 0.35rem 0;
+      background: #fff;
+    }
+    .diff-row.volatile { opacity: 0.72; background: #f8fafc; }
+    .diff-row.added { border-left: 3px solid #16a34a; }
+    .diff-row.removed { border-left: 3px solid #dc2626; }
+    .diff-row.changed { border-left: 3px solid #d97706; }
+    .diff-path { font-weight: 650; margin-bottom: 0.25rem; word-break: break-all; }
+    .diff-kind { color: hsl(var(--muted)); font-weight: 700; }
+    .diff-values { display: grid; gap: 0.25rem; }
+    .diff-old { background: #fee2e2; padding: 0.2rem 0.35rem; border-radius: 4px; white-space: pre-wrap; word-break: break-word; }
+    .diff-new { background: #dcfce7; padding: 0.2rem 0.35rem; border-radius: 4px; white-space: pre-wrap; word-break: break-word; }
+    mark.intra { padding: 0 0.1rem; border-radius: 2px; }
+    mark.intra.del { background: #fecaca; }
+    mark.intra.add { background: #bbf7d0; }
+    details.volatile-collapse { margin: 0.5rem 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    details.volatile-collapse > summary {
+      cursor: pointer;
+      color: hsl(var(--muted));
+      font-size: 0.8rem;
+      font-weight: 650;
+      padding: 0.35rem 0.45rem;
+      background: #f1f5f9;
+      border-radius: 6px;
+    }
+    .diff-section.volatile-section { margin-top: 0.75rem; opacity: 0.85; }
     @media (max-width: 860px) {
       .layout { grid-template-columns: 1fr; grid-template-rows: 40vh 1fr; }
       .sidebar { border-right: 0; border-bottom: 1px solid hsl(var(--border)); }
@@ -156,7 +188,7 @@
     <label>Run A <select id="run-a"></select></label>
     <label>Run B <select id="run-b"></select></label>
     <label><input type="checkbox" id="shape-only" /> shape only</label>
-    <label><input type="checkbox" id="show-ignored" /> show ignored fields</label>
+    <label><input type="checkbox" id="show-ignored" /> show volatile</label>
     <label><input type="checkbox" id="unified" checked /> unified</label>
     <span class="hint">j / k · n / p = next/prev change</span>
   </div>
@@ -171,6 +203,6 @@
       <div class="diff-view" id="diff-view"></div>
     </section>
   </div>
-  <script src="./atlas-review-app.js"></script>
+  <script type="module" src="./atlas-review-app.js"></script>
 </body>
 </html>

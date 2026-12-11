@@ -42,6 +42,7 @@ export const HISTORY_UI_FILES = [
   ['atlas-history-app.js', 'atlas-history-app.js'],
   ['atlas-review.html', 'review.html'],
   ['atlas-review-app.js', 'atlas-review-app.js'],
+  ['atlas-structured-diff.mjs', 'atlas-structured-diff.mjs'],
 ];
 
 /**
@@ -434,7 +435,9 @@ export function preparePublicWanderweirdAtlas(options) {
   }
 
   for (const [srcName, destName] of HISTORY_UI_FILES) {
-    const src = path.join(ASSETS_DIR, srcName);
+    const fromAssets = path.join(ASSETS_DIR, srcName);
+    const fromLib = path.join(__dirname, srcName);
+    const src = fs.existsSync(fromAssets) ? fromAssets : fromLib;
     if (fs.existsSync(src)) {
       fs.copyFileSync(src, path.join(destDir, destName));
     }
