@@ -37,6 +37,7 @@ function main() {
   fs.copyFileSync(path.join(ASSETS, 'atlas-history-app.js'), path.join(OUT_DIR, 'atlas-history-app.js'));
   fs.copyFileSync(path.join(ASSETS, 'atlas-review.html'), path.join(OUT_DIR, 'review.html'));
   fs.copyFileSync(path.join(ASSETS, 'atlas-review-app.js'), path.join(OUT_DIR, 'atlas-review-app.js'));
+  fs.copyFileSync(path.join(ASSETS, 'atlas-structured-diff.mjs'), path.join(OUT_DIR, 'atlas-structured-diff.mjs'));
 
   const archived = injectArchivedRunBanner(
     `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>SAMPLE archived Atlas</title>
