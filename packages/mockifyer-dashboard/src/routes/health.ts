@@ -4,6 +4,7 @@ import { getDashboardContext, resolveRedisDiskMirrorOptions } from '../utils/das
 import { createDashboardMockStore } from '../utils/create-dashboard-mock-store';
 import { isCentralizedDashboardProvider } from '../utils/dashboard-provider';
 import { resolveDashboardDemoOptions } from '../utils/demo-mode';
+import { resolveProxyUpstreamGuardOptions } from '../utils/proxy-upstream-guard';
 
 const router = express.Router();
 
@@ -60,6 +61,10 @@ router.get('/', async (req: Request, res: Response) => {
     isCentralizedDashboardProvider(provider) ? resolveRedisDiskMirrorOptions(config) : null;
 
   const demo = resolveDashboardDemoOptions(config);
+  const proxyGuard = resolveProxyUpstreamGuardOptions({
+    demoMode: demo.demoMode,
+    proxyAllowedHosts: config.proxyAllowedHosts,
+  });
 
   return res.json({
     status: 'ok',
@@ -77,6 +82,7 @@ router.get('/', async (req: Request, res: Response) => {
     clientLaneTtlSec: demo.clientLaneTtlSec,
     rateLimitRpm: demo.rateLimitRpm,
     corsOrigins: demo.corsOrigins,
+    proxyAllowedHosts: proxyGuard.allowedHosts,
     timestamp: new Date().toISOString(),
   });
 });

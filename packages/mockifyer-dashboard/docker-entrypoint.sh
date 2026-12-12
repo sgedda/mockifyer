@@ -52,4 +52,8 @@ if [ -n "${MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM:-}" ]; then
   set -- "$@" --rate-limit-rpm "$MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM"
 fi
 
+if [ -n "${MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS:-}" ]; then
+  set -- "$@" --proxy-allowed-hosts "$MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS"
+fi
+
 exec node dist/cli.js "$@"

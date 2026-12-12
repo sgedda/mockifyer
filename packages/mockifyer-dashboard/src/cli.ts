@@ -67,6 +67,10 @@ program
     '--rate-limit-rpm <n>',
     'Max /api requests per IP per minute (env: MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM). Demo default: 120'
   )
+  .option(
+    '--proxy-allowed-hosts <hosts>',
+    'Comma-separated hostnames allowed for /api/proxy upstream fetches; exact or *.suffix (env: MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS). Demo mode with no list refuses all upstreams'
+  )
   .parse(process.argv);
 
 const options = program.opts();
@@ -143,6 +147,9 @@ async function main() {
       ...(redisDiskMirror !== undefined ? { redisDiskMirror } : {}),
       ...(options.demo ? { demoMode: true } : {}),
       ...(options.corsOrigins ? { corsOrigins: String(options.corsOrigins) } : {}),
+      ...(options.proxyAllowedHosts
+        ? { proxyAllowedHosts: String(options.proxyAllowedHosts) }
+        : {}),
       ...(typeof clientLaneTtlSec === 'number' && Number.isFinite(clientLaneTtlSec)
         ? { clientLaneTtlSec }
         : {}),

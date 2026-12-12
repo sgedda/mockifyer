@@ -50,6 +50,13 @@ export interface DashboardContextConfig {
    * Env: `MOCKIFYER_DASHBOARD_CORS_ORIGINS` (comma-separated).
    */
   corsOrigins?: string[] | string;
+  /**
+   * Host allow-list for `/api/proxy` real upstream fetches (exact hostname or `*.suffix`).
+   * Env: `MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS` (comma-separated).
+   * When unset outside demo mode, upstream hosts are unrestricted (local dev).
+   * When set (or in demo mode), private/loopback targets are also blocked.
+   */
+  proxyAllowedHosts?: string[] | string | null;
 }
 
 function envTruthy(key: string): boolean {

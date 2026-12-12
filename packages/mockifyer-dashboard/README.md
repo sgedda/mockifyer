@@ -52,6 +52,7 @@ npx mockifyer-dashboard --base /dashboard
 - `--cors-origins <list>` - Comma-separated browser Origins allowed for CORS (`MOCKIFYER_DASHBOARD_CORS_ORIGINS`). Default: `*` when unset.
 - `--client-lane-ttl <seconds>` - TTL for client lane scenario keys (`MOCKIFYER_CLIENT_LANE_TTL_SEC`). Demo default: `7200`.
 - `--rate-limit-rpm <n>` - Max `/api` requests per IP per minute (`MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM`). Demo default: `120`.
+- `--proxy-allowed-hosts <hosts>` - Comma-separated hostnames allowed for `/api/proxy` **real** upstream fetches (`MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS`). Exact match or leading `*.` for subdomains. Mock replay is not gated. In `--demo` with no list configured, all upstream fetches are refused.
 
 Open the UI scoped to one visitor lane: `/settings?clientId=<lane-id>#client-lanes`.
 
@@ -74,6 +75,7 @@ See [docs/HOSTED_DASHBOARD.md](../../docs/HOSTED_DASHBOARD.md) for connecting a 
 - `MOCKIFYER_DASHBOARD_CORS_ORIGINS` - Comma-separated Origins (exact match). Unset → allow `*`
 - `MOCKIFYER_CLIENT_LANE_TTL_SEC` - Expiry for `client_scenario:{clientId}` keys
 - `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM` - Per-IP rate limit for `/api/*`
+- `MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS` - Comma-separated upstream host allow-list for `/api/proxy` (exact or `*.example.com`). When set (or in demo mode), private/loopback/link-local/metadata targets are blocked after DNS resolution; redirects are validated per hop. Unset outside demo → open proxy for local dev. Demo with unset list → refuse all upstreams (mocks still served).
 
 ### Subpath / embedding (e.g. `/dashboard`)
 
