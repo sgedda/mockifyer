@@ -42,6 +42,7 @@ export const CONTENT_ROUTES_WITH_FULL_BODY = new Set([
   '/guides/browser-record-replay',
   '/guides/mockifyer-atlas',
   '/guides/atlas-from-playwright',
+  '/guides/how-atlas-works',
   '/guides/streaming',
   '/comparisons',
   '/faq',
@@ -219,6 +220,20 @@ const GUIDE_BODIES: Record<string, Omit<PrerenderBodyContent, 'links'>> = {
         paragraphs: [
           'Wire globalTeardown in playwright.config.ts. After the suite, fetch dashboard network events, scrub secrets, and call buildAtlasDocHtmlFiles to write e2e/atlas-report/.',
           'Upload e2e/atlas-report/ with actions/upload-artifact@v4 (name atlas-architecture), including the public /wanderweird/ package Pages publishes for mockifyer.dev.',
+        ],
+      },
+    ],
+  },
+  '/guides/how-atlas-works': {
+    h1: 'How Mockifyer Atlas Works',
+    summary:
+      'What Atlas shows, what Mockifyer captures versus what you set up, Playwright reporter steps with a running dashboard, and HAR → Atlas without CI.',
+    sections: [
+      {
+        heading: 'Playwright path and HAR path',
+        paragraphs: [
+          'Install Mockifyer in the app with recording on, keep the dashboard running during the suite, add the @sgedda/mockifyer-core/playwright reporter, then open ./atlas-report. Without the app + dashboard, Atlas HTML is empty.',
+          'Or export a HAR from DevTools / Proxyman / Playwright recordHar and run mockifyer-atlas-har --har. Default API filter and secret redaction apply; use --no-redact only locally when needed.',
         ],
       },
     ],

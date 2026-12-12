@@ -48,6 +48,13 @@ test.describe('Guide Pages', () => {
     await expect(page.getByText(/globalTeardown/i).first()).toBeVisible();
   });
 
+  test('should load How Atlas works guide', async ({ page }) => {
+    await page.goto('/guides/how-atlas-works');
+    await expect(page.getByRole('heading', { name: /How Atlas works/i })).toBeVisible();
+    await expect(page.getByText(/Path A — Playwright tests/i)).toBeVisible();
+    await expect(page.getByText(/useGlobalFetch: true/i).first()).toBeVisible();
+  });
+
   test('should load Streaming guide', async ({ page }) => {
     await page.goto('/guides/streaming');
     await expect(
@@ -65,6 +72,7 @@ test.describe('Guide Pages', () => {
       '/guides/react-native-without-msw',
       '/guides/how-to-mock-api-calls-in-react-native',
       '/guides/atlas-from-playwright',
+      '/guides/how-atlas-works',
       '/guides/streaming',
     ];
 

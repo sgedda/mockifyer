@@ -128,6 +128,11 @@ var PAGE_SEO = {
     description: "Record traffic during Playwright tests with Mockifyer, build Atlas HTML in global teardown, and upload it as a CI artifact.",
     path: "/guides/atlas-from-playwright"
   },
+  "/guides/how-atlas-works": {
+    title: "How Mockifyer Atlas Works",
+    description: "What Atlas shows, what Mockifyer captures vs what you set up, Playwright reporter steps, and HAR → Atlas without CI.",
+    path: "/guides/how-atlas-works"
+  },
   "/guides/streaming": {
     title: "Mocking SSE and Streaming APIs with Mockifyer",
     description: "Record and replay SSE and chunked HTTP streams: tee on record, paced ReadableStream replay, drift caps, and dashboard chunk timelines.",
@@ -195,6 +200,7 @@ var CONTENT_ROUTES_WITH_FULL_BODY = /* @__PURE__ */ new Set([
   "/guides/browser-record-replay",
   "/guides/mockifyer-atlas",
   "/guides/atlas-from-playwright",
+  "/guides/how-atlas-works",
   "/guides/streaming",
   "/comparisons",
   "/faq",
