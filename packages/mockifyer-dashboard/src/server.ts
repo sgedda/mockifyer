@@ -19,7 +19,10 @@ import { favoritesRouter } from './routes/favorites';
 import { memoryRouter } from './routes/memory';
 import driftRouter from './routes/drift';
 import { dashboardApiNoCache } from './utils/api-no-cache';
-import { dashboardCors } from './utils/cors';
+import { createDashboardCors } from './utils/cors';
+import { resolveDashboardDemoOptions } from './utils/demo-mode';
+import { createDashboardRateLimiter } from './utils/rate-limit';
+import { createDemoModeGuard } from './middleware/demo-guards';
 import {
   attachDashboardContext,
   type DashboardContextConfig,
@@ -28,6 +31,13 @@ import {
 } from './utils/dashboard-context';
 
 export type { DashboardContextConfig, RedisDiskMirrorConfigInput, RedisDiskMirrorResolved };
+export {
+  resolveDashboardDemoOptions,
+  DEMO_MODE_ENV,
+  CORS_ORIGINS_ENV,
+  CLIENT_LANE_TTL_ENV,
+  RATE_LIMIT_RPM_ENV,
+} from './utils/demo-mode';
 
 /**
  * Same limit string the dashboard uses for `express.json` / `urlencoded` (env
@@ -55,13 +65,19 @@ export function createServer(
   config: DashboardContextConfig = { provider: 'filesystem' }
 ): express.Application {
   const app = express();
+  const demoOptions = resolveDashboardDemoOptions(config);
   const dashboardConfig = {
     ...config,
     mockDataPath,
     driftConfigPath: config.driftConfigPath || path.join(process.cwd(), 'mockifyer.drift.json'),
+    demoMode: demoOptions.demoMode,
+    clientLaneTtlSec: demoOptions.clientLaneTtlSec,
+    rateLimitRpm: demoOptions.rateLimitRpm,
+    corsOrigins: demoOptions.corsOrigins,
   };
   app.locals.mockDataPath = mockDataPath;
   app.locals.dashboardConfig = dashboardConfig;
+  app.locals.demoOptions = demoOptions;
   // Live JSON must not 304: fetch() treats 304 as !ok with an empty body.
   app.set('etag', false);
 
@@ -86,8 +102,32 @@ export function createServer(
 
   /** Avoid stale dashboard data: browsers may cache GET /api/* otherwise. */
   app.use('/api', dashboardApiNoCache);
-  
-  app.use(dashboardCors);
+
+  app.use(createDashboardCors({ corsOrigins: demoOptions.corsOrigins }));
+  app.use(
+    '/api',
+    createDashboardRateLimiter({
+      rpm: demoOptions.rateLimitRpm,
+      skip: (req) => {
+        const p = (req.path || '').replace(/\/+$/, '') || '/';
+        return p === '/' || p === '/health' || p.endsWith('/health');
+      },
+    })
+  );
+  app.use(createDemoModeGuard(demoOptions));
+
+  if (demoOptions.demoMode) {
+    console.log(
+      `[Server] Demo mode ON — mocks/global scenario read-only; lane scenario selection allowed` +
+        (demoOptions.clientLaneTtlSec
+          ? `; client lane TTL ${demoOptions.clientLaneTtlSec}s`
+          : '') +
+        (demoOptions.rateLimitRpm ? `; rate limit ${demoOptions.rateLimitRpm}/min` : '')
+    );
+  }
+  if (demoOptions.corsOrigins.length > 0) {
+    console.log(`[Server] CORS allow-list: ${demoOptions.corsOrigins.join(', ')}`);
+  }
 
   // API routes - must be registered BEFORE static file serving
   app.use('/api/mocks', mocksRouter);

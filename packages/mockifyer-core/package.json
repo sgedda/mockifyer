@@ -9,6 +9,7 @@
     "./dist/index.js": "./dist/index.browser.js",
     "./index.js": "./index.browser.js",
     "./dist/utils/scenario.js": "./dist/utils/scenario.browser.js",
+    "./dist/utils/client-id.js": "./dist/utils/client-id.web.js",
     "./dist/utils/network-body-spill.js": "./dist/utils/network-body-spill.browser.js",
     "./dist/utils/mirror-proxy-recording-to-client.js": "./dist/utils/mirror-proxy-recording-to-client.browser.js",
     "./dist/utils/serialize-proxy-request-body.js": "./dist/utils/serialize-proxy-request-body.browser.js",

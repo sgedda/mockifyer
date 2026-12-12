@@ -221,6 +221,35 @@ export default function Dashboard({
     }
   }, [location.pathname])
 
+  const scopedClientId = (searchParams.get(DASHBOARD_Q.clientId) ?? '').trim()
+
+  // Deep-link: ?clientId=… opens Settings → Client lanes (keeps the query for Network filters too).
+  useEffect(() => {
+    if (!scopedClientId) return
+    if (location.hash === `#${CLIENT_LANES_SECTION_ID}` && activeTab === 'settings') return
+    if (activeTab === 'network') return // Network already scopes by the same query param
+    if (activeTab === 'settings' && location.hash === `#${CLIENT_LANES_SECTION_ID}`) return
+    // Only auto-redirect from the default landing / stats so Network/Mocks deep-links still work.
+    if (activeTab !== 'stats' && activeTab !== 'settings') return
+    if (activeTab === 'settings') {
+      if (location.hash !== `#${CLIENT_LANES_SECTION_ID}`) {
+        navigate(
+          { pathname: '/settings', search: location.search, hash: `#${CLIENT_LANES_SECTION_ID}` },
+          { replace: true }
+        )
+      }
+      return
+    }
+    navigate(
+      {
+        pathname: '/settings',
+        search: location.search,
+        hash: `#${CLIENT_LANES_SECTION_ID}`,
+      },
+      { replace: true }
+    )
+  }, [scopedClientId, activeTab, location.hash, location.search, navigate])
+
   const urlScenario = searchParams.get(DASHBOARD_Q.scenario)
 
   useEffect(() => {
@@ -573,6 +602,33 @@ export default function Dashboard({
             </DropdownMenu>
           </div>
         </header>
+        {scopedClientId ? (
+          <div
+            className="border-b border-sky-500/40 bg-sky-500/10 px-6 py-2.5 text-sm text-sky-950 dark:text-sky-100 flex flex-wrap items-center justify-between gap-2"
+            data-testid="client-scope-banner"
+          >
+            <p>
+              Scoped to client lane{' '}
+              <span className="font-mono font-medium">{scopedClientId}</span>. Switch this lane&apos;s
+              scenario in Client lanes — the global scenario picker does not affect it (strict lane mode).
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="shrink-0 border-sky-600/50 bg-background/80"
+              onClick={() =>
+                navigate({
+                  pathname: '/settings',
+                  search: location.search,
+                  hash: `#${CLIENT_LANES_SECTION_ID}`,
+                })
+              }
+            >
+              Open client lane
+            </Button>
+          </div>
+        ) : null}
         {viewingScratch ? (
           <div className="border-b border-amber-500/40 bg-amber-500/10 px-6 py-2.5 text-sm text-amber-950 dark:text-amber-100 flex flex-wrap items-center justify-between gap-2">
             <p>

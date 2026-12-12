@@ -48,6 +48,14 @@ npx mockifyer-dashboard --base /dashboard
 - `--redis-mirror-disk` - With `redis`: after recording from upstream, also write `mock-data/<scenario>/redis/<hash>.json` for version control (see env below).
 - `--redis-disk-fallback` - With `redis`: if Redis has no mock, scan JSON under `mock-data/<scenario>/` before calling upstream.
 - `--redis-disk-dual` - Shorthand for both `--redis-mirror-disk` and `--redis-disk-fallback`.
+- `--demo` - Hosted demo mode: mocks/global scenario writes are blocked; per-lane scenario (and lane date) selection stays allowed; proxy does not record new mocks (`MOCKIFYER_DASHBOARD_DEMO_MODE`).
+- `--cors-origins <list>` - Comma-separated browser Origins allowed for CORS (`MOCKIFYER_DASHBOARD_CORS_ORIGINS`). Default: `*` when unset.
+- `--client-lane-ttl <seconds>` - TTL for client lane scenario keys (`MOCKIFYER_CLIENT_LANE_TTL_SEC`). Demo default: `7200`.
+- `--rate-limit-rpm <n>` - Max `/api` requests per IP per minute (`MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM`). Demo default: `120`.
+
+Open the UI scoped to one visitor lane: `/settings?clientId=<lane-id>#client-lanes`.
+
+See [docs/HOSTED_DASHBOARD.md](../../docs/HOSTED_DASHBOARD.md) for connecting a deployed static web app to a hosted dashboard.
 
 ### Environment Variables
 
@@ -62,6 +70,10 @@ npx mockifyer-dashboard --base /dashboard
 - `MOCKIFYER_REDIS_MIRROR_DISK` - If `true`/`1`: same as `--redis-mirror-disk` (can combine with CLI / `createServer` config)
 - `MOCKIFYER_REDIS_DISK_READ_FALLBACK` - If `true`/`1`: same as `--redis-disk-fallback`
 - `MOCKIFYER_NETWORK_LOG_MAX_LIST_BYTES` - Maximum bytes for network log body previews (default varies by storage; ~200KB for filesystem, ~50KB for Redis/SQLite)
+- `MOCKIFYER_DASHBOARD_DEMO_MODE` - `true`/`1` for hosted demo hardening (see `--demo`)
+- `MOCKIFYER_DASHBOARD_CORS_ORIGINS` - Comma-separated Origins (exact match). Unset → allow `*`
+- `MOCKIFYER_CLIENT_LANE_TTL_SEC` - Expiry for `client_scenario:{clientId}` keys
+- `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM` - Per-IP rate limit for `/api/*`
 
 ### Subpath / embedding (e.g. `/dashboard`)
 

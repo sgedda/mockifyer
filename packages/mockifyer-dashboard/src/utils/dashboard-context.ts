@@ -30,6 +30,26 @@ export interface DashboardContextConfig {
   redisDiskMirror?: RedisDiskMirrorConfigInput;
   /** Path to drift config file. Defaults to `mockifyer.drift.json` in the dashboard's working directory (matches CLI default). */
   driftConfigPath?: string;
+  /**
+   * Hosted demo mode: mocks/global scenario writes blocked; lane scenario selection allowed.
+   * Env: `MOCKIFYER_DASHBOARD_DEMO_MODE=true`.
+   */
+  demoMode?: boolean;
+  /**
+   * TTL for per-client lane scenario keys (`client_scenario:{id}`). Demo mode defaults to 2h.
+   * Env: `MOCKIFYER_CLIENT_LANE_TTL_SEC`.
+   */
+  clientLaneTtlSec?: number;
+  /**
+   * Max `/api/*` requests per client IP per minute. Demo mode defaults to 120. `0` disables.
+   * Env: `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM`.
+   */
+  rateLimitRpm?: number;
+  /**
+   * Allowed browser Origins for CORS (exact). Empty / unset → `Access-Control-Allow-Origin: *`.
+   * Env: `MOCKIFYER_DASHBOARD_CORS_ORIGINS` (comma-separated).
+   */
+  corsOrigins?: string[] | string;
 }
 
 function envTruthy(key: string): boolean {

@@ -132,10 +132,23 @@ router.put('/:clientId/scenario', async (req: Request, res: Response) => {
 
     const store = createDashboardMockStore(config, mockDataPath);
     try {
-      await store.setLaneScenario(canonicalClientId, scenarioValue);
+      const ttlSec =
+        typeof config.clientLaneTtlSec === 'number' && config.clientLaneTtlSec > 0
+          ? config.clientLaneTtlSec
+          : 0;
+      await store.setLaneScenario(
+        canonicalClientId,
+        scenarioValue,
+        ttlSec > 0 ? { ttlSec } : undefined
+      );
       const lanes = await store.listClientLanes();
       const globalScenario = await store.getActiveScenario();
-      return res.json({ success: true, lanes, globalScenario });
+      return res.json({
+        success: true,
+        lanes,
+        globalScenario,
+        ...(ttlSec > 0 ? { laneTtlSec: ttlSec } : {}),
+      });
     } finally {
       await store.close().catch(() => undefined);
     }
