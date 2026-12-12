@@ -32,6 +32,7 @@ const HowToMockApiCallsInReactNative = lazy(() => import('./pages/guides/HowToMo
 const BrowserRecordReplay = lazy(() => import('./pages/guides/BrowserRecordReplay'))
 const MockifyerAtlas = lazy(() => import('./pages/guides/MockifyerAtlas'))
 const AtlasFromPlaywright = lazy(() => import('./pages/guides/AtlasFromPlaywright'))
+const HowAtlasWorks = lazy(() => import('./pages/guides/HowAtlasWorks'))
 const Streaming = lazy(() => import('./pages/guides/Streaming'))
 const ResfeberE2E = lazy(() => import('./pages/guides/ResfeberE2E'))
 const MockDataGenerator = lazy(() => import('./pages/MockDataGenerator'))
@@ -121,6 +122,7 @@ function App() {
               <Route path="/guides/browser-record-replay" element={<BrowserRecordReplay />} />
               <Route path="/guides/mockifyer-atlas" element={<MockifyerAtlas />} />
               <Route path="/guides/atlas-from-playwright" element={<AtlasFromPlaywright />} />
+              <Route path="/guides/how-atlas-works" element={<HowAtlasWorks />} />
               <Route path="/guides/streaming" element={<Streaming />} />
               <Route path="/guides/resfeber-e2e" element={<ResfeberE2E />} />
               

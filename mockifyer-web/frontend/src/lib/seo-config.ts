@@ -127,6 +127,12 @@ export const PAGE_SEO: Record<string, PageSeoConfig> = {
       'Record traffic during Playwright tests with Mockifyer, build Atlas HTML in global teardown, and upload it as a CI artifact.',
     path: '/guides/atlas-from-playwright',
   },
+  '/guides/how-atlas-works': {
+    title: 'How Mockifyer Atlas Works',
+    description:
+      'What Atlas shows, what Mockifyer captures vs what you set up, Playwright reporter steps, and HAR → Atlas without CI.',
+    path: '/guides/how-atlas-works',
+  },
   '/guides/streaming': {
     title: 'Mocking SSE and Streaming APIs with Mockifyer',
     description:
@@ -200,6 +206,9 @@ export const RESFEBER_ATLAS_HREF = '/atlas/resfeber/'
 
 /** How-to: generate Atlas HTML from a Playwright E2E run (CI artifact). */
 export const ATLAS_FROM_PLAYWRIGHT_HREF = '/guides/atlas-from-playwright'
+
+/** Full Atlas explainer: Playwright path + HAR path + honest limits. */
+export const HOW_ATLAS_WORKS_HREF = '/guides/how-atlas-works'
 
 /** Provenance for the hosted WanderWeird showcase Atlas (from e2e teardown artifact). */
 export const WANDERWEIRD_ATLAS_SHOWCASE = {

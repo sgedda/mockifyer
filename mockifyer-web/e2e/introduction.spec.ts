@@ -71,19 +71,34 @@ test.describe('Introduction Page', () => {
     await expect(section).toBeVisible();
     await expect(page.getByRole('heading', { name: /See what Mockifyer sees/i })).toBeVisible();
     await expect(
-      section.getByText(/Generated automatically from 1205 requests in our Playwright E2E suite/i)
+      section.getByText(/Built from our Playwright E2E suite against the WanderWeird demo app/i)
     ).toBeVisible();
     await expect(section.getByRole('img', { name: /WanderWeird Atlas/i })).toBeVisible();
-    await expect(section.getByText(/Run your Playwright tests with Mockifyer/i)).toBeVisible();
-    await expect(section.getByText(/Atlas artifact \(CI\)/i)).toBeVisible();
+    await expect(section.getByText(/Mockifyer in your app \+ dashboard running/i)).toBeVisible();
+    await expect(section.getByText(/Add the Playwright reporter/i)).toBeVisible();
+    await expect(section.getByText(/Atlas HTML after the run/i)).toBeVisible();
+    await expect(section.getByText(/Fully automated with GitHub Actions/i)).toBeVisible();
+    await expect(section.getByText(/nightly schedule and manual runs/i)).toBeVisible();
+    const copyWorkflow = section.getByRole('link', { name: /Copy the workflow/i });
+    await expect(copyWorkflow).toBeVisible();
+    await expect(copyWorkflow).toHaveAttribute(
+      'href',
+      'https://github.com/sgedda/mockifyer/blob/main/.github/workflows/e2e.yml'
+    );
+    const historyLink = section.getByRole('link', { name: /View history/i });
+    await expect(historyLink).toBeVisible();
+    await expect(historyLink).toHaveAttribute('href', '/atlas/wanderweird/history.html');
+    await expect(
+      section.getByText(/No tests\? Export a HAR from browser DevTools/i)
+    ).toBeVisible();
 
     const openLink = section.getByRole('link', { name: /Open full Atlas/i });
     await expect(openLink).toBeVisible();
     await expect(openLink).toHaveAttribute('href', '/atlas/wanderweird/');
 
-    const howTo = section.getByRole('link', { name: /How to automate this/i });
+    const howTo = section.getByRole('link', { name: /How Atlas works/i });
     await expect(howTo).toBeVisible();
-    await expect(howTo).toHaveAttribute('href', '/guides/atlas-from-playwright');
+    await expect(howTo).toHaveAttribute('href', '/guides/how-atlas-works');
   });
 
   test('should display showcase videos', async ({ page }) => {

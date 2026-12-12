@@ -86,7 +86,7 @@ setupMockifyer({
 
 Generate interactive Atlas HTML from a DevTools HAR or from Playwright dashboard traffic:
 
-- **[Atlas in 5 minutes](../../docs/ATLAS_IN_5_MINUTES.md)** — `mockifyer-atlas-har --har …` then the Playwright reporter
+- **[Atlas in 5 minutes](../../docs/ATLAS_IN_5_MINUTES.md)** — export a HAR (Chrome/Edge/Firefox/Safari, Charles/Proxyman, or Playwright `recordHar`), then `mockifyer-atlas-har --har …` (secrets redacted by default; `--no-redact` to keep them) or the Playwright reporter
 - Package entry: `@sgedda/mockifyer-core/playwright` (optional peer `@playwright/test`)
 
 ## Documentation

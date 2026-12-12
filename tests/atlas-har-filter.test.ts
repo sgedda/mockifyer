@@ -112,7 +112,7 @@ describe('atlas HAR import filter', () => {
     });
     expect(events).toHaveLength(4);
     expect(events.every((e) => e.scenario === 'fixture')).toBe(true);
-    expect(summary).toBe(formatHarImportSummary(filter));
+    expect(summary).toBe(`${formatHarImportSummary(filter)} · secrets redacted`);
     expect(networkEventsFromHar(mixed)).toHaveLength(4);
   });
 
