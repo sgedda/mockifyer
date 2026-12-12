@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -17,11 +17,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import CodeBlock from '@/components/CodeBlock'
-import {
-  ATLAS_FROM_PLAYWRIGHT_HREF,
-  WANDERWEIRD_ATLAS_HREF,
-  WANDERWEIRD_ATLAS_SHOWCASE,
-} from '@/lib/seo-config'
+import { WANDERWEIRD_ATLAS_HREF } from '@/lib/seo-config'
 
 const StartPageMockGenerator = lazy(() => import('@/components/StartPageMockGenerator'))
 
@@ -31,12 +27,14 @@ const STACKBLITZ_QUICKSTART_URL =
 const ATLAS_IN_5_MINUTES_URL =
   'https://github.com/sgedda/mockifyer/blob/main/docs/ATLAS_IN_5_MINUTES.md'
 
+const WANDERWEIRD_ATLAS_MANIFEST_URL = '/atlas/wanderweird/manifest.json'
+
 const ATLAS_PLAYWRIGHT_REPORTER = `reporter: [['list'], ['@sgedda/mockifyer-core/playwright']]`
 
-const ATLAS_HAR_CLI = `npx -p @sgedda/mockifyer-core mockifyer-atlas-har \\
-  --har ./my.har \\
-  --atlas-dir ./atlas-out \\
-  --title "My App"`
+interface WanderWeirdAtlasStats {
+  totalRequests: number
+  runDate: string
+}
 
 const NODE_SETUP = `import { setupMockifyer } from '@sgedda/mockifyer-axios';
 
@@ -69,6 +67,44 @@ interface MediaItem {
 
 export default function Introduction() {
   const [selectedMedia, setSelectedMedia] = useState(0)
+  const [atlasStats, setAtlasStats] = useState<WanderWeirdAtlasStats | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadAtlasStats() {
+      try {
+        const response = await fetch(WANDERWEIRD_ATLAS_MANIFEST_URL)
+        if (!response.ok) return
+        const data = (await response.json()) as {
+          overview?: { totalRequests?: unknown }
+          syncedAt?: unknown
+        }
+        const totalRequests = data.overview?.totalRequests
+        const syncedAt = data.syncedAt
+        if (
+          cancelled ||
+          typeof totalRequests !== 'number' ||
+          !Number.isFinite(totalRequests) ||
+          typeof syncedAt !== 'string' ||
+          syncedAt.length < 10
+        ) {
+          return
+        }
+        setAtlasStats({
+          totalRequests,
+          runDate: syncedAt.slice(0, 10),
+        })
+      } catch {
+        // Keep copy without hardcoded counts when the manifest is unavailable.
+      }
+    }
+
+    void loadAtlasStats()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const mediaItems: MediaItem[] = [
     {
@@ -429,54 +465,50 @@ export default function Introduction() {
             <h2 id="atlas-showcase-heading" className="text-3xl font-semibold tracking-tight mb-4">
               See what Mockifyer sees
             </h2>
-            <p className="text-muted-foreground leading-relaxed mb-3">
-              Generated automatically from {WANDERWEIRD_ATLAS_SHOWCASE.totalRequests} requests in our
-              Playwright E2E suite against the WanderWeird demo app. Mockifyer recorded the traffic
-              during the tests, then built this Atlas as a test artifact — endpoints, multi-hop flows,
-              and mocked vs live calls.
+            <p className="text-muted-foreground leading-relaxed mb-2">
+              Built from our Playwright E2E suite against the WanderWeird demo app — endpoints,
+              multi-hop flows, and mocked vs live calls.
+              {atlasStats
+                ? ` ${atlasStats.totalRequests} requests · run date ${atlasStats.runDate}.`
+                : null}
             </p>
-            <p className="text-sm text-muted-foreground mb-6">
-              Secrets scrubbed. Light-mode interactive map. Run date{' '}
-              {WANDERWEIRD_ATLAS_SHOWCASE.runDate}.
+            <p className="text-sm text-muted-foreground mb-1">
+              Secrets scrubbed. Light-mode interactive map.
+            </p>
+            <p className="text-xs text-muted-foreground mb-6">
+              Requires the next mockifyer-core release
             </p>
 
-            <ol
-              className="mb-6 grid gap-3 sm:grid-cols-3 text-left"
-              aria-label="How Atlas is produced from Playwright"
-            >
-              <li className="rounded-lg border border-border bg-muted/30 p-3">
-                <div className="text-xs font-semibold text-primary mb-1">1. Run Playwright</div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Run your Playwright tests with Mockifyer recording on the app under test.
-                </p>
-              </li>
-              <li className="rounded-lg border border-border bg-muted/30 p-3">
-                <div className="text-xs font-semibold text-primary mb-1">2. Traffic is recorded</div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Hops land in the dashboard network log while the suite exercises real flows.
-                </p>
-              </li>
-              <li className="rounded-lg border border-border bg-muted/30 p-3">
-                <div className="text-xs font-semibold text-primary mb-1">3. Atlas artifact (CI)</div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Global teardown builds Atlas HTML; GitHub Actions uploads it every run.
-                </p>
-              </li>
-            </ol>
-
-            <div className="flex flex-wrap gap-3">
-              <a href={WANDERWEIRD_ATLAS_HREF} className="inline-flex">
-                <Button size="lg" className="h-11 px-6 font-medium group">
-                  Open full Atlas
-                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </Button>
-              </a>
-              <Link to={ATLAS_FROM_PLAYWRIGHT_HREF} className="inline-flex">
-                <Button size="lg" variant="outline" className="h-11 px-6 font-medium">
-                  How to automate this
-                </Button>
-              </Link>
+            <div className="mb-5 space-y-2">
+              <div className="text-xs font-semibold text-primary">
+                Already have Playwright tests? Add one line
+              </div>
+              <p className="text-xs text-muted-foreground">
+                in <code className="bg-muted px-1 rounded">playwright.config.ts</code>
+              </p>
+              <CodeBlock language="typescript" code={ATLAS_PLAYWRIGHT_REPORTER} small />
             </div>
+
+            <p className="text-sm text-muted-foreground leading-relaxed mb-6">
+              No tests? Record your app in Chrome DevTools (Network tab, right-click, Save all as
+              HAR), then run one command to turn it into an Atlas.{' '}
+              <a
+                href={ATLAS_IN_5_MINUTES_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline font-medium inline-flex items-center gap-1"
+              >
+                Atlas in 5 minutes
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </p>
+
+            <a href={WANDERWEIRD_ATLAS_HREF} className="inline-flex">
+              <Button size="lg" className="h-11 px-6 font-medium group">
+                Open full Atlas
+                <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </Button>
+            </a>
           </div>
 
           <a
@@ -486,7 +518,7 @@ export default function Introduction() {
           >
             <img
               src="/atlas/wanderweird/preview.jpg"
-              alt="WanderWeird Atlas overview: 21 observed endpoints, 1205 requests, and a system diagram of mocked vs live hosts"
+              alt="WanderWeird Atlas overview: system diagram of mocked vs live hosts"
               width={1600}
               height={617}
               loading="lazy"
@@ -494,58 +526,6 @@ export default function Introduction() {
               className="w-full h-auto"
             />
           </a>
-        </div>
-
-        <div className="mt-12" aria-labelledby="atlas-how-to-heading">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
-            <h3 id="atlas-how-to-heading" className="text-xl font-semibold tracking-tight">
-              How to use it
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Requires the next mockifyer-core release
-            </p>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
-              <div className="text-xs font-semibold text-primary">
-                Already have Playwright tests? Add one line
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Add this in <code className="bg-muted px-1 rounded">playwright.config.ts</code>. Run
-                your tests with the app going through Mockifyer — Atlas HTML is generated after the
-                run. Optional:{' '}
-                <code className="bg-muted px-1 rounded">mockifyer.atlas.config.js</code>.
-              </p>
-              <CodeBlock language="typescript" code={ATLAS_PLAYWRIGHT_REPORTER} small />
-            </div>
-
-            <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
-              <div className="text-xs font-semibold text-primary">
-                No tests yet? Try it from a HAR
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Export a HAR from the DevTools Network tab, then run the CLI. By default only
-                fetch/XHR/API calls are kept — pass{' '}
-                <code className="bg-muted px-1 rounded">--include-all</code> for everything.
-              </p>
-              <CodeBlock language="bash" code={ATLAS_HAR_CLI} small />
-            </div>
-          </div>
-
-          <p className="mt-4 text-sm text-muted-foreground">
-            Details:{' '}
-            <a
-              href={ATLAS_IN_5_MINUTES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary hover:underline font-medium inline-flex items-center gap-1"
-            >
-              Atlas in 5 minutes
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-            . Test-to-request links in Atlas are approximate.
-          </p>
         </div>
       </section>
 

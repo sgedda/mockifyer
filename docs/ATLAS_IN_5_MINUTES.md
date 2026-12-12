@@ -10,9 +10,43 @@ Build an interactive [Mockifyer Atlas](https://mockifyer.dev/atlas/wanderweird) 
 
 ## 1. Export a HAR (≈1 min)
 
-In Chrome (or Edge) DevTools → **Network** → reproduce the flow → right-click the request list → **Save all as HAR with content**.
+HAR files can contain **cookies, Authorization headers, API keys, and tokens**. Treat exports as sensitive; prefer the default redaction when importing into Atlas (`mockifyer-atlas-har` redacts secrets unless you pass `--no-redact`).
 
-Or export a HAR from Proxyman / Charles / a prior Atlas folder (`atlas.har`).
+### Chrome or Edge (DevTools)
+
+1. Open **DevTools** → **Network** tab.
+2. Reproduce the flow you care about (reload if needed so requests appear).
+3. Right-click anywhere in the **request list**.
+4. Choose **Save all as HAR (with content)** (wording may be “Save all as HAR with content”).
+5. Save the `.har` file somewhere convenient (e.g. `./my.har`).
+
+### Firefox
+
+1. Open **DevTools** → **Network**.
+2. Reproduce the flow.
+3. Click the gear / network settings control and use **Save All As HAR**, or right-click the request list → **Save All As HAR**.
+
+### Safari
+
+1. Enable the Develop menu (Safari → Settings → Advanced → “Show features for web developers”).
+2. **Develop** → **Show Web Inspector** → **Network**.
+3. Reproduce the flow, then use **Export** / HAR export from the Network panel (label varies by Safari version).
+
+### Proxy tools (Charles / Proxyman)
+
+Export a HAR (or HAR-compatible session) from Charles or Proxyman after capturing the app/browser traffic. Point `mockifyer-atlas-har --har` at that file the same way.
+
+### Playwright `recordHar`
+
+If you already drive a browser with Playwright, you can record a HAR during the run:
+
+```ts
+const context = await browser.newContext({
+  recordHar: { path: './my.har', mode: 'full' },
+});
+// … tests …
+await context.close(); // flushes the HAR
+```
 
 A tiny checked-in sample lives at [`tests/fixtures/atlas-sample.har`](../tests/fixtures/atlas-sample.har) (no real secrets).
 
@@ -29,7 +63,9 @@ npx -p @sgedda/mockifyer-core mockifyer-atlas-har \
 
 Open `./atlas-out/index.html` in a browser.
 
-**Default import filter (API-only):** browser DevTools HARs also contain documents, JS, CSS, images, fonts, media, and websockets. Those are dropped unless you opt out. Chrome entries with `_resourceType` `fetch` / `xhr` are kept; when that field is missing (Firefox/Safari/other), the importer keeps JSON-ish / XML / SOAP responses and non-GET requests with a body. It prints a one-line summary, e.g. `Imported 34 of 212 entries (178 filtered: 90 image, 40 script, …)`.
+**Default import filter (API-only):** browser DevTools HARs also contain documents, JS, CSS, images, fonts, media, and websockets. Those are dropped unless you opt out. Chrome entries with `_resourceType` `fetch` / `xhr` are kept; when that field is missing (Firefox/Safari/other), the importer keeps JSON-ish / XML / SOAP responses and non-GET requests with a body. It prints a one-line summary, e.g. `Imported 34 of 212 entries (178 filtered: 90 image, 40 script, …) · secrets redacted`.
+
+**Default secret redaction:** Authorization, Proxy-Authorization, Cookie, Set-Cookie, API-key-style headers, and sensitive query params (`token`, `access_token`, `api_key`, …) are replaced with `<redacted>`. HAR cookie arrays are dropped. Pass `--no-redact` only if you intentionally need raw values locally.
 
 Useful flags (from the CLI `--help`):
 
@@ -43,6 +79,7 @@ Useful flags (from the CLI `--help`):
 | `--include <pattern>` | Force-keep URL (glob or `/regex/`; repeatable) |
 | `--exclude <pattern>` | Force-drop URL (glob or `/regex/`; repeatable) |
 | `--keep-html-api` | Keep `text/html` from API-like hosts/paths (`api.`, `/api/`, …) |
+| `--no-redact` | Keep Authorization/Cookie/API-key headers and secret query params |
 
 ```bash
 # Keep everything from the capture
@@ -53,6 +90,9 @@ npx -p @sgedda/mockifyer-core mockifyer-atlas-har \
   --har ./capture.har \
   --include '*://api.example.com/*' \
   --exclude '*/healthz'
+
+# Keep secrets from the HAR (default is to redact)
+npx -p @sgedda/mockifyer-core mockifyer-atlas-har --har ./capture.har --no-redact
 ```
 
 The same binary can also **export** HAR from an existing Atlas folder (`--dir`) or hop dump (`--events` / `-o`).

@@ -11,6 +11,20 @@ import {
   formatHarImportSummary,
   type HarFilterResult,
 } from './atlas-har-filter';
+import {
+  redactHarHeaders,
+  redactHarQueryField,
+  redactHarUrlSecrets,
+} from './atlas-har-redact';
+
+export {
+  HAR_SECRET_REDACTED,
+  isSecretHarHeaderName,
+  isSecretHarQueryName,
+  redactHarHeaders,
+  redactHarQueryField,
+  redactHarUrlSecrets,
+} from './atlas-har-redact';
 
 /** Soft cap so HAR files stay openable in browsers. */
 const MAX_HAR_BODY_CHARS = 512_000;
@@ -302,6 +316,12 @@ export interface NetworkEventsFromHarOptions {
    * (`api.`, `/api/`, `/graphql`, …). Default false.
    */
   keepHtmlFromApiHosts?: boolean;
+  /**
+   * Redact Authorization/Cookie/API-key headers and secret query params.
+   * Default true. Pass false (CLI `--no-redact`) to keep HAR secrets as-is.
+   * HAR `cookies` arrays are never copied into NetworkEvent hops.
+   */
+  redactSecrets?: boolean;
 }
 
 export interface NetworkEventsFromHarResult {
@@ -362,17 +382,19 @@ export function harEntryToNetworkEvent(
   index: number,
   options?: NetworkEventsFromHarOptions
 ): NetworkEvent {
-  const url = entry.request?.url || '';
+  const redactSecrets = options?.redactSecrets !== false;
+  // Drop HAR cookie arrays — never copy request.cookies / response.cookies into hops.
+  const rawUrl = entry.request?.url || '';
   let host: string | undefined;
   let pathName: string | undefined;
   let query: string | undefined;
   try {
-    const u = new URL(url);
+    const u = new URL(rawUrl);
     host = u.host;
     pathName = u.pathname;
     query = u.search ? u.search.slice(1) : undefined;
   } catch {
-    pathName = url || undefined;
+    pathName = rawUrl || undefined;
   }
 
   const method = (entry.request?.method || 'GET').toUpperCase();
@@ -382,6 +404,17 @@ export function harEntryToNetworkEvent(
   const reqText = truncatePreview(entry.request?.postData?.text);
   const resText = truncatePreview(decodeHarContentText(entry.response?.content));
   const scenario = options?.scenario?.trim() || 'default';
+
+  let url = rawUrl;
+  let requestHeaders = headersFromHar(entry.request?.headers);
+  let responseHeaders = headersFromHar(entry.response?.headers);
+
+  if (redactSecrets) {
+    url = redactHarUrlSecrets(rawUrl);
+    if (query != null) query = redactHarQueryField(query);
+    requestHeaders = redactHarHeaders(requestHeaders);
+    responseHeaders = redactHarHeaders(responseHeaders);
+  }
 
   return {
     id: `har-${index}-${Date.now().toString(36)}`,
@@ -396,8 +429,8 @@ export function harEntryToNetworkEvent(
     status: typeof status === 'number' ? status : undefined,
     durationMs,
     source: 'upstream',
-    requestHeaders: headersFromHar(entry.request?.headers),
-    responseHeaders: headersFromHar(entry.response?.headers),
+    requestHeaders,
+    responseHeaders,
     requestBodyPreview: reqText,
     responseBodyPreview: resText,
   };
@@ -443,10 +476,16 @@ export function networkEventsFromHarDetailed(
     events.push(harEntryToNetworkEvent(entry, index, options));
   });
 
+  const redactSecrets = options?.redactSecrets !== false;
+  const filterSummary = formatHarImportSummary(filter);
+  const summary = redactSecrets
+    ? `${filterSummary} · secrets redacted`
+    : `${filterSummary} · secrets kept (--no-redact)`;
+
   return {
     events,
     filter,
-    summary: formatHarImportSummary(filter),
+    summary,
   };
 }
 

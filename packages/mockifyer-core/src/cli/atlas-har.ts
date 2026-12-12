@@ -10,8 +10,10 @@
  * HAR → Atlas (Chrome DevTools export → interactive HTML):
  *   npx -p @sgedda/mockifyer-core mockifyer-atlas-har --har ./session.har --atlas-dir ./atlas-out
  *
- * By default HAR import keeps only API-like traffic (fetch/xhr / JSON-ish).
+ * By default HAR import keeps only API-like traffic (fetch/xhr / JSON-ish)
+ * and redacts Authorization/Cookie/API-key headers and secret query params.
  * Use --include-all to keep documents, scripts, CSS, images, etc.
+ * Use --no-redact to keep secrets from the HAR as-is.
  */
 
 import fs from 'fs';
@@ -38,6 +40,7 @@ interface CliOptions {
   include?: string[];
   exclude?: string[];
   keepHtmlFromApiHosts?: boolean;
+  noRedact?: boolean;
   help?: boolean;
 }
 
@@ -83,6 +86,8 @@ function parseArgs(): CliOptions {
       options.exclude.push(value);
     } else if (arg === '--keep-html-api') {
       options.keepHtmlFromApiHosts = true;
+    } else if (arg === '--no-redact') {
+      options.noRedact = true;
     }
   }
 
@@ -109,6 +114,10 @@ HAR → Atlas HTML (no CI — paste a DevTools HAR export):
   or JSON/XML/SOAP mime / non-GET with body). Documents, JS, CSS, images, fonts,
   media, wasm, data:/blob:/chrome-extension:, and websockets are dropped.
 
+  Secrets are redacted by default (Authorization, Cookie, Set-Cookie, API keys,
+  and secret query params). HAR cookie arrays are dropped. Use --no-redact to keep
+  secrets (HARs often contain cookies and tokens — treat them as sensitive).
+
 Options:
   -d, --dir <path>           Atlas HTML output dir (reads atlas-events.json) → writes HAR
   -e, --events <path>        JSON array of NetworkEvent hops → writes HAR
@@ -121,6 +130,7 @@ Options:
       --include <pattern>    Force-keep URL (glob or /regex/; repeatable)
       --exclude <pattern>    Force-drop URL (glob or /regex/; repeatable)
       --keep-html-api        Keep text/html from API-like hosts/paths
+      --no-redact            Keep Authorization/Cookie/API-key headers and secret query params
       --include-incidents    Include incident rows (Atlas → HAR only)
   -h, --help                 Show this help
 
@@ -131,12 +141,15 @@ Examples:
   # From a saved hop dump
   mockifyer-atlas-har --events ./hops.json -o ./session.har
 
-  # From a Chrome DevTools HAR export (API filter on)
+  # From a Chrome DevTools HAR export (API filter on, secrets redacted)
   mockifyer-atlas-har --har ./capture.har --atlas-dir ./atlas-out --title "My App"
 
   # Keep everything, or pin specific URLs
   mockifyer-atlas-har --har ./capture.har --include-all
   mockifyer-atlas-har --har ./capture.har --include '*://api.example.com/*' --exclude '*/healthz'
+
+  # Keep secrets from the HAR (default is to redact)
+  mockifyer-atlas-har --har ./capture.har --no-redact
 `);
 }
 
@@ -191,6 +204,7 @@ function writeAtlasFromHar(options: CliOptions): void {
     include: options.include,
     exclude: options.exclude,
     keepHtmlFromApiHosts: options.keepHtmlFromApiHosts,
+    redactSecrets: options.noRedact !== true,
   });
   console.log(summary);
 
