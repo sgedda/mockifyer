@@ -41,6 +41,21 @@ jobs:
           # No package-lock.json; --ignore-scripts skips postinstall→build + browser downloads
           npm --prefix mockifyer-web install --ignore-scripts --no-audit --no-fund --legacy-peer-deps
 
+      # --ignore-scripts skips better-sqlite3's install script (native prebuild /
+      # compile). Root tests that spin up the sqlite dashboard need the .node
+      # binding. Rebuild only that package — do not run package lifecycle scripts
+      # that would trigger mockifyer-web postinstall or browser downloads.
+      - name: Rebuild better-sqlite3 native bindings
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "1"
+        run: |
+          npm --prefix packages/mockifyer-dashboard rebuild better-sqlite3
+          if [ -d node_modules/better-sqlite3 ]; then
+            npm rebuild better-sqlite3
+          fi
+
       - name: Build packages
         run: npm run build
 
