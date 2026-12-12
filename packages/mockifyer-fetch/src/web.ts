@@ -432,12 +432,13 @@ export async function setupMockifyerForWeb(
   }
 
   const effectiveRecordMode = recordMode || userConfig.recordMode === true;
+  // Expo/Metro only inlines plain `process.env.EXPO_PUBLIC_*` member access — not `?.` or aliases.
   const envDashboardUrl =
-    typeof process !== 'undefined'
+    typeof process !== 'undefined' && process.env
       ? (
-          process.env?.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL ||
-          process.env?.EXPO_PUBLIC_MOCKIFYER_PROXY_URL ||
-          process.env?.MOCKIFYER_DASHBOARD_URL ||
+          process.env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL ||
+          process.env.EXPO_PUBLIC_MOCKIFYER_PROXY_URL ||
+          process.env.MOCKIFYER_DASHBOARD_URL ||
           ''
         ).trim()
       : '';

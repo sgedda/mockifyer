@@ -113,15 +113,15 @@ export function resolveDevMenuDashboardBaseUrl(explicit?: string | null): string
   if (fromProp) {
     return fromProp.replace(/\/+$/, '');
   }
-  if (typeof process === 'undefined') {
+  if (typeof process === 'undefined' || !process.env) {
     return undefined;
   }
-  const env = process.env;
+  // Expo only inlines static `process.env.EXPO_PUBLIC_…` — do not alias through `env`.
   const candidates = [
-    env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL,
-    env.EXPO_PUBLIC_MOCKIFYER_PROXY_URL,
-    env.MOCKIFYER_DASHBOARD_URL,
-    env.MOCKIFYER_PROXY_URL,
+    process.env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL,
+    process.env.EXPO_PUBLIC_MOCKIFYER_PROXY_URL,
+    process.env.MOCKIFYER_DASHBOARD_URL,
+    process.env.MOCKIFYER_PROXY_URL,
   ];
   for (const value of candidates) {
     if (typeof value === 'string' && value.trim()) {
@@ -150,13 +150,12 @@ export function resolveDevMenuClientId(options: {
   } catch {
     // ignore getter failures
   }
-  if (typeof process === 'undefined') {
+  if (typeof process === 'undefined' || !process.env) {
     return undefined;
   }
-  const env = process.env;
   // Expo only inlines the static EXPO_PUBLIC_* member access.
   const expoPublic = process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID;
-  const candidates = [expoPublic, env.MOCKIFYER_CLIENT_ID];
+  const candidates = [expoPublic, process.env.MOCKIFYER_CLIENT_ID];
   for (const value of candidates) {
     if (typeof value === 'string' && value.trim()) {
       return value.trim();

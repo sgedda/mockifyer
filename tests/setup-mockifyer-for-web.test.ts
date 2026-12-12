@@ -349,6 +349,61 @@ describe('setupMockifyerForWeb', () => {
     expect(result.instance.getClientId()).toBe('config-only-lane');
   });
 
+  it('picks up EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL when proxyBaseUrl is omitted', async () => {
+    const dashboardUrl = 'https://expo-dash.example';
+    process.env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL = dashboardUrl;
+    delete process.env.EXPO_PUBLIC_MOCKIFYER_PROXY_URL;
+    delete process.env.MOCKIFYER_DASHBOARD_URL;
+
+    const upstreamFetch = jest.fn(async (url: string | URL) => {
+      const href = String(url);
+      if (href.includes('/api/date-config')) {
+        return new Response(
+          JSON.stringify({
+            scenario: 'default',
+            dateManipulation: { type: 'fixed', fixedDate: '2024-06-15T12:00:00.000Z' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      if (href.startsWith(`${dashboardUrl}/api/proxy`)) {
+        return new Response(
+          JSON.stringify({
+            source: 'redis',
+            response: { data: { fromProxy: true }, status: 200, headers: {} },
+            scenarioResolution: { scenario: 'default' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+    globalThis.fetch = upstreamFetch as unknown as typeof fetch;
+
+    try {
+      const result = await setupMockifyerForWeb({
+        mode: 'on',
+        clientId: 'expo-env-lane',
+        failOnMissingMock: false,
+        useGlobalFetch: true,
+        // intentionally omit proxyBaseUrl — env must supply the dashboard origin
+      });
+
+      expect(isMockifyerWebActive(result)).toBe(true);
+
+      const response = await fetch('https://api.example.com/env-proxy-miss');
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ fromProxy: true });
+
+      const proxyCall = upstreamFetch.mock.calls.find(([url]) =>
+        String(url).startsWith(`${dashboardUrl}/api/proxy`)
+      );
+      expect(proxyCall).toBeDefined();
+    } finally {
+      delete process.env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL;
+    }
+  });
+
 });
 
 describe('resolveWebProxyRecordOnMiss', () => {

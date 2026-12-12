@@ -88,18 +88,19 @@ export function resolveExplicitClientIdOnly(
   // Check build-time env vars (may not be available in browser)
   const env = typeof process !== 'undefined' ? process.env : undefined;
   const mockifyerClientId = env?.[ENV_VARS.MOCK_CLIENT_ID];
-  
-  // Check Expo public env var (embedded in web bundle at build time)
-  const expoPublicClientId = typeof process !== 'undefined' 
-    ? process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID 
-    : undefined;
-  
+
+  // Expo only inlines static `process.env.EXPO_PUBLIC_…` — do not alias through `env`.
+  const expoPublicClientId =
+    typeof process !== 'undefined' && process.env
+      ? process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID
+      : undefined;
+
   // Check URL query parameter
   const urlClientId = getClientIdFromUrl();
-  
+
   // Check localStorage
   const storedClientId = getClientIdFromLocalStorage();
-  
+
   return firstNonEmpty(
     mockifyerClientId,
     expoPublicClientId,
@@ -127,10 +128,14 @@ export function resolveClientId(config: MockifyerConfig): string {
 
   // Check explicit sources first
   const mockifyerClientId = env?.[ENV_VARS.MOCK_CLIENT_ID];
-  const expoPublicClientId = env?.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID;
+  // Expo only inlines static `process.env.EXPO_PUBLIC_…` — do not alias through `env`.
+  const expoPublicClientId =
+    typeof process !== 'undefined' && process.env
+      ? process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID
+      : undefined;
   const urlClientId = getClientIdFromUrl();
   const storedClientId = getClientIdFromLocalStorage();
-  
+
   const explicit = firstNonEmpty(
     mockifyerClientId,
     expoPublicClientId,
