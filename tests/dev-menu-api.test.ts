@@ -1,0 +1,263 @@
+/**
+ * Unit tests for the opt-in hosted-dashboard Dev Menu control-plane helpers.
+ */
+import {
+  getCurrentDate,
+  setRuntimeDateManipulation,
+  stopRuntimeDateSync,
+} from '../packages/mockifyer-core/src/index.react-native';
+import {
+  DEMO_MODE_FORBIDDEN_HINT,
+  DevMenuApiError,
+  loadLaneDevMenuSnapshot,
+  resolveDevMenuClientId,
+  resolveDevMenuDashboardBaseUrl,
+  setLaneFixedDate,
+  setLaneScenario,
+} from '../packages/mockifyer-fetch/src/dev-menu/api';
+import {
+  clientLaneSettingsUrl,
+  dateConfigUrl,
+} from '../packages/mockifyer-fetch/src/dev-menu/urls';
+import {
+  shiftCalendarDays,
+  toIsoFixedDate,
+} from '../packages/mockifyer-fetch/src/dev-menu/to-iso-fixed-date';
+
+const DASHBOARD = 'http://dashboard.test';
+
+describe('dev-menu urls + date helpers', () => {
+  it('builds client lane settings deep links', () => {
+    expect(clientLaneSettingsUrl(DASHBOARD, 'lane-1')).toBe(
+      'http://dashboard.test/settings?clientId=lane-1#client-lanes'
+    );
+    expect(clientLaneSettingsUrl(`${DASHBOARD}/`, null)).toBe(
+      'http://dashboard.test/settings#client-lanes'
+    );
+    expect(dateConfigUrl(DASHBOARD, 'lane-1')).toBe(
+      'http://dashboard.test/date-config?clientId=lane-1'
+    );
+  });
+
+  it('normalizes YYYY-MM-DD and rejects empty input', () => {
+    expect(toIsoFixedDate('2026-10-08')).toBe('2026-10-08T12:00:00.000Z');
+    expect(() => toIsoFixedDate('')).toThrow(/required/i);
+    expect(() => toIsoFixedDate('not-a-date')).toThrow(/invalid/i);
+  });
+
+  it('shifts calendar days in UTC date-only form', () => {
+    const base = new Date('2026-01-10T15:30:00.000Z');
+    expect(shiftCalendarDays(0, base)).toBe('2026-01-10');
+    expect(shiftCalendarDays(1, base)).toBe('2026-01-11');
+    expect(shiftCalendarDays(7, base)).toBe('2026-01-17');
+  });
+});
+
+describe('dev-menu env resolvers', () => {
+  const originalEnv = process.env;
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it('prefers explicit dashboard URL over env', () => {
+    process.env = {
+      ...originalEnv,
+      EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL: 'https://env.example',
+    };
+    expect(resolveDevMenuDashboardBaseUrl(' https://prop.example/ ')).toBe(
+      'https://prop.example'
+    );
+  });
+
+  it('reads Expo public dashboard URL when prop is omitted', () => {
+    process.env = {
+      ...originalEnv,
+      EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL: 'https://expo-dash.example/',
+    };
+    delete process.env.EXPO_PUBLIC_MOCKIFYER_PROXY_URL;
+    delete process.env.MOCKIFYER_DASHBOARD_URL;
+    delete process.env.MOCKIFYER_PROXY_URL;
+    expect(resolveDevMenuDashboardBaseUrl()).toBe('https://expo-dash.example');
+  });
+
+  it('resolves client id from prop, getter, then env', () => {
+    process.env = {
+      ...originalEnv,
+      EXPO_PUBLIC_MOCKIFYER_CLIENT_ID: 'expo-lane',
+    };
+    expect(resolveDevMenuClientId({ clientId: 'prop-lane' })).toBe('prop-lane');
+    expect(
+      resolveDevMenuClientId({ getClientId: () => 'getter-lane' })
+    ).toBe('getter-lane');
+    expect(resolveDevMenuClientId({})).toBe('expo-lane');
+  });
+});
+
+describe('dev-menu dashboard API client', () => {
+  let fetchImpl: jest.Mock;
+
+  beforeEach(() => {
+    stopRuntimeDateSync();
+    setRuntimeDateManipulation(undefined);
+    fetchImpl = jest.fn();
+  });
+
+  afterEach(() => {
+    stopRuntimeDateSync();
+    setRuntimeDateManipulation(undefined);
+  });
+
+  function jsonResponse(status: number, body: unknown): Response {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
+  }
+
+  it('loads lane snapshot from scenario-config + client-lanes + date-config', async () => {
+    fetchImpl.mockImplementation(async (url: string) => {
+      const href = String(url);
+      if (href.includes('/api/scenario-config')) {
+        return jsonResponse(200, {
+          currentScenario: 'default',
+          scenarios: ['default', 'error', 'jetlag'],
+        });
+      }
+      if (href.includes('/api/client-lanes') && !href.includes('/scenario')) {
+        return jsonResponse(200, {
+          enabled: true,
+          globalScenario: 'default',
+          lanes: [
+            {
+              clientId: 'apk-demo',
+              scenario: 'jetlag',
+              fixedDate: '2026-06-01T12:00:00.000Z',
+              note: null,
+            },
+          ],
+        });
+      }
+      if (href.includes('/api/date-config')) {
+        expect(href).toContain('clientId=apk-demo');
+        expect(href).toContain('scenario=jetlag');
+        return jsonResponse(200, {
+          currentDate: '2026-06-01T12:00:00.000Z',
+          scenario: 'jetlag',
+          dateManipulation: { fixedDate: '2026-06-01T12:00:00.000Z' },
+        });
+      }
+      return jsonResponse(404, { error: 'missing' });
+    });
+
+    const snapshot = await loadLaneDevMenuSnapshot({
+      dashboardBaseUrl: DASHBOARD,
+      clientId: 'apk-demo',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect(snapshot).toEqual({
+      clientId: 'apk-demo',
+      clientLanesEnabled: true,
+      scenarios: ['default', 'error', 'jetlag'],
+      activeScenario: 'jetlag',
+      globalScenario: 'default',
+      laneFixedDate: '2026-06-01T12:00:00.000Z',
+      currentDate: '2026-06-01T12:00:00.000Z',
+      note: null,
+    });
+  });
+
+  it('PUTs lane scenario and surfaces demo-mode 403s', async () => {
+    fetchImpl.mockResolvedValueOnce(
+      jsonResponse(200, { success: true, lanes: [], globalScenario: 'default' })
+    );
+    await setLaneScenario({
+      dashboardBaseUrl: DASHBOARD,
+      clientId: 'apk-demo',
+      scenario: 'error',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(String(fetchImpl.mock.calls[0][0])).toContain(
+      '/api/client-lanes/apk-demo/scenario'
+    );
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({ scenario: 'error' });
+
+    fetchImpl.mockResolvedValueOnce(
+      jsonResponse(403, {
+        error: 'Forbidden in demo mode',
+        details: 'Demo mode is read-only except lane scenario/date.',
+      })
+    );
+    await expect(
+      setLaneScenario({
+        dashboardBaseUrl: DASHBOARD,
+        clientId: 'apk-demo',
+        scenario: 'default',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      })
+    ).rejects.toMatchObject({
+      name: 'DevMenuApiError',
+      demoMode: true,
+      message: DEMO_MODE_FORBIDDEN_HINT,
+    } satisfies Partial<DevMenuApiError>);
+  });
+
+  it('sets lane date and syncs getCurrentDate immediately', async () => {
+    fetchImpl.mockImplementation(async (url: string, init?: RequestInit) => {
+      const href = String(url);
+      if (href.includes('/api/client-lanes/') && href.endsWith('/date')) {
+        expect(init?.method).toBe('PUT');
+        return jsonResponse(200, { success: true, lanes: [], globalScenario: 'default' });
+      }
+      if (href.includes('/api/date-config')) {
+        return jsonResponse(200, {
+          scenario: 'jetlag',
+          dateManipulation: { fixedDate: '2026-10-08T12:00:00.000Z' },
+          currentDate: '2026-10-08T12:00:00.000Z',
+        });
+      }
+      return jsonResponse(404, { error: 'missing' });
+    });
+
+    const result = await setLaneFixedDate({
+      dashboardBaseUrl: DASHBOARD,
+      clientId: 'apk-demo',
+      fixedDate: '2026-10-08',
+      scenario: 'jetlag',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect(result.fixedDate).toBe('2026-10-08T12:00:00.000Z');
+    expect(getCurrentDate({ scenario: 'jetlag' }).toISOString().slice(0, 10)).toBe(
+      '2026-10-08'
+    );
+  });
+
+  it('clears lane date with null body', async () => {
+    fetchImpl.mockImplementation(async (url: string, init?: RequestInit) => {
+      const href = String(url);
+      if (href.includes('/date')) {
+        expect(JSON.parse(String(init?.body))).toEqual({ fixedDate: null });
+        return jsonResponse(200, { success: true });
+      }
+      if (href.includes('/api/date-config')) {
+        return jsonResponse(200, {
+          scenario: 'default',
+          dateManipulation: null,
+          currentDate: new Date().toISOString(),
+        });
+      }
+      return jsonResponse(404, {});
+    });
+
+    const result = await setLaneFixedDate({
+      dashboardBaseUrl: DASHBOARD,
+      clientId: 'apk-demo',
+      fixedDate: null,
+      scenario: 'default',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(result.fixedDate).toBeNull();
+  });
+});

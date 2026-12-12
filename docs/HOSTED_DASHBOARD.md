@@ -150,4 +150,64 @@ On native there is no `window.location` origin. Set `baseUrl` or `relativeUrlBas
 
 Android blocks cleartext HTTP by default. Use an **HTTPS** dashboard `proxyBaseUrl` for device/APK builds (local `http://10.0.2.2:3002` only works with a cleartext network-security config).
 
+## In-app dev menu
+
+For Expo / React Native apps pointed at a hosted dashboard, mount an opt-in floating panel to switch the **lane scenario**, set a **lane date**, open the dashboard Client lanes page, and refresh. The import is a separate subpath so Node / web bundles never pull `react-native`.
+
+```ts
+import React, { useRef } from 'react';
+import {
+  MockifyerDevMenu,
+  registerMockifyerDevMenuItem,
+  type MockifyerDevMenuHandle,
+} from '@sgedda/mockifyer-fetch/dev-menu';
+
+function AppRoot({ dashboardBaseUrl, clientId, instance }) {
+  const menuRef = useRef<MockifyerDevMenuHandle>(null);
+
+  React.useEffect(() => {
+    // Optional: RN Dev Menu (shake / Cmd+D) — uses built-in DevSettings only.
+    return registerMockifyerDevMenuItem(() => menuRef.current?.open());
+  }, []);
+
+  return (
+    <>
+      {/* your app */}
+      <MockifyerDevMenu
+        ref={menuRef}
+        dashboardBaseUrl={dashboardBaseUrl} // same as proxyBaseUrl
+        clientId={clientId}
+        getClientId={() => instance?.getClientId()}
+        setClientId={(id) => instance?.setClientId(id)}
+        badgeGesture="longPress" // or "tap"; set badgeVisible={false} to hide
+        extraItems={[
+          {
+            label: 'My debug flag',
+            value: false,
+            onValueChange: (next) => {
+              /* app-specific */
+            },
+          },
+        ]}
+      />
+    </>
+  );
+}
+```
+
+### Props / open methods
+
+| Prop / API | Purpose |
+|------------|---------|
+| `dashboardBaseUrl` / `proxyBaseUrl` | Dashboard origin (falls back to `EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL` / `…_PROXY_URL`) |
+| `clientId` / `getClientId` / `setClientId` | Lane id (falls back to `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID`) |
+| `badgeVisible` / `badgeGesture` / `badgePosition` | Floating `M` badge (default: long-press, bottom-right) |
+| `ref.open()` / `close()` / `refresh()` | Programmatic control |
+| `extraItems` | App-specific buttons (`onPress`) or toggles (`value` + `onValueChange`) |
+| `registerMockifyerDevMenuItem(open)` | Optional shake / RN Dev Menu entry (no extra native deps) |
+
+Hardware shake listeners that need a native module are **not** bundled — use the badge, `ref.open()`, or `registerMockifyerDevMenuItem`.
+
+After a lane date change the menu calls `setRuntimeDateManipulation` and `syncRuntimeDateManipulationFromDashboard` so `getCurrentDate()` updates immediately (not only on the next 2.5s poll). Demo-mode **403** responses are shown as a short message: lane scenario/date writes stay allowed; other dashboard mutations do not.
+
 See also [BROWSER_USAGE.md](./BROWSER_USAGE.md), [REACT_NATIVE.md](../REACT_NATIVE.md), and [MULTI_CLIENT_ISOLATION.md](../MULTI_CLIENT_ISOLATION.md).
