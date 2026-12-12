@@ -29,6 +29,11 @@ import {
   type RedisDiskMirrorConfigInput,
   type RedisDiskMirrorResolved,
 } from './utils/dashboard-context';
+import {
+  demoModeProxyUpstreamStartupWarning,
+  PROXY_ALLOWED_HOSTS_ENV,
+  resolveProxyUpstreamGuardOptions,
+} from './utils/proxy-upstream-guard';
 
 export type { DashboardContextConfig, RedisDiskMirrorConfigInput, RedisDiskMirrorResolved };
 export {
@@ -38,6 +43,11 @@ export {
   CLIENT_LANE_TTL_ENV,
   RATE_LIMIT_RPM_ENV,
 } from './utils/demo-mode';
+export {
+  PROXY_ALLOWED_HOSTS_ENV,
+  resolveProxyAllowedHosts,
+  resolveProxyUpstreamGuardOptions,
+} from './utils/proxy-upstream-guard';
 
 /**
  * Same limit string the dashboard uses for `express.json` / `urlencoded` (env
@@ -66,6 +76,10 @@ export function createServer(
 ): express.Application {
   const app = express();
   const demoOptions = resolveDashboardDemoOptions(config);
+  const proxyGuard = resolveProxyUpstreamGuardOptions({
+    demoMode: demoOptions.demoMode,
+    proxyAllowedHosts: config.proxyAllowedHosts,
+  });
   const dashboardConfig = {
     ...config,
     mockDataPath,
@@ -74,6 +88,7 @@ export function createServer(
     clientLaneTtlSec: demoOptions.clientLaneTtlSec,
     rateLimitRpm: demoOptions.rateLimitRpm,
     corsOrigins: demoOptions.corsOrigins,
+    proxyAllowedHosts: proxyGuard.allowedHosts,
   };
   app.locals.mockDataPath = mockDataPath;
   app.locals.dashboardConfig = dashboardConfig;
@@ -127,6 +142,17 @@ export function createServer(
   }
   if (demoOptions.corsOrigins.length > 0) {
     console.log(`[Server] CORS allow-list: ${demoOptions.corsOrigins.join(', ')}`);
+  }
+  if (proxyGuard.allowedHosts != null) {
+    console.log(
+      `[Server] Proxy upstream allow-list (${PROXY_ALLOWED_HOSTS_ENV}): ${
+        proxyGuard.allowedHosts.length > 0 ? proxyGuard.allowedHosts.join(', ') : '(empty — deny all hosts)'
+      }`
+    );
+  }
+  const proxyUpstreamWarning = demoModeProxyUpstreamStartupWarning(proxyGuard);
+  if (proxyUpstreamWarning) {
+    console.warn(proxyUpstreamWarning);
   }
 
   // API routes - must be registered BEFORE static file serving

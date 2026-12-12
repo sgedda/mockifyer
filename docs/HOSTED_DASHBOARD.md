@@ -95,6 +95,7 @@ npx @sgedda/mockifyer-dashboard \
 | `MOCKIFYER_DASHBOARD_CORS_ORIGINS` | Comma-separated Origins (exact). Unset → `*` |
 | `MOCKIFYER_CLIENT_LANE_TTL_SEC` | Expiry for `client_scenario:{id}` (demo default 7200) |
 | `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM` | Per-IP `/api` limit (demo default 120) |
+| `MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS` | Comma-separated upstream hosts for `/api/proxy` (exact or `*.suffix`). Demo with unset list refuses all real upstream fetches (mocks still work). Also blocks private/loopback/metadata IPs when set or in demo mode |
 | `MOCKIFYER_REDIS_URL` | When `--provider redis` |
 | `MOCKIFYER_PATH` | Mock data / sqlite folder |
 
@@ -115,6 +116,7 @@ The image sets `MOCKIFYER_PATH=/data` and creates that directory, but it does **
 docker build -f packages/mockifyer-dashboard/Dockerfile -t mockifyer-dashboard .
 docker run --rm -p 3002:3002 -e PORT=3002 \
   -e MOCKIFYER_DASHBOARD_CORS_ORIGINS=https://app.example.com \
+  -e MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS=api.example.com,*.cdn.example.com \
   -v mockifyer-data:/data \
   mockifyer-dashboard
 ```
@@ -123,7 +125,8 @@ Default process (see `packages/mockifyer-dashboard/docker-entrypoint.sh`):
 
 ```text
 node dist/cli.js --provider sqlite --path $MOCKIFYER_PATH --host 0.0.0.0 --port $PORT --no-open --demo
-  [--cors-origins …] [--client-lane-ttl …] [--rate-limit-rpm …]   # when the matching env vars are set
+  [--cors-origins …] [--client-lane-ttl …] [--rate-limit-rpm …] [--proxy-allowed-hosts …]
+  # optional flags are added when the matching env vars are set
 ```
 
 `--demo` is added only when `MOCKIFYER_DASHBOARD_DEMO_MODE` is truthy (image default `true`). To run without demo mode (e.g. seeding mocks):
@@ -143,7 +146,7 @@ Pass flag-only args as the container command to override the default CLI flags, 
 | Dockerfile path | `RAILWAY_DOCKERFILE_PATH=packages/mockifyer-dashboard/Dockerfile` **or** a service `railway.json` with `"build": { "builder": "DOCKERFILE", "dockerfilePath": "packages/mockifyer-dashboard/Dockerfile" }` |
 | Root directory | Repository root (needed so `file:../mockifyer-core` resolves) |
 | Volume | Add a Railway Volume mounted at `/data` (or set `MOCKIFYER_PATH` to your mount path) for sqlite persistence — the image does not declare `VOLUME` |
-| Env | `MOCKIFYER_DASHBOARD_DEMO_MODE=true` (default in image; set `false` to turn `--demo` off), `MOCKIFYER_DASHBOARD_CORS_ORIGINS=…`, optional `MOCKIFYER_CLIENT_LANE_TTL_SEC`, `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM` |
+| Env | `MOCKIFYER_DASHBOARD_DEMO_MODE=true` (default in image; set `false` to turn `--demo` off), `MOCKIFYER_DASHBOARD_CORS_ORIGINS=…`, optional `MOCKIFYER_CLIENT_LANE_TTL_SEC`, `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM`, `MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS` (omit to refuse all upstreams in demo; set to allow selected public hosts) |
 | Health | `GET /api/health` |
 
 The root `Dockerfile` remains for the **mockifyer.dev** (`mockifyer-web`) service; leave it unchanged for that deploy path.

@@ -47,9 +47,14 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { wrapProxyUpstreamFetchError } from '../utils/proxy-upstream-error';
-import { fetchProxyUpstreamAndReadText } from '../utils/proxy-upstream-fetch';
+import { fetchProxyUpstreamAndReadTextGuarded } from '../utils/proxy-upstream-fetch';
 import { shouldWriteNewProxyRecording } from '../utils/proxy-record-existing';
 import { rewriteEmulatorLoopbackUrl } from '../utils/rewrite-emulator-loopback-url';
+import {
+  proxyUpstreamBlockedErrorMessage,
+  resolveProxyUpstreamGuardOptions,
+  type ProxyUpstreamGuardResult,
+} from '../utils/proxy-upstream-guard';
 import { loadMergedOverrideGroupState } from '../utils/override-group-persist';
 import {
   appendProxyNetworkEvent,
@@ -134,9 +139,56 @@ function proxyTraceResponseFields(
   return trace;
 }
 
+function sendProxyUpstreamBlocked(
+  res: Response,
+  args: {
+    block: ProxyUpstreamGuardResult;
+    hash: string;
+    clientId?: string;
+    deviceId?: string;
+    scenarioResolution?: unknown;
+    logNetworkEvent: (partial: Parameters<typeof appendProxyNetworkEvent>[1]) => void;
+    upperMethod: string;
+    url: string;
+    headers: unknown;
+    body: unknown;
+  }
+): Response {
+  const error = proxyUpstreamBlockedErrorMessage(args.block);
+  args.logNetworkEvent({
+    method: args.upperMethod,
+    url: args.url,
+    clientId: args.clientId || null,
+    deviceId: args.deviceId || null,
+    source: 'blocked',
+    status: 403,
+    requestHash: args.hash,
+    requestHeaders: toRecordStringHeaders(args.headers),
+    ...proxyNetworkBodyFields(args.body),
+    errorMessage: error,
+  });
+  return res.status(403).json({
+    proxied: false,
+    source: 'blocked',
+    reason: args.block.reason,
+    hash: args.hash,
+    clientId: args.clientId || null,
+    deviceId: args.deviceId || null,
+    error,
+    ...(args.scenarioResolution !== undefined
+      ? { scenarioResolution: args.scenarioResolution }
+      : {}),
+    ...(args.block.hostname ? { blockedHost: args.block.hostname } : {}),
+  });
+}
+
 router.post('/', async (req: Request, res: Response) => {
   const { mockDataPath, config } = getDashboardContext(req);
   const debugProxy = process.env.MOCKIFYER_PROXY_DEBUG === 'true';
+  const proxyUpstreamGuard = resolveProxyUpstreamGuardOptions({
+    demoMode: config.demoMode === true,
+    proxyAllowedHosts: config.proxyAllowedHosts,
+  });
 
   if (!supportsDashboardProxy(config.provider)) {
     return res.status(400).json({ error: "Proxy requires dashboard provider 'redis' or 'sqlite'." });
@@ -312,11 +364,27 @@ router.post('/', async (req: Request, res: Response) => {
         init.body = upstreamBody.body as RequestInit['body'];
       }
 
-      const { response: upstreamRes, rawText } = await fetchProxyUpstreamAndReadText(
+      const guarded = await fetchProxyUpstreamAndReadTextGuarded(
         url,
         init,
-        upstreamTlsInsecure
+        upstreamTlsInsecure,
+        proxyUpstreamGuard
       );
+      if (!guarded.ok) {
+        return sendProxyUpstreamBlocked(res, {
+          block: guarded.block,
+          hash,
+          clientId,
+          deviceId,
+          scenarioResolution: resolution,
+          logNetworkEvent,
+          upperMethod,
+          url,
+          headers,
+          body,
+        });
+      }
+      const { response: upstreamRes, rawText } = guarded;
       const contentType = upstreamRes.headers.get('content-type') || '';
 
       let data: any = rawText;
@@ -598,11 +666,29 @@ router.post('/', async (req: Request, res: Response) => {
       init.body = upstreamBody.body as RequestInit['body'];
     }
 
-    const { response: upstreamRes, rawText } = await fetchProxyUpstreamAndReadText(
+    // Host allow-list / private-IP checks run only for real upstream fetches.
+    // Mock hits above already returned — mocked responses for any host still work.
+    const guarded = await fetchProxyUpstreamAndReadTextGuarded(
       url,
       init,
-      upstreamTlsInsecure
+      upstreamTlsInsecure,
+      proxyUpstreamGuard
     );
+    if (!guarded.ok) {
+      return sendProxyUpstreamBlocked(res, {
+        block: guarded.block,
+        hash,
+        clientId,
+        deviceId,
+        scenarioResolution: resolution,
+        logNetworkEvent,
+        upperMethod,
+        url,
+        headers,
+        body,
+      });
+    }
+    const { response: upstreamRes, rawText } = guarded;
     const contentType = upstreamRes.headers.get('content-type') || '';
 
     let data: any = rawText;

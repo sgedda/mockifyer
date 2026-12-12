@@ -196,4 +196,43 @@ function requestJson(
     expect(allowed.status).toBe(200);
     expect(allowed.json.laneTtlSec).toBe(3600);
   });
+
+  it('demo mode without allow-list serves mocks but refuses real upstream fetches', async () => {
+    const mocked = await requestJson(
+      server,
+      'POST',
+      '/api/proxy',
+      {
+        url: PING_URL,
+        method: 'GET',
+        headers: {},
+        clientId: 'visitor-a',
+        record: false,
+        allowUpstream: true,
+      },
+      { 'x-mockifyer-client-id': 'visitor-a' }
+    );
+    expect(mocked.status).toBe(200);
+    expect(mocked.json.proxied).toBe(false);
+    expect(mocked.json.response?.data?.lane).toBe('default');
+
+    const upstream = await requestJson(
+      server,
+      'POST',
+      '/api/proxy',
+      {
+        url: 'https://example.com/',
+        method: 'GET',
+        headers: {},
+        clientId: 'visitor-a',
+        record: false,
+        allowUpstream: true,
+      },
+      { 'x-mockifyer-client-id': 'visitor-a' }
+    );
+    expect(upstream.status).toBe(403);
+    expect(upstream.json.source).toBe('blocked');
+    expect(upstream.json.reason).toBe('demo_no_allowlist');
+    expect(upstream.json.proxied).toBe(false);
+  });
 });
