@@ -6,10 +6,13 @@ import { describe, it } from 'node:test';
 import {
   apiChangeSignature,
   buildAtlasDiffPanelView,
+  buildCompactStatusText,
   buildDiffHeadline,
   classifyCountDeltas,
   detectLikelyRenames,
+  diffNeedsAttention,
   formatEndpointTitle,
+  formatShortMonthDay,
   isMinorCountDelta,
   longestCommonFieldPrefix,
   mergeApiChangesAcrossHosts,
@@ -266,7 +269,7 @@ describe('buildDiffHeadline + buildAtlasDiffPanelView', () => {
     };
 
     const headline = buildDiffHeadline(diff, { apiCardCount: 1, apiEndpointCount: 2 });
-    assert.equal(headline.tone, 'warn');
+    assert.equal(headline.tone, 'issue');
     assert.equal(
       headline.text,
       '1 API change (2 endpoints) · no upstream issues · no latency changes'
@@ -280,5 +283,50 @@ describe('buildDiffHeadline + buildAtlasDiffPanelView', () => {
     assert.match(view.apiCards[0].summary.summary, /renamed startDate → startsAt/);
     assert.equal(view.topology.minorCounts.length, 1);
     assert.equal(view.topology.notableCounts.length, 0);
+    assert.equal(diffNeedsAttention(diff, headline), true);
+  });
+
+  it('uses amber for latency-only and green for clean runs', () => {
+    const latency = buildDiffHeadline({
+      kind: 'changed',
+      hasChanges: true,
+      sections: {
+        apiChanges: [],
+        upstreamHealth: [],
+        performance: [{ key: 'GET api.example.com/x', beforeMs: 10, afterMs: 40, deltaMs: 30 }],
+        topology: {},
+      },
+    });
+    assert.equal(latency.tone, 'warn');
+    assert.equal(diffNeedsAttention({
+      kind: 'changed',
+      hasChanges: true,
+      hasApiChanges: false,
+      sections: { apiChanges: [], upstreamHealth: [], performance: [{}] },
+    }, latency), false);
+
+    const clean = buildDiffHeadline({
+      kind: 'unchanged',
+      hasChanges: false,
+      sections: { apiChanges: [], upstreamHealth: [], performance: [] },
+    });
+    assert.equal(clean.tone, 'ok');
+    assert.equal(formatShortMonthDay('2026-12-10T19:29:03.126Z'), 'Dec 10');
+    const twoLatencyDiff = {
+      kind: 'changed',
+      hasChanges: true,
+      from: { generatedAt: '2026-12-10T19:29:03.126Z' },
+      sections: {
+        apiChanges: [],
+        upstreamHealth: [],
+        performance: [{ key: 'a' }, { key: 'b' }],
+      },
+    };
+    const twoLatencyHeadline = buildDiffHeadline(twoLatencyDiff);
+    assert.equal(twoLatencyHeadline.tone, 'warn');
+    assert.equal(
+      buildCompactStatusText(twoLatencyDiff, twoLatencyHeadline),
+      'vs Dec 10: no API changes · 2 latency changes'
+    );
   });
 });

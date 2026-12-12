@@ -23,6 +23,7 @@ import {
   enrichSnapshotShapesFromExchange,
   mergeAtlasChangelog,
   renderAtlasChangesPanelHtml,
+  renderAtlasStatusChipHtml,
   summarizeAtlasDiff,
 } from './atlas-run-diff.mjs';
 import { buildExchangeSnapshot, serializeExchangeSnapshot } from './atlas-exchange.mjs';
@@ -91,6 +92,7 @@ export function extractOverview(html) {
  *   observedEndpoints: number,
  *   runDate: string,
  *   runUrl?: string | null,
+ *   statusChipHtml?: string,
  *   changesPanelHtml?: string,
  *   pageKind?: import('./atlas-paths.mjs').AtlasPageKind,
  * }} opts
@@ -101,15 +103,16 @@ export function buildProvenanceWrapperHtml(opts) {
     observedEndpoints,
     runDate,
     runUrl,
+    statusChipHtml = '',
     changesPanelHtml = '',
     pageKind = 'latest',
   } = opts;
   const links = atlasLinkPaths(pageKind);
   const runLink = runUrl
-    ? `<a class="primary" href="${escapeHtml(runUrl)}" rel="noopener noreferrer">CI run →</a>`
+    ? `<a class="banner-link" href="${escapeHtml(runUrl)}" rel="noopener noreferrer" title="CI run">CI</a><span class="sep">·</span>`
     : '';
-  const extraPanels = Boolean(changesPanelHtml);
-  const frameOffset = extraPanels ? '7.5rem' : '2.75rem';
+  // Compact closed row ~2.75rem; details summary adds ~1.1rem when present.
+  const frameOffset = changesPanelHtml ? '3.85rem' : '2.75rem';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -137,35 +140,27 @@ export function buildProvenanceWrapperHtml(opts) {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
     }
     .banner {
-      /* Same horizontal inset as atlas.html header/main (1.5rem) — full-width, not centered column */
-      padding: 0.55rem 1.5rem;
+      padding: 0;
       border-bottom: 1px solid hsl(var(--border));
       background: hsl(210 40% 98%);
     }
-    .banner-inner {
+    .banner-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem 1.25rem;
+      gap: 0.35rem 0.65rem;
+      min-height: 2.5rem;
+      padding: 0.35rem 1.5rem;
       width: 100%;
       max-width: 100%;
-    }
-    .banner-left {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.45rem 0.75rem;
-      min-width: 0;
-      flex: 1 1 auto;
     }
     .badge {
       display: inline-flex;
       align-items: center;
-      font-size: 0.75rem;
+      font-size: 0.6875rem;
       font-weight: 650;
       line-height: 1.2;
-      padding: 0.2rem 0.55rem;
+      padding: 0.15rem 0.45rem;
       border-radius: 999px;
       border: 1px solid hsl(221.2 83.2% 53.3% / 0.25);
       background: hsl(221.2 83.2% 53.3% / 0.08);
@@ -173,35 +168,38 @@ export function buildProvenanceWrapperHtml(opts) {
       white-space: nowrap;
     }
     .stats {
-      font-size: 0.8125rem;
-      line-height: 1.35;
+      font-size: 0.75rem;
+      line-height: 1.25;
       color: hsl(var(--muted-foreground));
+      white-space: nowrap;
     }
-    .stats .sep { margin: 0 0.35rem; opacity: 0.55; }
-    .banner-right {
-      display: flex;
+    .stats .sep,
+    .banner-links .sep { margin: 0 0.3rem; opacity: 0.55; }
+    .banner-links {
+      display: inline-flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.75rem 1rem;
-      flex: 0 0 auto;
+      gap: 0.15rem 0;
+      margin-left: auto;
+      font-size: 0.75rem;
+      line-height: 1.2;
     }
     .banner a {
-      font-size: 0.8125rem;
+      font-size: 0.75rem;
       line-height: 1.2;
       text-decoration: none;
-    }
-    .banner a.primary {
       color: hsl(var(--primary));
-      font-weight: 650;
+      font-weight: 600;
     }
-    .banner a.primary:hover { text-decoration: underline; }
+    .banner a:hover { text-decoration: underline; }
     .banner a.home {
       color: hsl(var(--muted-foreground));
       font-weight: 500;
     }
-    .banner a.home:hover {
-      color: hsl(var(--foreground));
-      text-decoration: underline;
+    .banner a.home:hover { color: hsl(var(--foreground)); }
+    .banner .atlas-diff-panel {
+      border-bottom: 0;
+      background: transparent;
     }
     .frame-wrap {
       height: calc(100% - ${frameOffset});
@@ -216,29 +214,32 @@ export function buildProvenanceWrapperHtml(opts) {
     }
     ${ATLAS_DIFF_PANEL_STYLES}
     @media (max-width: 720px) {
-      .banner { padding: 0.55rem 1rem; }
-      .banner-inner { align-items: flex-start; }
-      .frame-wrap { height: calc(100% - ${extraPanels ? '9.5rem' : '4.25rem'}); }
+      .banner-row { padding: 0.4rem 1rem; align-items: flex-start; }
+      .banner-links { margin-left: 0; width: 100%; }
+      .stats { white-space: normal; }
+      .frame-wrap { height: calc(100% - ${changesPanelHtml ? '5.25rem' : '3.5rem'}); }
     }
   </style>
 </head>
 <body>
   <header class="banner" id="atlas-origin-banner">
-    <div class="banner-inner">
-      <div class="banner-left">
-        <span class="badge">Generated by a Playwright E2E run</span>
-        <span class="stats" aria-label="Atlas generation stats">
-          ${totalRequests} requests<span class="sep">·</span>${observedEndpoints} endpoints<span class="sep">·</span>${escapeHtml(runDate)}
-        </span>
-      </div>
-      <div class="banner-right">
-        <a class="primary" href="${escapeHtml(links.guide)}">How it's generated →</a>
+    <div class="banner-row">
+      <span class="badge">Generated by a Playwright E2E run</span>
+      <span class="stats" aria-label="Atlas generation stats">
+        ${totalRequests} requests<span class="sep">·</span>${observedEndpoints} endpoints<span class="sep">·</span>${escapeHtml(runDate)}
+      </span>
+      ${statusChipHtml}
+      <nav class="banner-links" aria-label="Atlas links">
+        <a href="${escapeHtml(links.history)}">History</a>
+        <span class="sep">·</span>
+        <a href="${escapeHtml(links.review)}">Review</a>
+        <span class="sep">·</span>
         ${runLink}
-        <a class="home" href="${escapeHtml(links.home)}">← Mockifyer home</a>
-      </div>
+        <a class="home" href="${escapeHtml(links.home)}">Home</a>
+      </nav>
     </div>
+    ${changesPanelHtml}
   </header>
-  ${changesPanelHtml}
   <div class="frame-wrap">
     <iframe
       title="Interactive WanderWeird Atlas"
@@ -246,6 +247,18 @@ export function buildProvenanceWrapperHtml(opts) {
       loading="eager"
     ></iframe>
   </div>
+  <script>
+    (function () {
+      var details = document.querySelector('#atlas-run-diff details');
+      if (!details) return;
+      var summary = details.querySelector('summary');
+      function sync() {
+        if (summary) summary.setAttribute('aria-expanded', details.open ? 'true' : 'false');
+      }
+      details.addEventListener('toggle', sync);
+      sync();
+    })();
+  </script>
 </body>
 </html>
 `;
@@ -390,6 +403,7 @@ export function preparePublicWanderweirdAtlas(options) {
   );
 
   const links = atlasLinkPaths('latest');
+  const statusChipHtml = renderAtlasStatusChipHtml({ diff });
   const changesPanelHtml = renderAtlasChangesPanelHtml({
     diff,
     changelog,
@@ -451,6 +465,7 @@ export function preparePublicWanderweirdAtlas(options) {
         observedEndpoints: stats.observedEndpoints,
         runDate,
         runUrl,
+        statusChipHtml,
         changesPanelHtml,
         pageKind: 'latest',
       }),

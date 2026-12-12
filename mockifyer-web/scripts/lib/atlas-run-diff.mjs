@@ -25,7 +25,9 @@ import {
 } from './atlas-body-shape.mjs';
 import {
   buildAtlasDiffPanelView,
+  buildCompactStatusText,
   buildDiffHeadline,
+  diffNeedsAttention,
   escapeHtml,
   formatEndpointTitle,
   mergeResponseAndGraphqlDiff,
@@ -36,9 +38,12 @@ import {
 
 export {
   buildAtlasDiffPanelView,
+  buildCompactStatusText,
   buildDiffHeadline,
   classifyCountDeltas,
+  diffNeedsAttention,
   formatEndpointTitle,
+  formatShortMonthDay,
   longestCommonFieldPrefix,
   mergeApiChangesAcrossHosts,
   mergeResponseAndGraphqlDiff,
@@ -1943,7 +1948,23 @@ function formatTopologyHtml(topo) {
 }
 
 /**
- * Render the "Changes since …" panel + short changelog for the provenance wrapper.
+ * Compact status chip HTML for the provenance banner row.
+ * @param {object} options
+ * @param {ReturnType<typeof diffAtlasRunSnapshots>} options.diff
+ */
+export function renderAtlasStatusChipHtml(options) {
+  const { diff } = options;
+  const view = buildAtlasDiffPanelView(diff);
+  const headline = view.headline || buildDiffHeadline(diff);
+  const statusText = buildCompactStatusText(diff, headline);
+  return `<span class="atlas-status-chip" data-tone="${escapeHtml(headline.tone || 'neutral')}">
+      <span class="atlas-diff-status" aria-hidden="true"></span>
+      <span class="atlas-status-chip-text">${escapeHtml(statusText)}</span>
+    </span>`;
+}
+
+/**
+ * Collapsible run-diff details for the provenance wrapper (closed by default unless attention).
  * @param {object} options
  * @param {ReturnType<typeof diffAtlasRunSnapshots>} options.diff
  * @param {unknown[]} [options.changelog]
@@ -1957,18 +1978,17 @@ export function renderAtlasChangesPanelHtml(options) {
     historyHref = './history.html',
     reviewHref = './review.html',
   } = options;
+
+  const view = buildAtlasDiffPanelView(diff);
+  const headline = view.headline || buildDiffHeadline(diff);
+  const attention = diffNeedsAttention(diff, headline);
+  const openAttr = attention ? ' open' : '';
+  const ariaExpanded = attention ? 'true' : 'false';
+
   const fromDate = formatDate(diff?.from?.generatedAt);
   const fromLink = diff?.from?.runUrl
     ? ` <a href="${escapeHtml(diff.from.runUrl)}" rel="noopener noreferrer">previous run</a>`
     : '';
-
-  const view = buildAtlasDiffPanelView(diff);
-  const headline = view.headline || buildDiffHeadline(diff);
-  const headlineHtml = `
-    <div class="atlas-diff-headline" data-tone="${escapeHtml(headline.tone)}">
-      <span class="atlas-diff-status" aria-hidden="true"></span>
-      <span class="atlas-diff-headline-text">${escapeHtml(headline.text)}</span>
-    </div>`;
 
   const fieldNoteHtml = view.fieldNote
     ? `<p class="atlas-diff-note">${escapeHtml(view.fieldNote)}</p>`
@@ -1976,11 +1996,11 @@ export function renderAtlasChangesPanelHtml(options) {
 
   let body;
   if (view.kind === 'no_previous') {
-    body = `${headlineHtml}<p class="atlas-diff-empty">no previous run to compare</p>`;
+    body = `<p class="atlas-diff-empty">no previous run to compare</p>`;
   } else if (view.kind === 'unchanged') {
-    body = `${headlineHtml}<p class="atlas-diff-empty">No API changes</p>${fieldNoteHtml}`;
+    body = `<p class="atlas-diff-empty">No API changes</p>${fieldNoteHtml}`;
   } else {
-    const blocks = [headlineHtml];
+    const blocks = [];
     if (fieldNoteHtml) blocks.push(fieldNoteHtml);
 
     blocks.push(`
@@ -2045,21 +2065,27 @@ export function renderAtlasChangesPanelHtml(options) {
     ? `<details class="atlas-diff-history"><summary>Recent changes (last ${CHANGELOG_HISTORY_LIMIT})</summary><ol>${historyItems}</ol></details>`
     : '';
 
+  // Keep history/review hrefs available for callers that still pass them; primary
+  // links live on the compact banner row. Guide link stays in the details footer.
   const footer = `
     <div class="atlas-diff-footer">
-      <nav class="atlas-diff-nav" aria-label="Atlas links">
-        <a href="${escapeHtml(historyHref)}">Browse run history</a>
-        <span class="sep">·</span>
-        <a href="${escapeHtml(reviewHref)}">Request / response review</a>
-      </nav>
+      <p class="atlas-diff-compared">Compared to ${escapeHtml(fromDate)}${fromLink}
+        <span class="atlas-diff-footer-links">
+          <a href="${escapeHtml(historyHref)}">History</a>
+          <span class="sep">·</span>
+          <a href="${escapeHtml(reviewHref)}">Review</a>
+        </span>
+      </p>
       ${historyItemsList}
     </div>`;
 
   return `
-<section class="atlas-diff-panel" id="atlas-run-diff" aria-label="Changes since previous Atlas run">
-  <details open>
-    <summary>Changes since ${escapeHtml(fromDate)}${fromLink}</summary>
-    <div class="atlas-diff-body">
+<section class="atlas-diff-panel" id="atlas-run-diff" data-tone="${escapeHtml(headline.tone || 'neutral')}" data-attention="${attention ? '1' : '0'}" aria-label="Changes since previous Atlas run">
+  <details class="atlas-diff-details"${openAttr}>
+    <summary class="atlas-diff-details-summary" aria-expanded="${ariaExpanded}">
+      <span class="atlas-diff-details-label">Run details</span>
+    </summary>
+    <div class="atlas-diff-body" id="atlas-diff-body">
       ${body}
       ${footer}
     </div>
@@ -2069,25 +2095,68 @@ export function renderAtlasChangesPanelHtml(options) {
 
 /** CSS for the changes panel (injected into the provenance wrapper). */
 export const ATLAS_DIFF_PANEL_STYLES = `
+    .atlas-status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-width: 0;
+      max-width: 100%;
+      font-size: 0.75rem;
+      font-weight: 600;
+      line-height: 1.25;
+      color: hsl(var(--foreground));
+    }
+    .atlas-status-chip-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .atlas-diff-status {
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 999px;
+      flex: 0 0 auto;
+      background: #94a3b8;
+    }
+    .atlas-status-chip[data-tone="ok"] .atlas-diff-status,
+    .atlas-diff-headline[data-tone="ok"] .atlas-diff-status { background: #16a34a; }
+    .atlas-status-chip[data-tone="warn"] .atlas-diff-status,
+    .atlas-diff-headline[data-tone="warn"] .atlas-diff-status { background: #d97706; }
+    .atlas-status-chip[data-tone="issue"] .atlas-diff-status,
+    .atlas-diff-headline[data-tone="issue"] .atlas-diff-status { background: #dc2626; }
+    .atlas-status-chip[data-tone="neutral"] .atlas-diff-status,
+    .atlas-diff-headline[data-tone="neutral"] .atlas-diff-status { background: #94a3b8; }
     .atlas-diff-panel {
       border-bottom: 1px solid hsl(var(--border));
       background: #fff;
       font-size: 0.8125rem;
       color: hsl(var(--foreground));
     }
-    .atlas-diff-panel > details > summary {
-      cursor: pointer;
-      padding: 0.7rem 1.5rem 0.45rem;
-      font-weight: 650;
-      font-size: 0.9rem;
-      color: hsl(var(--primary));
-      list-style: none;
+    .atlas-diff-panel:not(:has(details[open])) {
+      border-bottom: 0;
     }
-    .atlas-diff-panel > details > summary::-webkit-details-marker { display: none; }
+    .atlas-diff-details > summary {
+      cursor: pointer;
+      padding: 0.2rem 1.5rem 0.35rem;
+      font-weight: 600;
+      font-size: 0.72rem;
+      color: hsl(var(--muted-foreground));
+      list-style: none;
+      user-select: none;
+    }
+    .atlas-diff-details > summary::-webkit-details-marker { display: none; }
+    .atlas-diff-details > summary::before {
+      content: '▸';
+      display: inline-block;
+      margin-right: 0.35rem;
+      transition: transform 0.12s ease;
+    }
+    .atlas-diff-details[open] > summary::before { transform: rotate(90deg); }
+    .atlas-diff-details[open] > summary { color: hsl(var(--primary)); }
     .atlas-diff-body {
-      padding: 0 1.5rem 1rem;
+      padding: 0 1.5rem 0.85rem;
       max-width: 52rem;
-      max-height: 48vh;
+      max-height: 42vh;
       overflow: auto;
     }
     .atlas-diff-headline {
@@ -2100,17 +2169,6 @@ export const ATLAS_DIFF_PANEL_STYLES = `
       line-height: 1.35;
       color: hsl(var(--foreground));
     }
-    .atlas-diff-status {
-      width: 0.55rem;
-      height: 0.55rem;
-      border-radius: 999px;
-      flex: 0 0 auto;
-      background: #94a3b8;
-    }
-    .atlas-diff-headline[data-tone="ok"] .atlas-diff-status { background: #16a34a; }
-    .atlas-diff-headline[data-tone="warn"] .atlas-diff-status { background: #d97706; }
-    .atlas-diff-headline[data-tone="issue"] .atlas-diff-status { background: #dc2626; }
-    .atlas-diff-headline[data-tone="neutral"] .atlas-diff-status { background: #94a3b8; }
     .atlas-diff-empty { margin: 0.35rem 0 0; color: hsl(var(--muted-foreground)); }
     .atlas-diff-note {
       margin: 0.35rem 0 0;
@@ -2300,10 +2358,17 @@ export const ATLAS_DIFF_PANEL_STYLES = `
       align-items: baseline;
       justify-content: space-between;
       gap: 0.5rem 1.25rem;
-      margin-top: 1rem;
-      padding-top: 0.75rem;
+      margin-top: 0.85rem;
+      padding-top: 0.65rem;
       border-top: 1px solid hsl(var(--border));
     }
+    .atlas-diff-compared {
+      margin: 0;
+      font-size: 0.75rem;
+      color: hsl(var(--muted-foreground));
+    }
+    .atlas-diff-footer-links { margin-left: 0.5rem; }
+    .atlas-diff-footer-links .sep { margin: 0 0.35rem; opacity: 0.45; }
     .atlas-diff-history { margin: 0; }
     .atlas-diff-history summary {
       cursor: pointer;
@@ -2318,8 +2383,9 @@ export const ATLAS_DIFF_PANEL_STYLES = `
     .atlas-diff-nav { margin: 0; font-size: 0.75rem; }
     .atlas-diff-nav .sep { margin: 0 0.4rem; opacity: 0.45; }
     @media (max-width: 720px) {
-      .atlas-diff-panel > details > summary,
+      .atlas-diff-details > summary,
       .atlas-diff-body { padding-left: 1rem; padding-right: 1rem; }
       .atlas-diff-hosts { margin-left: 0; width: 100%; }
+      .atlas-status-chip-text { white-space: normal; }
     }
 `;
