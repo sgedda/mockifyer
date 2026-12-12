@@ -74,9 +74,12 @@ jobs:
                   cd ..
                   test -f public/index.html
                   test -d public/assets
-                  echo "Installing root dependencies for prerender scripts (tsx, playwright, etc.)..."
+                  echo "Installing root dependencies for prerender scripts (tsx, etc.)..."
                   npm install --legacy-peer-deps --no-audit --no-fund
-                  echo "Installing Playwright Chromium for full React prerender..."
+                  # package.prod.json omits playwright (Railway cold builds use static fallback).
+                  # CI needs the Node module + Chromium for full React capture into the tarball.
+                  echo "Installing Playwright for full React prerender..."
+                  npm install --no-save --legacy-peer-deps --no-audit --no-fund playwright@^1.65.0
                   npx playwright install --with-deps chromium
                   echo "Running browser prerender for full per-route HTML..."
                   PRERENDER_MODE=browser npm run prerender
