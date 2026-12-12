@@ -24,6 +24,11 @@ const StartPageMockGenerator = lazy(() => import('@/components/StartPageMockGene
 const STACKBLITZ_QUICKSTART_URL =
   'https://stackblitz.com/github/sgedda/mockifyer/tree/main/examples/stackblitz-quickstart'
 
+const E2E_WORKFLOW_URL =
+  'https://github.com/sgedda/mockifyer/blob/main/.github/workflows/e2e.yml'
+
+const WANDERWEIRD_ATLAS_HISTORY_HREF = '/atlas/wanderweird/history.html'
+
 /** Prefer the live GitHub Pages Atlas manifest; fall back to the site-bundled copy. */
 const WANDERWEIRD_ATLAS_MANIFEST_URLS = [
   'https://sgedda.github.io/mockifyer/atlas/wanderweird/manifest.json',
@@ -519,15 +524,35 @@ export default function Introduction() {
               </li>
             </ol>
 
-            <p className="text-sm text-muted-foreground leading-relaxed mb-3">
-              <Link
-                to={`${HOW_ATLAS_WORKS_HREF}#automate-history`}
-                className="text-primary hover:underline font-medium"
-              >
-                Run it in CI to keep history and diffs between runs
-              </Link>
-              .
-            </p>
+            <div className="mb-5 rounded-lg border border-border bg-muted/20 px-3 py-3 space-y-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <Github className="h-3.5 w-3.5" aria-hidden="true" />
+                GitHub Actions
+              </div>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Fully automated with GitHub Actions: a nightly schedule and manual runs on{' '}
+                <code className="bg-muted px-1 rounded">main</code> rebuild this Atlas, archive the
+                run, and publish history and diffs of the architecture, requests and responses.
+              </p>
+              <p className="text-sm flex flex-wrap gap-x-3 gap-y-1">
+                <a
+                  href={E2E_WORKFLOW_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline font-medium inline-flex items-center gap-1"
+                >
+                  Copy the workflow
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+                <a
+                  href={WANDERWEIRD_ATLAS_HISTORY_HREF}
+                  className="text-primary hover:underline font-medium inline-flex items-center gap-1"
+                >
+                  View history &amp; diffs
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </p>
+            </div>
 
             <p className="text-sm text-muted-foreground leading-relaxed mb-6">
               No tests? Export a HAR from browser DevTools and turn it into an Atlas.

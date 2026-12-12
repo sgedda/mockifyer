@@ -77,6 +77,17 @@ test.describe('Introduction Page', () => {
     await expect(section.getByText(/Mockifyer in your app \+ dashboard running/i)).toBeVisible();
     await expect(section.getByText(/Add the Playwright reporter/i)).toBeVisible();
     await expect(section.getByText(/Atlas HTML after the run/i)).toBeVisible();
+    await expect(section.getByText(/Fully automated with GitHub Actions/i)).toBeVisible();
+    await expect(section.getByText(/nightly schedule and manual runs/i)).toBeVisible();
+    const copyWorkflow = section.getByRole('link', { name: /Copy the workflow/i });
+    await expect(copyWorkflow).toBeVisible();
+    await expect(copyWorkflow).toHaveAttribute(
+      'href',
+      'https://github.com/sgedda/mockifyer/blob/main/.github/workflows/e2e.yml'
+    );
+    const historyLink = section.getByRole('link', { name: /View history/i });
+    await expect(historyLink).toBeVisible();
+    await expect(historyLink).toHaveAttribute('href', '/atlas/wanderweird/history.html');
     await expect(
       section.getByText(/No tests\? Export a HAR from browser DevTools/i)
     ).toBeVisible();
