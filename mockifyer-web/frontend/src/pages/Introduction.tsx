@@ -465,29 +465,31 @@ export default function Introduction() {
         className="mx-auto max-w-[1200px] px-5 py-16 border-b border-border"
         aria-labelledby="atlas-showcase-heading"
       >
-        <div className="grid lg:grid-cols-2 gap-10 lg:gap-12 items-center">
-          <div className="order-2 lg:order-1">
-            <div className="inline-flex items-center gap-2 text-sm font-medium text-primary mb-3">
-              <Map className="h-4 w-4" aria-hidden="true" />
-              Mockifyer Atlas
-            </div>
-            <h2 id="atlas-showcase-heading" className="text-3xl font-semibold tracking-tight mb-4">
-              See what Mockifyer sees
-            </h2>
-            <p className="text-muted-foreground leading-relaxed mb-2">
-              Built from our Playwright E2E suite against the WanderWeird demo app — endpoints,
-              multi-hop flows, and mocked vs live calls.
-              {atlasStats
-                ? ` ${atlasStats.totalRequests} requests · run date ${atlasStats.runDate}.`
-                : null}
-            </p>
-            <p className="text-sm text-muted-foreground mb-1">
-              Secrets scrubbed. Light-mode interactive map.
-            </p>
-            <p className="text-xs text-muted-foreground mb-6">
-              Requires the next mockifyer-core release
-            </p>
+        <header className="mb-8 max-w-[80ch]">
+          <div className="inline-flex items-center gap-2 text-sm font-medium text-primary mb-3">
+            <Map className="h-4 w-4" aria-hidden="true" />
+            Mockifyer Atlas
+          </div>
+          <h2 id="atlas-showcase-heading" className="text-3xl font-semibold tracking-tight mb-4">
+            See what Mockifyer sees
+          </h2>
+          <p className="text-muted-foreground leading-relaxed mb-2">
+            Built from our Playwright E2E suite against the WanderWeird demo app — endpoints,
+            multi-hop flows, and mocked vs live calls.
+            {atlasStats
+              ? ` ${atlasStats.totalRequests} requests · run date ${atlasStats.runDate}.`
+              : null}
+          </p>
+          <p className="text-sm text-muted-foreground mb-1">
+            Secrets scrubbed. Light-mode interactive map.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Requires the next mockifyer-core release
+          </p>
+        </header>
 
+        <div className="grid lg:grid-cols-2 gap-10 lg:gap-12 items-start">
+          <div className="order-2 lg:order-1">
             <ol
               className="mb-5 grid gap-2 text-left"
               aria-label="How to generate an Atlas from Playwright"
