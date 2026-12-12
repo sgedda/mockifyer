@@ -227,13 +227,19 @@ const GUIDE_BODIES: Record<string, Omit<PrerenderBodyContent, 'links'>> = {
   '/guides/how-atlas-works': {
     h1: 'How Mockifyer Atlas Works',
     summary:
-      'What Atlas shows, what Mockifyer captures versus what you set up, Playwright reporter steps with a running dashboard, and HAR → Atlas without CI.',
+      'What Atlas shows, what Mockifyer captures versus what you set up, Playwright reporter steps with a running dashboard, HAR → Atlas without CI, and CI history/diffs vs drift check.',
     sections: [
       {
         heading: 'Playwright path and HAR path',
         paragraphs: [
           'Install Mockifyer in the app with recording on, keep the dashboard running during the suite, add the @sgedda/mockifyer-core/playwright reporter, then open ./atlas-report. Without the app + dashboard, Atlas HTML is empty.',
           'Or export a HAR from DevTools / Proxyman / Playwright recordHar and run mockifyer-atlas-har --har. Default API filter and secret redaction apply; use --no-redact only locally when needed.',
+        ],
+      },
+      {
+        heading: 'History, diffs, and drift',
+        paragraphs: [
+          'Scheduled CI can archive each Atlas run for history and visual diffs. That archive pipeline is example-repo GitHub Actions today, not an npm feature. Drift check (mockifyer-drift-check) compares mocks to the live API; Atlas diff compares traffic between runs.',
         ],
       },
     ],

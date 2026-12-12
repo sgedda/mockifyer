@@ -7,7 +7,9 @@ import {
   ExternalLink,
   FlaskConical,
   FileCode2,
+  GitCompare,
   Globe2,
+  History,
   Map,
   Server,
   ShieldAlert,
@@ -17,6 +19,14 @@ import { WANDERWEIRD_ATLAS_HREF } from '@/lib/seo-config'
 
 const ATLAS_IN_5_MINUTES_URL =
   'https://github.com/sgedda/mockifyer/blob/main/docs/ATLAS_IN_5_MINUTES.md'
+
+const E2E_WORKFLOW_URL =
+  'https://github.com/sgedda/mockifyer/blob/main/.github/workflows/e2e.yml'
+
+const WANDERWEIRD_ATLAS_HISTORY_HREF = '/atlas/wanderweird/history.html'
+
+const DRIFT_CHECK_DOCS_URL =
+  'https://github.com/sgedda/mockifyer/blob/main/docs/DRIFT_CHECK.md'
 
 const FETCH_SETUP = `import { setupMockifyer } from '@sgedda/mockifyer-fetch';
 
@@ -238,6 +248,85 @@ export default function HowAtlasWorks() {
             <code className="bg-muted px-1 rounded">--no-redact</code>.
           </p>
         </div>
+      </section>
+
+      <section className="space-y-4" aria-labelledby="automate-history">
+        <h2
+          id="automate-history"
+          className="text-2xl font-semibold tracking-tight flex items-center gap-2"
+        >
+          <History className="h-6 w-6 text-primary" aria-hidden="true" />
+          Automate it: history and diffs
+        </h2>
+        <p className="text-muted-foreground leading-relaxed">
+          Run Atlas on a schedule or on every CI run, keep each run, and you get history plus diffs
+          between runs — architecture (endpoints, hosts, flows) and the requests/responses your app
+          actually exchanged.
+        </p>
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          This archive/history pipeline is <strong className="font-medium text-foreground">not</strong>{' '}
+          built into the npm packages today. In this repo it lives in GitHub Actions:{' '}
+          <a
+            href={E2E_WORKFLOW_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary hover:underline font-medium inline-flex items-center gap-1"
+          >
+            .github/workflows/e2e.yml
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>{' '}
+          (scheduled run, <code className="bg-muted px-1 rounded">archive-atlas-history</code> job
+          writing static runs to the <code className="bg-muted px-1 rounded">atlas-history</code>{' '}
+          branch, <code className="bg-muted px-1 rounded">deploy-pages</code> publishing to GitHub
+          Pages). Copy that workflow as a template.
+        </p>
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          Live example:{' '}
+          <a
+            href={WANDERWEIRD_ATLAS_HISTORY_HREF}
+            className="text-primary hover:underline font-medium inline-flex items-center gap-1"
+          >
+            WanderWeird Atlas history / diffs
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+          . Each archived WanderWeird run is about 170–200 KB of static HTML/JSON — if you run often,
+          keep only the last N runs.
+        </p>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="atlas-vs-drift">
+        <h2
+          id="atlas-vs-drift"
+          className="text-2xl font-semibold tracking-tight flex items-center gap-2"
+        >
+          <GitCompare className="h-6 w-6 text-primary" aria-hidden="true" />
+          Atlas diff vs drift check
+        </h2>
+        <p className="text-muted-foreground leading-relaxed">
+          <strong className="font-medium text-foreground">Drift check</strong> (
+          <code className="bg-muted px-1 rounded">mockifyer-drift-check</code>) compares your saved
+          mocks with the live API now — structure only, values hidden — and can fail CI. See{' '}
+          <a
+            href={DRIFT_CHECK_DOCS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary hover:underline font-medium inline-flex items-center gap-1"
+          >
+            docs/DRIFT_CHECK.md
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>{' '}
+          and the{' '}
+          <Link to="/guides/mock-drift" className="text-primary hover:underline font-medium">
+            Stop Mock Drift
+          </Link>{' '}
+          guide.
+        </p>
+        <p className="text-muted-foreground leading-relaxed">
+          <strong className="font-medium text-foreground">Atlas diff</strong> compares what your app
+          actually sent and received between two test runs — a visual history of traffic change.
+          They&apos;re complementary: drift tells you your mocks are stale; Atlas shows how traffic
+          changed.
+        </p>
       </section>
 
       <section className="space-y-3" aria-labelledby="limits">

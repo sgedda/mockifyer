@@ -519,6 +519,16 @@ export default function Introduction() {
               </li>
             </ol>
 
+            <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+              <Link
+                to={`${HOW_ATLAS_WORKS_HREF}#automate-history`}
+                className="text-primary hover:underline font-medium"
+              >
+                Run it in CI to keep history and diffs between runs
+              </Link>
+              .
+            </p>
+
             <p className="text-sm text-muted-foreground leading-relaxed mb-6">
               No tests? Export a HAR from browser DevTools and turn it into an Atlas.
             </p>
