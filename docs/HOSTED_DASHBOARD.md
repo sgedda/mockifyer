@@ -100,6 +100,55 @@ npx @sgedda/mockifyer-dashboard \
 
 Railway / similar: run the dashboard process as a service, attach Redis (or use sqlite on a volume), set the env vars above, and point the web app’s `proxyBaseUrl` at the public HTTPS URL.
 
+### Railway (Docker) — dashboard-only image
+
+Do **not** point the hosted demo dashboard at the repo **root** `Dockerfile`. That image runs `packages/build-all.sh` and then `mockifyer-web`’s `npm install` (which triggers `postinstall` → full site build + Playwright/Puppeteer). Railway has timed out there (`DeadlineExceeded` after ~37 minutes on the final `RUN npm install`).
+
+Use the slim dashboard Dockerfile instead (build context = monorepo root):
+
+```bash
+docker build -f packages/mockifyer-dashboard/Dockerfile -t mockifyer-dashboard .
+docker run --rm -p 3002:3002 -e PORT=3002 \
+  -e MOCKIFYER_DASHBOARD_CORS_ORIGINS=https://app.example.com \
+  -v mockifyer-data:/data \
+  mockifyer-dashboard
+```
+
+Default process (see `packages/mockifyer-dashboard/docker-entrypoint.sh`):
+
+```text
+node dist/cli.js --provider sqlite --path $MOCKIFYER_PATH --host 0.0.0.0 --port $PORT --no-open --demo
+  [--cors-origins …] [--client-lane-ttl …] [--rate-limit-rpm …]   # when the matching env vars are set
+```
+
+Pass a full CLI argv as the container command to override defaults.
+
+**Railway service settings**
+
+| Setting | Value |
+|---------|--------|
+| Dockerfile path | `RAILWAY_DOCKERFILE_PATH=packages/mockifyer-dashboard/Dockerfile` **or** a service `railway.json` with `"build": { "builder": "DOCKERFILE", "dockerfilePath": "packages/mockifyer-dashboard/Dockerfile" }` |
+| Root directory | Repository root (needed so `file:../mockifyer-core` resolves) |
+| Volume | Mount on `/data` (or set `MOCKIFYER_PATH` to the volume mount) for sqlite persistence |
+| Env | `MOCKIFYER_DASHBOARD_DEMO_MODE=true` (default in image), `MOCKIFYER_DASHBOARD_CORS_ORIGINS=…`, optional `MOCKIFYER_CLIENT_LANE_TTL_SEC`, `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM` |
+| Health | `GET /api/health` |
+
+The root `Dockerfile` remains for the **mockifyer.dev** (`mockifyer-web`) service; leave it unchanged for that deploy path.
+
+### Why `npm install` can hang (CI + Docker)
+
+**Proven (local timing + today’s `npm-publish` runs):**
+
+1. `mockifyer-web` has `"postinstall": "npm run build"` — any plain `npm install` in that package runs frontend Vite build + SEO prerender + backend `tsc`.
+2. `mockifyer-web` depends on `playwright` / `@playwright/test` and `puppeteer`; **puppeteer’s** `postinstall` downloads Chromium unless `PUPPETEER_SKIP_DOWNLOAD=1`.
+3. `mockifyer-web` has **no** `package-lock.json`, so installs resolve the full tree every time.
+4. `.github/workflows/npm-publish.yml` “Install dashboard dependencies (for tests)” used to run `npm --prefix mockifyer-web install` **without** `--ignore-scripts`. Run [48976398591](https://github.com/sgedda/mockifyer/actions/runs/48976398591) attempt 1 sat on that step ~2h16m before cancel; attempt 2 hung again. Same day as Playwright prerender (#634).
+5. Local: `npm --prefix mockifyer-web install --ignore-scripts` ≈ **11s**. Same install **with** scripts still running after **180s** (frontend build + prerender), even with browser-download skips.
+
+**Suspected (not fully timed without skips):** without `PUPPETEER_SKIP_*` / `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD`, Chromium download during puppeteer postinstall or browser prerender is what stretches Railway’s final `RUN npm install` toward the ~37m kill. Package installs for `mockifyer-core` / `mockifyer-dashboard` alone are fast (~1–2s with lockfiles) and are not the hang.
+
+**Mitigation in this repo:** publish quality job uses `npm ci --ignore-scripts` (and `install --ignore-scripts` for web) plus skip-browser env vars. The dashboard Docker image never installs `mockifyer-web`.
+
 ## Isolation model
 
 - **Per visitor:** unique `clientId` → own lane scenario **and** optional lane date.
