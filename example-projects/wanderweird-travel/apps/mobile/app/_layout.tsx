@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LogBox } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -13,10 +13,16 @@ import {
   DMSans_500Medium,
   DMSans_700Bold,
 } from '@expo-google-fonts/dm-sans';
+import {
+  MockifyerDevMenu,
+  registerMockifyerDevMenuItem,
+  type MockifyerDevMenuHandle,
+} from '@sgedda/mockifyer-fetch/dev-menu';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { CmsProvider } from '../src/context/CmsContext';
 import {
   MockifyerAppProvider,
+  useMockifyerApp,
   type MockifyerAppContextValue,
 } from '../src/context/MockifyerContext';
 import { initializeMockifyer } from '../src/mockifyer-setup';
@@ -71,6 +77,49 @@ function DevMenuShortcut() {
   }, [router]);
 
   return null;
+}
+
+/**
+ * Hosted-dashboard floating lane menu (scenario / date). Shown whenever Mockifyer
+ * is active — complements the fuller `/dev-menu` screen (record toggles, etc.).
+ */
+function HostedLaneDevMenu() {
+  const router = useRouter();
+  const { instance, dashboardBaseUrl, clientId, status } = useMockifyerApp();
+  const menuRef = useRef<MockifyerDevMenuHandle>(null);
+
+  useEffect(() => {
+    if (!__DEV__ || status !== 'active') {
+      return;
+    }
+    return registerMockifyerDevMenuItem(() => menuRef.current?.open());
+  }, [status]);
+
+  if (!__DEV__ || status !== 'active') {
+    return null;
+  }
+
+  return (
+    <MockifyerDevMenu
+      ref={menuRef}
+      dashboardBaseUrl={dashboardBaseUrl}
+      clientId={clientId}
+      getClientId={() => instance?.getClientId()}
+      setClientId={(lane) => instance?.setClientId(lane)}
+      badgeGesture="longPress"
+      badgeLabel="M"
+      extraItems={[
+        {
+          id: 'full-dev-menu',
+          label: 'Open full WanderWeird Dev Menu',
+          hint: 'Record mode, create scenario, and more',
+          onPress: () => {
+            router.push('/dev-menu');
+          },
+        },
+      ]}
+    />
+  );
 }
 
 export default function RootLayout() {
@@ -169,6 +218,7 @@ export default function RootLayout() {
               />
             </Stack>
           </AuthGate>
+          <HostedLaneDevMenu />
         </CmsProvider>
       </AuthProvider>
     </MockifyerAppProvider>
