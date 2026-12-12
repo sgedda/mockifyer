@@ -6,7 +6,7 @@
   "types": "dist/index.d.ts",
   "react-native": {
     ".": "./dist/react-native.js",
-    "./dev-menu": "./dist/dev-menu/index.js",
+    "./dev-menu": "./src/dev-menu/index.ts",
     "./dist/index.js": "./dist/index.js",
     "./dist/core-proxy.js": "./dist/core-proxy.js",
     "./dist/node-capabilities.js": "./dist/node-capabilities.js",
@@ -51,7 +51,7 @@
       "default": "./dist/react-native.js"
     },
     "./dev-menu": {
-      "react-native": "./dist/dev-menu/index.js",
+      "react-native": "./src/dev-menu/index.ts",
       "types": "./dist/dev-menu/index.d.ts",
       "default": "./dist/dev-menu/index.js"
     },
@@ -103,13 +103,11 @@
     "@types/node": "^20.11.24",
     "@types/react": "^18.3.12",
     "esbuild": "^0.28.2",
-    "react": "^18.3.1",
     "typescript": "^5.3.3"
   },
   "peerDependencies": {
     "@sgedda/mockifyer-axios": "*",
     "axios": "^1.6.0 || ^1.7.0 || ^1.20.0",
-    "react": ">=17.0.0",
     "react-native": "*",
     "react-native-launch-arguments": ">=4.0.0"
   },

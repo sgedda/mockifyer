@@ -131,7 +131,7 @@ describe('mockifyer-fetch React Native entry', () => {
       'react-native'?: Record<string, string>;
     };
     expect(fetchPkg.exports['./dev-menu']).toBeDefined();
-    expect(fetchPkg['react-native']?.['./dev-menu']).toBe('./dist/dev-menu/index.js');
+    expect(fetchPkg['react-native']?.['./dev-menu']).toBe('./src/dev-menu/index.ts');
 
     const rnBarrel = fs.readFileSync(
       path.join(__dirname, '../packages/mockifyer-fetch/src/react-native.ts'),
