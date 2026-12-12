@@ -8,7 +8,7 @@ This guide covers a **static browser / Expo web** build (no Metro, no Node) talk
 
 1. The app calls `setupMockifyerForWeb({ proxyBaseUrl, clientId })` (or meta / `mockifyer.config.json` / env — see below).
 2. HTTP goes to the dashboard `POST /api/proxy` with the lane id in the JSON body and the `X-Mockifyer-Client-Id` header.
-3. The dashboard resolves the scenario **per request**: body `scenario` → Redis/SQLite `client_scenario:{clientId}` → (optional) global.
+3. The dashboard resolves the scenario **per request**: explicit body override (`scenario` + `clientBodyScenarioOverride`) → Redis/SQLite `client_scenario:{clientId}` (lane wins over an implicit body scenario) → (optional) global.
 4. Changing the lane scenario in the dashboard UI immediately affects the next app request for that `clientId`. There is no WebSocket and the app does not poll for scenario.
 
 Relevant code:

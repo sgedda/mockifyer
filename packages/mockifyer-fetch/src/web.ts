@@ -452,7 +452,7 @@ export async function setupMockifyerForWeb(
   const resolvedProxyBaseUrl = resolveWebDashboardUrl(proxyBaseUrl);
   // Only pin proxy.scenario when the caller explicitly set one (proxyScenario / proxy.scenario).
   // Do NOT fall back to the local memory scenario / 'default' — that body override beats the
-  // client's Redis lane. Shape aligned with PR #650 for a clean merge.
+  // client's Redis lane (`clientBodyScenarioOverride`), so live lane switches never reach the app.
   const explicitProxyScenario =
     (typeof proxyScenario === 'string' && proxyScenario.trim()) ||
     (typeof proxy?.scenario === 'string' && proxy.scenario.trim()) ||

@@ -42,6 +42,8 @@ export function buildDashboardProxyEnvelope(params: {
     resolvedRecordResponses = shouldRecordResponseForUrl(url, recordResponses);
   }
   
+  const trimmedScenario =
+    typeof scenario === 'string' && scenario.trim() ? scenario.trim() : undefined;
   const envelope: Record<string, unknown> = {
     url,
     method,
@@ -51,7 +53,10 @@ export function buildDashboardProxyEnvelope(params: {
     parentRequestId,
     headers,
     body,
-    scenario,
+    scenario: trimmedScenario,
+    // SDK only puts scenario on the envelope when the caller opted in (proxyScenario /
+    // MOCKIFYER_SCENARIO / launch scenario). Signal that so a mapped lane does not win.
+    ...(trimmedScenario ? { clientBodyScenarioOverride: true } : {}),
     recordResponses: resolvedRecordResponses,
     strictLaneScenario,
     upstreamTlsInsecure,

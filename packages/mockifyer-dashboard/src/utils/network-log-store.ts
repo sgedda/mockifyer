@@ -122,6 +122,11 @@ export interface NetworkLogListOptions {
   limit?: number;
   /** ISO-8601 timestamp — return events strictly after this instant. */
   since?: string;
+  /**
+   * Extra scenario buckets to merge into the result (newest-first, deduped by id).
+   * Used so the Network page can show client-lane traffic alongside the header scenario.
+   */
+  additionalScenarios?: string[];
 }
 
 export interface NetworkLogStore {
@@ -167,6 +172,42 @@ function filterClient(events: NetworkEvent[], clientId?: string): NetworkEvent[]
   if (!clientId?.trim()) return events;
   const lane = clientId.trim();
   return events.filter((e) => (e.clientId ?? '') === lane);
+}
+
+function mergeNetworkEventBatches(
+  batches: NetworkEvent[][],
+  options: { clientId?: string; since?: string; limit: number }
+): NetworkEvent[] {
+  const byId = new Map<string, NetworkEvent>();
+  for (const batch of batches) {
+    for (const event of batch) {
+      if (!byId.has(event.id)) {
+        byId.set(event.id, event);
+      }
+    }
+  }
+  let events = [...byId.values()];
+  events.sort((a, b) => {
+    const delta = Date.parse(b.timestamp) - Date.parse(a.timestamp);
+    if (delta !== 0) return delta;
+    return b.id.localeCompare(a.id);
+  });
+  events = filterClient(events, options.clientId);
+  events = filterSince(events, options.since);
+  return events.slice(0, options.limit);
+}
+
+function uniqueAdditionalScenarios(primary: string, additional?: string[]): string[] {
+  const primaryKey = primary.trim() || 'default';
+  const seen = new Set<string>([primaryKey]);
+  const out: string[] = [];
+  for (const raw of additional ?? []) {
+    const key = (typeof raw === 'string' ? raw.trim() : '') || 'default';
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(key);
+  }
+  return out;
 }
 
 class MemoryNetworkLogStore implements NetworkLogStore {
@@ -217,12 +258,28 @@ class MemoryNetworkLogStore implements NetworkLogStore {
   }
 
   async list(options: NetworkLogListOptions): Promise<{ events: NetworkEvent[]; ephemeral: boolean }> {
-    const key = this.bufferKey(options.scenario);
     const limit = Math.min(Math.max(options.limit ?? 200, 1), this.max);
-    let events = [...(this.buffers.get(key) ?? [])];
-    events = filterClient(events, options.clientId);
-    events = filterSince(events, options.since);
-    return { events: events.slice(0, limit), ephemeral: true };
+    const primary = this.bufferKey(options.scenario);
+    const extras = uniqueAdditionalScenarios(primary, options.additionalScenarios);
+    if (extras.length === 0) {
+      // Preserve LIFO buffer order when listing a single scenario.
+      let events = [...(this.buffers.get(primary) ?? [])];
+      events = filterClient(events, options.clientId);
+      events = filterSince(events, options.since);
+      return { events: events.slice(0, limit), ephemeral: true };
+    }
+    const batches = [
+      [...(this.buffers.get(primary) ?? [])],
+      ...extras.map((sc) => [...(this.buffers.get(sc) ?? [])]),
+    ];
+    return {
+      events: mergeNetworkEventBatches(batches, {
+        clientId: options.clientId,
+        since: options.since,
+        limit,
+      }),
+      ephemeral: true,
+    };
   }
 
   async clear(options: { scenario: string; clientId?: string }): Promise<number> {
@@ -324,12 +381,11 @@ class RedisNetworkLogStore implements NetworkLogStore {
     return event;
   }
 
-  async list(options: NetworkLogListOptions): Promise<{ events: NetworkEvent[]; ephemeral: boolean }> {
-    const limit = Math.min(Math.max(options.limit ?? 200, 1), this.max);
+  private async loadScenarioEvents(scenario: string): Promise<NetworkEvent[]> {
     const raw: string[] = await this.holder.run((redis) =>
-      redis.lrange(this.eventsKey(options.scenario), 0, this.max - 1)
+      redis.lrange(this.eventsKey(scenario), 0, this.max - 1)
     );
-    let events: NetworkEvent[] = [];
+    const events: NetworkEvent[] = [];
     for (const line of raw) {
       try {
         events.push(JSON.parse(line) as NetworkEvent);
@@ -337,9 +393,31 @@ class RedisNetworkLogStore implements NetworkLogStore {
         // skip corrupt entries
       }
     }
-    events = filterClient(events, options.clientId);
-    events = filterSince(events, options.since);
-    return { events: events.slice(0, limit), ephemeral: false };
+    return events;
+  }
+
+  async list(options: NetworkLogListOptions): Promise<{ events: NetworkEvent[]; ephemeral: boolean }> {
+    const limit = Math.min(Math.max(options.limit ?? 200, 1), this.max);
+    const primary = options.scenario.trim() || 'default';
+    const extras = uniqueAdditionalScenarios(primary, options.additionalScenarios);
+    if (extras.length === 0) {
+      let events = await this.loadScenarioEvents(primary);
+      events = filterClient(events, options.clientId);
+      events = filterSince(events, options.since);
+      return { events: events.slice(0, limit), ephemeral: false };
+    }
+    const batches = await Promise.all([
+      this.loadScenarioEvents(primary),
+      ...extras.map((sc) => this.loadScenarioEvents(sc)),
+    ]);
+    return {
+      events: mergeNetworkEventBatches(batches, {
+        clientId: options.clientId,
+        since: options.since,
+        limit,
+      }),
+      ephemeral: false,
+    };
   }
 
   async clear(options: { scenario: string; clientId?: string }): Promise<number> {
@@ -519,9 +597,8 @@ class SqliteNetworkLogStore implements NetworkLogStore {
     return event;
   }
 
-  async list(options: NetworkLogListOptions): Promise<{ events: NetworkEvent[]; ephemeral: boolean }> {
-    const limit = Math.min(Math.max(options.limit ?? 200, 1), this.max);
-    const sc = this.eventsKey(options.scenario);
+  private loadScenarioEvents(scenario: string): NetworkEvent[] {
+    const sc = this.eventsKey(scenario);
     const minTs = Date.now() - this.ttl * 1000;
     const rows = this.db
       .prepare(
@@ -532,7 +609,7 @@ class SqliteNetworkLogStore implements NetworkLogStore {
       )
       .all(sc, minTs, this.max) as Array<{ payload: string }>;
 
-    let events: NetworkEvent[] = [];
+    const events: NetworkEvent[] = [];
     for (const row of rows) {
       try {
         events.push(JSON.parse(row.payload) as NetworkEvent);
@@ -540,9 +617,31 @@ class SqliteNetworkLogStore implements NetworkLogStore {
         // skip
       }
     }
-    events = filterClient(events, options.clientId);
-    events = filterSince(events, options.since);
-    return { events: events.slice(0, limit), ephemeral: false };
+    return events;
+  }
+
+  async list(options: NetworkLogListOptions): Promise<{ events: NetworkEvent[]; ephemeral: boolean }> {
+    const limit = Math.min(Math.max(options.limit ?? 200, 1), this.max);
+    const primary = this.eventsKey(options.scenario);
+    const extras = uniqueAdditionalScenarios(primary, options.additionalScenarios);
+    if (extras.length === 0) {
+      let events = this.loadScenarioEvents(primary);
+      events = filterClient(events, options.clientId);
+      events = filterSince(events, options.since);
+      return { events: events.slice(0, limit), ephemeral: false };
+    }
+    const batches = [
+      this.loadScenarioEvents(primary),
+      ...extras.map((sc) => this.loadScenarioEvents(sc)),
+    ];
+    return {
+      events: mergeNetworkEventBatches(batches, {
+        clientId: options.clientId,
+        since: options.since,
+        limit,
+      }),
+      ephemeral: false,
+    };
   }
 
   async clear(options: { scenario: string; clientId?: string }): Promise<number> {

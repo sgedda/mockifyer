@@ -232,13 +232,17 @@ export class RedisMockStore {
   }
 
   /**
-   * Dashboard `/api/proxy` resolution: body **`scenario`** → **`client_scenario:{clientId}`** → (**strict:** stop if lane missing)
-   * → **`active_scenario`** → filesystem **`getCurrentScenario`**.
+   * Dashboard `/api/proxy` resolution:
+   * 1. Body **`scenario`** when the client explicitly opted in (`clientBodyScenarioOverride`),
+   *    or when there is no mapped lane for this clientId (back-compat for clients without lanes)
+   * 2. Else **`client_scenario:{clientId}`** when a lane exists (lane wins over an *implicit*
+   *    body scenario such as a web client defaulting to `"default"`)
+   * 3. (**strict:** stop if lane missing) → **`active_scenario`** → filesystem **`getCurrentScenario`**.
    */
   async resolveProxyScenario(
     scenarioOverride?: string,
     clientId?: string,
-    options?: { strictLaneScenario?: boolean }
+    options?: { strictLaneScenario?: boolean; clientBodyScenarioOverride?: boolean }
   ): Promise<{
     scenario: string | null;
     resolutionSource: ScenarioResolutionSource;
@@ -248,45 +252,59 @@ export class RedisMockStore {
       typeof options?.strictLaneScenario === 'boolean'
         ? options.strictLaneScenario
         : this.strictLaneScenarioResolution;
-    const hadBodyScenarioOverride =
-      typeof scenarioOverride === 'string' && scenarioOverride.trim() !== '';
+    const bodyScenario =
+      typeof scenarioOverride === 'string' && scenarioOverride.trim() !== ''
+        ? scenarioOverride.trim()
+        : undefined;
+    const laneId = typeof clientId === 'string' ? clientId.trim() : '';
+    const explicitBodyOverride = options?.clientBodyScenarioOverride === true && Boolean(bodyScenario);
 
-    if (hadBodyScenarioOverride) {
+    // 1) Explicit body override always wins (SDK sets clientBodyScenarioOverride when pinning).
+    if (explicitBodyOverride) {
       return {
-        scenario: scenarioOverride!.trim(),
+        scenario: bodyScenario!,
         resolutionSource: 'body_override',
-        hadBodyScenarioOverride,
+        hadBodyScenarioOverride: true,
       };
     }
 
-    const laneId = typeof clientId === 'string' ? clientId.trim() : '';
+    if (this.useCentralizedScenario && laneId) {
+      const perClientKey = `${this.keyPrefix}:client_scenario:${laneId}`;
+      const perClientScenario = await this.kv.get(perClientKey);
+      if (typeof perClientScenario === 'string' && perClientScenario.trim()) {
+        // 2) Mapped lane beats an implicit body scenario (e.g. web defaulting to "default").
+        return {
+          scenario: perClientScenario.trim(),
+          resolutionSource: 'lane_redis',
+          hadBodyScenarioOverride: false,
+        };
+      }
+      if (strictLane) {
+        if (!(await this.getLaneGlobalFallback())) {
+          return { scenario: null, resolutionSource: 'lane_redis', hadBodyScenarioOverride: false };
+        }
+        const globalScenario = await this.kv.get(this.activeScenarioKey);
+        return {
+          scenario:
+            typeof globalScenario === 'string' && globalScenario.trim()
+              ? globalScenario.trim()
+              : getCurrentScenario(this.mockDataPath),
+          resolutionSource: 'global_fallback',
+          hadBodyScenarioOverride: false,
+        };
+      }
+    }
+
+    // 3) Body scenario for clients without a mapped lane (back-compat).
+    if (bodyScenario) {
+      return {
+        scenario: bodyScenario,
+        resolutionSource: 'body_override',
+        hadBodyScenarioOverride: true,
+      };
+    }
 
     if (this.useCentralizedScenario) {
-      if (laneId) {
-        const perClientKey = `${this.keyPrefix}:client_scenario:${laneId}`;
-        const perClientScenario = await this.kv.get(perClientKey);
-        if (typeof perClientScenario === 'string' && perClientScenario.trim()) {
-          return {
-            scenario: perClientScenario.trim(),
-            resolutionSource: 'lane_redis',
-            hadBodyScenarioOverride: false,
-          };
-        }
-        if (strictLane) {
-          if (!(await this.getLaneGlobalFallback())) {
-            return { scenario: null, resolutionSource: 'lane_redis', hadBodyScenarioOverride: false };
-          }
-          const globalScenario = await this.kv.get(this.activeScenarioKey);
-          return {
-            scenario:
-              typeof globalScenario === 'string' && globalScenario.trim()
-                ? globalScenario.trim()
-                : getCurrentScenario(this.mockDataPath),
-            resolutionSource: 'global_fallback',
-            hadBodyScenarioOverride: false,
-          };
-        }
-      }
       const centralizedScenario = await this.kv.get(this.activeScenarioKey);
       if (typeof centralizedScenario === 'string' && centralizedScenario.trim()) {
         return {
