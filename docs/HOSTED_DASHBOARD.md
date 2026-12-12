@@ -91,7 +91,7 @@ npx @sgedda/mockifyer-dashboard \
 
 | Variable | Meaning |
 |----------|---------|
-| `MOCKIFYER_DASHBOARD_DEMO_MODE=true` | Read-only mocks; lane scenario (and lane date) still writable; proxy does not record |
+| `MOCKIFYER_DASHBOARD_DEMO_MODE=true` | Read-only mocks; lane scenario (and lane date) still writable; proxy does not record. Set `false` to disable (Docker image default is `true`; entrypoint only adds `--demo` when truthy) |
 | `MOCKIFYER_DASHBOARD_CORS_ORIGINS` | Comma-separated Origins (exact). Unset → `*` |
 | `MOCKIFYER_CLIENT_LANE_TTL_SEC` | Expiry for `client_scenario:{id}` (demo default 7200) |
 | `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM` | Per-IP `/api` limit (demo default 120) |
@@ -104,7 +104,12 @@ Railway / similar: run the dashboard process as a service, attach Redis (or use 
 
 Do **not** point the hosted demo dashboard at the repo **root** `Dockerfile`. That image runs `packages/build-all.sh` and then `mockifyer-web`’s `npm install` (which triggers `postinstall` → full site build + Playwright/Puppeteer). Railway has timed out there (`DeadlineExceeded` after ~37 minutes on the final `RUN npm install`).
 
-Use the slim dashboard Dockerfile instead (build context = monorepo root):
+Use the slim dashboard Dockerfile instead (build context = monorepo root).
+
+The image sets `MOCKIFYER_PATH=/data` and creates that directory, but it does **not** declare a Docker `VOLUME` (Railway rejects `VOLUME` in Dockerfiles — use a Railway Volume instead). Mount persistence yourself at `/data`:
+
+- **Railway:** add a Volume on the service with mount path `/data`
+- **Docker:** `-v <volume-or-host-path>:/data`
 
 ```bash
 docker build -f packages/mockifyer-dashboard/Dockerfile -t mockifyer-dashboard .
@@ -121,7 +126,15 @@ node dist/cli.js --provider sqlite --path $MOCKIFYER_PATH --host 0.0.0.0 --port 
   [--cors-origins …] [--client-lane-ttl …] [--rate-limit-rpm …]   # when the matching env vars are set
 ```
 
-Pass a full CLI argv as the container command to override defaults.
+`--demo` is added only when `MOCKIFYER_DASHBOARD_DEMO_MODE` is truthy (image default `true`). To run without demo mode (e.g. seeding mocks):
+
+```bash
+docker run --rm -e MOCKIFYER_DASHBOARD_DEMO_MODE=false -v mockifyer-data:/data mockifyer-dashboard
+# or a custom start command — the entrypoint runs a full command as-is:
+#   node dist/cli.js --provider sqlite --path /data --host 0.0.0.0 --port 3002 --no-open
+```
+
+Pass flag-only args as the container command to override the default CLI flags, or a full command (`node dist/cli.js …`) for seeding / one-off jobs (entrypoint will not wrap it again).
 
 **Railway service settings**
 
@@ -129,8 +142,8 @@ Pass a full CLI argv as the container command to override defaults.
 |---------|--------|
 | Dockerfile path | `RAILWAY_DOCKERFILE_PATH=packages/mockifyer-dashboard/Dockerfile` **or** a service `railway.json` with `"build": { "builder": "DOCKERFILE", "dockerfilePath": "packages/mockifyer-dashboard/Dockerfile" }` |
 | Root directory | Repository root (needed so `file:../mockifyer-core` resolves) |
-| Volume | Mount on `/data` (or set `MOCKIFYER_PATH` to the volume mount) for sqlite persistence |
-| Env | `MOCKIFYER_DASHBOARD_DEMO_MODE=true` (default in image), `MOCKIFYER_DASHBOARD_CORS_ORIGINS=…`, optional `MOCKIFYER_CLIENT_LANE_TTL_SEC`, `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM` |
+| Volume | Add a Railway Volume mounted at `/data` (or set `MOCKIFYER_PATH` to your mount path) for sqlite persistence — the image does not declare `VOLUME` |
+| Env | `MOCKIFYER_DASHBOARD_DEMO_MODE=true` (default in image; set `false` to turn `--demo` off), `MOCKIFYER_DASHBOARD_CORS_ORIGINS=…`, optional `MOCKIFYER_CLIENT_LANE_TTL_SEC`, `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM` |
 | Health | `GET /api/health` |
 
 The root `Dockerfile` remains for the **mockifyer.dev** (`mockifyer-web`) service; leave it unchanged for that deploy path.

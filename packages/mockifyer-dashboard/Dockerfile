@@ -71,9 +71,11 @@ COPY packages/mockifyer-dashboard/docker-entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh bin/mockifyer-dashboard \
   && mkdir -p /data
 
-VOLUME ["/data"]
+# Do not declare VOLUME here — Railway rejects Dockerfile VOLUME (use a Railway Volume
+# mounted at /data, or docker run -v …:/data). Default MOCKIFYER_PATH is /data.
 EXPOSE 3002
 
 ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]
 # Default matches docs/HOSTED_DASHBOARD.md demo flags; override CMD or pass args to change.
+# Set MOCKIFYER_DASHBOARD_DEMO_MODE=false to start without --demo.
 CMD []
