@@ -9,6 +9,7 @@ import { buildDashboardProxyEnvelope } from './dashboard-proxy-envelope';
 import { joinProxyDashboardApiUrl } from './join-proxy-dashboard-api-url';
 import { mapProxyPayloadSourceToNetworkSource } from './inline-trace';
 import { resolveMockifyerTraceFromProxyPayload } from './mockifyer-trace';
+import { applyRuntimeDateManipulationFromProxyPayload } from './runtime-date-sync';
 import type { MockData } from '../types';
 import type { ProxySerializedBody } from './proxy-request-body-types';
 
@@ -175,6 +176,9 @@ export async function performDashboardProxyRequest(
     }
 
     const payload = await response.json();
+    applyRuntimeDateManipulationFromProxyPayload(
+      payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : undefined
+    );
 
     const outerProxyHeaders: Record<string, string> = {};
     response.headers.forEach((value: string, key: string) => {

@@ -932,19 +932,44 @@ export interface DateConfig {
   scenario?: string
   /** Active scenario from scenario-config.json (runtime) */
   currentScenario?: string
-  /** Effective source: Redis, per-scenario file, legacy root, or none */
-  configSource?: 'scenario' | 'legacy' | 'none' | 'redis'
+  /** Effective source: Redis, per-scenario file, legacy root, client lane, or none */
+  configSource?: 'scenario' | 'legacy' | 'none' | 'redis' | 'lane'
   /** Where the dashboard persists date settings */
   storage?: 'redis' | 'filesystem'
   /** Redis key when `storage === 'redis'` (read hits Redis first, then filesystem fallback) */
   redisKey?: string
+  /** Present when the request was scoped with `?clientId=` / lane header */
+  clientId?: string
 }
 
-export async function getDateConfig(scenario?: string): Promise<DateConfig> {
-  const q =
-    scenario !== undefined && scenario !== ''
-      ? `?scenario=${encodeURIComponent(scenario)}`
-      : ''
+export interface DashboardHealth {
+  status: string
+  provider?: string
+  demoMode?: boolean
+  clientLaneTtlSec?: number
+  rateLimitRpm?: number
+  corsOrigins?: string[]
+  timestamp?: string
+}
+
+export async function getDashboardHealth(): Promise<DashboardHealth> {
+  const response = await fetchApi(`${API_BASE}/health`, noStore)
+  if (!response.ok) throw new Error('Failed to fetch dashboard health')
+  return response.json()
+}
+
+export async function getDateConfig(
+  scenario?: string,
+  clientId?: string
+): Promise<DateConfig> {
+  const qs = new URLSearchParams()
+  if (scenario !== undefined && scenario !== '') {
+    qs.set('scenario', scenario)
+  }
+  if (clientId !== undefined && clientId.trim() !== '') {
+    qs.set('clientId', clientId.trim())
+  }
+  const q = qs.toString() ? `?${qs.toString()}` : ''
   const response = await fetchApi(`${API_BASE}/date-config${q}`, noStore)
   if (!response.ok) throw new Error('Failed to fetch date config')
   return response.json()

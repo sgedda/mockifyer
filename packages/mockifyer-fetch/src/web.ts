@@ -16,6 +16,8 @@ import {
   setScenarioLaunchOverride,
   resetScenario,
   initializeScenario,
+  initializeDateManipulation,
+  scheduleRuntimeDateSyncFromConfig,
   getCurrentScenario,
   resolveMockifyerRuntimeMode,
   resolveClientId,
@@ -493,6 +495,8 @@ export async function setupMockifyerForWeb(
   }
 
   initializeScenario(config);
+  initializeDateManipulation(config);
+  scheduleRuntimeDateSyncFromConfig(config);
 
   // Construct MockifyerClass with browser capabilities (no Node fs/path).
   // Pass an already-seeded provider by assigning after construct via config fixtures is awkward
