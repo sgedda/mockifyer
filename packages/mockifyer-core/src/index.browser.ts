@@ -12,6 +12,7 @@ export * from './clients/base-http-client';
 export * from './utils/mock-matcher';
 export * from './utils/mock-body-similarity';
 export * from './utils/runtime-date-sync';
+export * from './utils/date.browser';
 export * from './utils/mock-response-date-overrides';
 export * from './utils/test-generator';
 export * from './utils/logger';
@@ -97,7 +98,8 @@ export * from './utils/response-shape';
 export * from './utils/fixture-pool';
 
 // EXCLUDED - Direct Node dependencies:
-// - ./utils/date, ./utils/scenario, ./utils/scenario-meta (fs/path)
+// - ./utils/date (Node fs/path) — use ./utils/date.browser instead
+// - ./utils/scenario, ./utils/scenario-meta (fs/path)
 // - ./utils/domain-path-rules-file, ./utils/domain-path-rules-session (fs)
 // - ./utils/request-correlation (http/https)
 // - ./utils/mirror-proxy-recording-to-client (fs/path)
@@ -166,11 +168,6 @@ export function createProvider(
     `[Mockifyer Browser] Provider '${type}' requires Node.js built-ins. ` +
     `In browser builds, only 'memory' provider is supported.`
   );
-}
-
-// Browser-safe stubs for initialization functions (Node versions are in date.ts/scenario.ts)
-export function initializeDateManipulation(_config?: any): void {
-  // Browser: no-op (date manipulation requires fs access to scenario date configs)
 }
 
 export function resolveMockifyerRequestIdForError(_context: any): string | undefined {
@@ -347,27 +344,8 @@ export function adoptStoredOutboundRequestId(config: any, storedRequestId?: stri
   return { requestId };
 }
 
-// Browser stub for date manipulation (real version in date.ts)
-export function createServeTimeClock(_config?: any): {
-  now: () => Date;
-  effectiveRecordedAt: (mock: any) => Date;
-} {
-  return {
-    now: () => new Date(),
-    effectiveRecordedAt: (mock: any) => mock?.timestamp ? new Date(mock.timestamp) : new Date()
-  };
-}
-
 export function formatDateStr(date: Date): string {
   return date.toISOString().replace(/[:.]/g, '-').replace('Z', '');
-}
-
-export function getCurrentDate(): Date {
-  return new Date();
-}
-
-export function scheduleRuntimeDateSyncFromConfig(_config?: any): void {
-  // Browser: no-op (date sync requires fs)
 }
 
 export function registerMockifyerInstance(_instance?: any): void {

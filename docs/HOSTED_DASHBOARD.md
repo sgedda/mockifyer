@@ -88,15 +88,17 @@ Railway / similar: run the dashboard process as a service, attach Redis (or use 
 
 ## Isolation model
 
-- **Per visitor:** unique `clientId` → own lane scenario.
+- **Per visitor:** unique `clientId` → own lane scenario **and** optional lane date.
 - **Expiry:** lane scenario keys TTL (refreshed on each proxy touch when TTL is configured).
-- **Demo mode:** visitors cannot import/edit/delete mocks or change the global scenario via API; they (or an operator) only change **lane** scenario.
+- **Demo mode:** visitors cannot import/edit/delete mocks or change the global scenario / global Date Config via API; they may change **lane** scenario and **lane** date only (`PUT /api/client-lanes/:id/scenario` and `…/date`, or UI with `?clientId=`).
 - **CORS:** allow only your static app origin(s).
+
+Browser apps that call `getCurrentDate()` pick up the lane/scenario date after setup (poll) and on proxy responses — see [BROWSER_USAGE.md](./BROWSER_USAGE.md#time-travel-getcurrentdate-in-the-browser).
 
 ## Verify locally (two origins)
 
 1. Terminal A — dashboard on `:3002` with sqlite + demo + CORS for the app origin.
 2. Terminal B — static/Expo web app on another port with `proxyBaseUrl: 'http://127.0.0.1:3002'` and a fixed `clientId`.
-3. Open `http://127.0.0.1:3002/settings?clientId=<id>#client-lanes`, set the lane scenario, reload/fetch in the app — responses follow the lane.
+3. Open `http://127.0.0.1:3002/settings?clientId=<id>#client-lanes`, set the lane scenario (and optional current date), reload/fetch in the app — responses and `getCurrentDate()` follow the lane.
 
 See also [BROWSER_USAGE.md](./BROWSER_USAGE.md) and [MULTI_CLIENT_ISOLATION.md](../MULTI_CLIENT_ISOLATION.md).

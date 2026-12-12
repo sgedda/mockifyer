@@ -125,6 +125,24 @@ describe('dashboard demo mode HTTP', () => {
     expect(res.body).toMatch(/demo mode/i);
   });
 
+  it('blocks global Date Config writes but allows lane date path', async () => {
+    const blocked = await request(server, 'POST', '/api/date-config', {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fixedDate: '2026-01-01T00:00:00.000Z', scenario: 'default' }),
+    });
+    expect(blocked.status).toBe(403);
+    expect(blocked.body).toMatch(/demo mode/i);
+
+    // Filesystem provider rejects lane routes with 400 (not 403) — proves the demo guard
+    // did not block the mutation before the route ran.
+    const lane = await request(server, 'PUT', '/api/client-lanes/visitor-demo/date', {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fixedDate: '2026-01-01T00:00:00.000Z' }),
+    });
+    expect(lane.status).not.toBe(403);
+    expect(lane.status).toBe(400);
+  });
+
   it('CORS allow-list echoes allowed Origin and rejects others on preflight', async () => {
     const ok = await request(server, 'OPTIONS', '/api/proxy', {
       headers: {
