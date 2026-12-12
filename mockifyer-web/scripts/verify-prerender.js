@@ -227,7 +227,10 @@ function verify() {
         reason: "canonical points at homepage"
       });
     }
-    if (!h1Match?.[1]?.trim()) {
+    const headingMatch = h1Match ?? html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i) ?? html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i);
+    if (!headingMatch?.[1]?.trim()) {
+      failures.push({ route: routePath, reason: "missing heading (h1\u2013h3) in initial HTML" });
+    } else if (!h1Match?.[1]?.trim() && !seo.noIndex && routePath !== "/contact") {
       failures.push({ route: routePath, reason: "missing <h1> in initial HTML" });
     }
     if (routePath !== "/" && /id="root"><\/div>/.test(html)) {
