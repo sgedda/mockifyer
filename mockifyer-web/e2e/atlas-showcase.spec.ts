@@ -11,18 +11,17 @@ test.describe('WanderWeird Atlas static page', () => {
     // Counts come from the latest scrubbed package (Pages) or the committed fallback.
     expect(html!).toMatch(/[1-9]\d* requests/i);
     expect(html!).toMatch(/[1-9]\d* endpoints/i);
-    expect(html!).toMatch(/How it's generated/);
-    expect(html!).toMatch(/atlas-from-playwright/);
+    expect(html!).toMatch(/History/);
+    expect(html!).toMatch(/Review/);
+    expect(html!).toMatch(/atlas-status-chip|atlas-diff-panel/);
     expect(html!).toMatch(/color-scheme:\s*light|content="light"/);
     expect(html!).toMatch(/src="\.\/atlas\.html"/);
     expect(html!).not.toMatch(/Light mode only/i);
 
     await expect(page.locator('#atlas-origin-banner')).toBeVisible();
-    await expect(page.getByRole('link', { name: /How it's generated/i })).toHaveAttribute(
-      'href',
-      '/guides/atlas-from-playwright'
-    );
-    await expect(page.getByRole('link', { name: /Mockifyer home/i })).toHaveAttribute('href', '/');
+    await expect(page.getByRole('link', { name: /^History$/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Review$/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Home$/i })).toHaveAttribute('href', '/');
 
     const atlasResponse = await page.goto('/atlas/wanderweird/atlas.html');
     expect(atlasResponse?.status()).toBe(200);

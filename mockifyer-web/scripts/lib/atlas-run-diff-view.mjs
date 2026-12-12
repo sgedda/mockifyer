@@ -595,9 +595,10 @@ export function buildDiffHeadline(diff, view = {}) {
       ? 'no latency changes'
       : `${perfCount} latency change${perfCount === 1 ? '' : 's'}`;
 
+  // Green = clean; amber = latency/minor only; red = API changes or upstream issues.
   let tone = 'ok';
-  if (upstreamCount > 0) tone = 'issue';
-  else if (apiCount > 0 || perfCount > 0) tone = 'warn';
+  if (apiCount > 0 || upstreamCount > 0) tone = 'issue';
+  else if (perfCount > 0) tone = 'warn';
 
   return {
     tone,
@@ -608,6 +609,74 @@ export function buildDiffHeadline(diff, view = {}) {
     upstreamCount,
     perfCount,
   };
+}
+
+/**
+ * Short month + day for compact chips (e.g. "Dec 10"). UTC to match ISO run dates.
+ * @param {string | null | undefined} iso
+ */
+export function formatShortMonthDay(iso) {
+  if (!iso || typeof iso !== 'string') return 'previous';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) {
+    const day = iso.slice(0, 10);
+    return day || 'previous';
+  }
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * Compact one-line status for the provenance row (e.g. "vs Dec 10: no API changes · 2 latency changes").
+ * Omits quiet "no upstream / no latency" clauses unless they are the only signal.
+ * @param {object | null | undefined} diff
+ * @param {{ text?: string, parts?: string[], apiCount?: number, upstreamCount?: number, perfCount?: number, tone?: string }} [headline]
+ */
+export function buildCompactStatusText(diff, headline) {
+  const h = headline || buildDiffHeadline(diff);
+  if (!diff || diff.kind === 'no_previous') {
+    return h.text || 'no previous run to compare';
+  }
+  const vs = `vs ${formatShortMonthDay(diff.from?.generatedAt)}`;
+  const apiCount = h.apiCount ?? 0;
+  const upstreamCount = h.upstreamCount ?? 0;
+  const perfCount = h.perfCount ?? 0;
+
+  if (!diff.hasChanges) {
+    return `${vs}: no API changes`;
+  }
+
+  const parts = [];
+  if (apiCount > 0) {
+    parts.push(h.parts?.[0] || `${apiCount} API change${apiCount === 1 ? '' : 's'}`);
+  } else {
+    parts.push('no API changes');
+  }
+  if (upstreamCount > 0) {
+    parts.push(h.parts?.[1] || `${upstreamCount} upstream issue${upstreamCount === 1 ? '' : 's'}`);
+  }
+  if (perfCount > 0) {
+    parts.push(h.parts?.[2] || `${perfCount} latency change${perfCount === 1 ? '' : 's'}`);
+  }
+  return `${vs}: ${parts.join(' · ')}`;
+}
+
+/**
+ * Whether the details panel should open by default (API changes or upstream issues).
+ * @param {object | null | undefined} diff
+ * @param {{ apiCount?: number, upstreamCount?: number } | null} [headline]
+ */
+export function diffNeedsAttention(diff, headline = null) {
+  if (!diff || diff.kind === 'no_previous') return false;
+  if (diff.hasApiChanges) return true;
+  const apiCount =
+    typeof headline?.apiCount === 'number'
+      ? headline.apiCount
+      : diff.sections?.apiChanges?.length || 0;
+  const upstreamCount =
+    typeof headline?.upstreamCount === 'number'
+      ? headline.upstreamCount
+      : diff.sections?.upstreamHealth?.length || 0;
+  return apiCount > 0 || upstreamCount > 0;
 }
 
 /**

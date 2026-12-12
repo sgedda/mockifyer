@@ -236,15 +236,15 @@ body {
   body { font-size: 16px; }
 }
 header {
-  padding: 1.25rem 1.5rem;
+  padding: 0.75rem 1.5rem 0.65rem;
   max-width: 100%;
   border-bottom: 1px solid hsl(var(--border));
   background: hsl(var(--card));
   box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
 }
 header h1 {
-  margin: 0 0 0.35rem;
-  font-size: 1.5rem;
+  margin: 0;
+  font-size: 1.35rem;
   font-weight: 600;
   letter-spacing: -0.02em;
   color: hsl(var(--foreground));
@@ -257,12 +257,12 @@ header h1 .brand-mark {
   font-weight: 700;
 }
 header p {
-  margin: 0;
+  margin: 0.2rem 0 0;
   color: hsl(var(--muted-foreground));
-  font-size: 0.9rem;
+  font-size: 0.8rem;
 }
 main {
-  padding: 1.25rem 1.5rem 2.5rem;
+  padding: 0.85rem 1.5rem 2.5rem;
   max-width: min(80rem, 100%);
   width: 100%;
   min-width: 0;
@@ -1356,8 +1356,8 @@ nav.crumb { margin-bottom: 1rem; font-size: 0.9rem; }
 .chain-box.kind-other { border-left: 4px solid #64748b; }
 .chain-box.kind-noise { border-left: 4px solid #94a3b8; opacity: 0.85; }
 @media (max-width: 640px) {
-  header { padding: 1rem; }
-  main { padding: 1rem 0.85rem 2rem; }
+  header { padding: 0.65rem 1rem; }
+  main { padding: 0.75rem 0.85rem 2rem; }
   .arch-diagram-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .timeline-controls, .data-controls { flex-wrap: wrap; }
   .tabs { flex-wrap: wrap; }
@@ -1383,7 +1383,6 @@ ${extraHead}
 <body>
 <header>
   <h1><span class="brand-mark">Mockifyer Atlas</span>${title && title !== 'Atlas' ? ' — ' + escapeHtml(title.replace(/^Atlas\s+(?:page\s+)?—\s+/, '')) : ''}</h1>
-  <p>Living architecture doc — generated on capture</p>
 </header>
 <main>
 ${crumbHtml}
@@ -4270,30 +4269,34 @@ function renderErrorPanelHtml(analysis, escFn) {
     var pages = Object.keys(doc.pages || {}).sort();
     var prefs = Object.keys(doc.prefetches || {}).sort();
     var parts = [];
-    parts.push('Living architecture snapshot for scenario <code>' + esc(doc.scenario) + '</code>.');
+    parts.push('Scenario <code>' + esc(doc.scenario) + '</code>');
     if (screens.length) {
-      parts.push('Covers screen' + (screens.length === 1 ? '' : 's') + ' <strong>' + screens.slice(0, 5).map(esc).join('</strong>, <strong>') + '</strong>' + (screens.length > 5 ? ' …' : '') + '.');
+      parts.push(
+        'screen' + (screens.length === 1 ? '' : 's') + ' <strong>' +
+        screens.slice(0, 4).map(esc).join('</strong>, <strong>') + '</strong>' +
+        (screens.length > 4 ? ' …' : '')
+      );
     } else if (pages.length) {
-      parts.push('CMS page' + (pages.length === 1 ? '' : 's') + ' <strong>' + pages.slice(0, 5).map(function (pid) {
-        var p = doc.pages[pid];
-        return esc(p.pageSlug || pid);
-      }).join('</strong>, <strong>') + '</strong>' + (pages.length > 5 ? ' …' : '') + '.');
-    } else {
-      parts.push('Network-only capture so far (no screen / CMS presentation annotations yet).');
+      parts.push(
+        'page' + (pages.length === 1 ? '' : 's') + ' <strong>' +
+        pages.slice(0, 4).map(function (pid) {
+          var p = doc.pages[pid];
+          return esc(p.pageSlug || pid);
+        }).join('</strong>, <strong>') + '</strong>' +
+        (pages.length > 4 ? ' …' : '')
+      );
     }
     parts.push(
-      'Shows <strong>' + uniqueMeta.uniqueCount + '</strong> unique endpoint' +
+      '<strong>' + uniqueMeta.uniqueCount + '</strong> endpoint' +
       (uniqueMeta.uniqueCount === 1 ? '' : 's') +
-      ' from <strong>' + uniqueMeta.totalCount + '</strong> hop' +
+      ' · <strong>' + uniqueMeta.totalCount + '</strong> hop' +
       (uniqueMeta.totalCount === 1 ? '' : 's') +
-      (chains.length ? ' across <strong>' + chains.length + '</strong> orchestration pattern' + (chains.length === 1 ? '' : 's') : '') +
-      '.'
+      (chains.length ? ' · <strong>' + chains.length + '</strong> pattern' + (chains.length === 1 ? '' : 's') : '')
     );
     if (prefs.length) {
-      parts.push('Prefetch datasource' + (prefs.length === 1 ? '' : 's') + ': ' + prefs.slice(0, 4).map(esc).join(', ') + (prefs.length > 4 ? ' …' : '') + '.');
+      parts.push('prefetch: ' + prefs.slice(0, 3).map(esc).join(', ') + (prefs.length > 3 ? ' …' : ''));
     }
-    parts.push('Repeat traffic is collapsed — open Trace / Waterfall for full timing.');
-    return parts.join(' ');
+    return parts.join(' · ') + '.';
   }
 
   function buildMermaidFromChains(chains) {
@@ -6439,7 +6442,7 @@ function buildInteractiveAtlasBody(
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');
   const body = `
 <div id="atlas-app">
-  <p class="meta">Interactive architecture documentation and session forensics. Architecture (design doc) / Timeline (Trace, Waterfall, Gantt, Journey, Scrub) / Data (Requests, Fields, Map, Chains). Click endpoints for code snippets; click hops for request & response bodies.</p>
+  <p class="meta atlas-intro">Architecture · Timeline · Data — click endpoints for snippets, hops for request &amp; response bodies.</p>
   <div class="tabs">
     <button type="button" class="active" data-view="architecture">Architecture</button>
     <button type="button" data-view="timeline">Timeline</button>

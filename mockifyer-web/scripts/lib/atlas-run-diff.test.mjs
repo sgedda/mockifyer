@@ -18,6 +18,7 @@ import {
   normalizePathTemplate,
   pairEndpointKeys,
   renderAtlasChangesPanelHtml,
+  renderAtlasStatusChipHtml,
   scrubUrlSecrets,
   serializeDeterministicSnapshot,
   snapshotHasFieldShapes,
@@ -400,7 +401,10 @@ describe('diffAtlasRunSnapshots', () => {
     assert.ok(gql.fieldDiff.graphql.added.includes('trips.weatherHint'));
 
     const panel = renderAtlasChangesPanelHtml({ diff, changelog: [] });
-    assert.match(panel, /atlas-diff-headline/);
+    assert.match(panel, /atlas-diff-details/);
+    assert.match(panel, /\bopen\b/);
+    assert.match(panel, /aria-expanded="true"/);
+    assert.match(panel, /data-attention="1"/);
     assert.match(panel, /API change/);
     assert.match(panel, /startDate/);
     assert.match(panel, /startsAt/);
@@ -859,16 +863,20 @@ describe('mergeAtlasChangelog + panel', () => {
       diff: diffAtlasRunSnapshots(previous, current),
       changelog: [{ generatedAt: '2026-12-09T00:00:00.000Z', summary: '1 endpoint(s) added' }],
     });
-    assert.match(panel, /atlas-diff-headline/);
+    assert.match(panel, /atlas-diff-details/);
     assert.match(panel, /No API changes/);
     assert.match(panel, /Topology/);
     assert.match(panel, /Added endpoints/);
     assert.match(panel, /extra\.example\.com\/x/);
     assert.match(panel, /atlas-diff-list added/);
     assert.match(panel, /Recent changes/);
-    assert.match(panel, /Browse run history/);
-    assert.match(panel, /Request \/ response review/);
+    assert.match(panel, />History</);
+    assert.match(panel, />Review</);
     assert.match(panel, /atlas-diff-footer/);
+    // Topology-only (no API / upstream) stays collapsed by default.
+    assert.doesNotMatch(panel, /data-attention="1"/);
+    assert.match(panel, /aria-expanded="false"/);
+    assert.doesNotMatch(panel, /<details class="atlas-diff-details" open>/);
   });
 
   it('collapses duplicate GraphQL hosts and hides trivial avgResponseTime in the panel', () => {
@@ -935,11 +943,51 @@ describe('mergeAtlasChangelog + panel', () => {
       fieldCompare: { available: true, note: null },
     };
     const panel = renderAtlasChangesPanelHtml({ diff, changelog: [] });
-    assert.match(panel, /1 API change \(2 endpoints\)/);
+    const chip = renderAtlasStatusChipHtml({ diff });
+    assert.match(chip, /1 API change \(2 endpoints\)/);
+    assert.match(chip, /data-tone="issue"/);
+    assert.match(panel, /<details class="atlas-diff-details" open>/);
     assert.match(panel, /on 2 hosts \(:4200, :4206\)/);
     assert.match(panel, /TravelerDashboard/);
     assert.match(panel, /renamed startDate → startsAt \(likely\)/);
     assert.match(panel, /Minor count changes/);
     assert.equal((panel.match(/atlas-diff-card"/g) || []).length, 1);
+  });
+
+  it('keeps latency-only details collapsed with an amber status chip', () => {
+    const diff = {
+      version: 2,
+      kind: 'changed',
+      hasChanges: true,
+      hasApiChanges: false,
+      from: { generatedAt: '2026-12-10T19:29:03.126Z' },
+      to: { generatedAt: '2026-12-11T13:31:04.762Z' },
+      sections: {
+        apiChanges: [],
+        upstreamHealth: [],
+        performance: [
+          { key: 'GET a', beforeMs: 400, afterMs: 200, deltaMs: -200 },
+          { key: 'GET b', beforeMs: 400, afterMs: 150, deltaMs: -250 },
+        ],
+        topology: {
+          addedEndpoints: [],
+          removedEndpoints: [],
+          addedHosts: [],
+          removedHosts: [],
+          addedEdges: [],
+          removedEdges: [],
+          countDeltas: {},
+        },
+      },
+      fieldCompare: { available: true, note: null },
+    };
+    const panel = renderAtlasChangesPanelHtml({ diff, changelog: [] });
+    const chip = renderAtlasStatusChipHtml({ diff });
+    assert.match(chip, /vs Dec 10: no API changes · 2 latency changes/);
+    assert.match(chip, /data-tone="warn"/);
+    assert.match(panel, /data-attention="0"/);
+    assert.match(panel, /aria-expanded="false"/);
+    assert.doesNotMatch(panel, /<details class="atlas-diff-details" open>/);
+    assert.match(panel, /Performance/);
   });
 });

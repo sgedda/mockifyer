@@ -63,15 +63,15 @@ body {
   body { font-size: 16px; }
 }
 header {
-  padding: 1.25rem 1.5rem;
+  padding: 0.75rem 1.5rem 0.65rem;
   max-width: 100%;
   border-bottom: 1px solid hsl(var(--border));
   background: hsl(var(--card));
   box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
 }
 header h1 {
-  margin: 0 0 0.35rem;
-  font-size: 1.5rem;
+  margin: 0;
+  font-size: 1.35rem;
   font-weight: 600;
   letter-spacing: -0.02em;
   color: hsl(var(--foreground));
@@ -89,7 +89,7 @@ header p {
   font-size: 0.9rem;
 }
 main {
-  padding: 1.25rem 1.5rem 2.5rem;
+  padding: 0.85rem 1.5rem 2.5rem;
   max-width: min(80rem, 100%);
   width: 100%;
   min-width: 0;
@@ -1196,13 +1196,12 @@ nav.crumb { margin-bottom: 1rem; font-size: 0.9rem; }
 <body>
 <header>
   <h1><span class="brand-mark">Mockifyer Atlas</span> — WanderWeird E2E Run</h1>
-  <p>Living architecture doc — generated on capture</p>
-</header>
+  </header>
 <main>
 
 
 <div id="atlas-app">
-  <p class="meta">Interactive architecture documentation and session forensics. Architecture (design doc) / Timeline (Trace, Waterfall, Gantt, Journey, Scrub) / Data (Requests, Fields, Map, Chains). Click endpoints for code snippets; click hops for request & response bodies.</p>
+  <p class="meta">Architecture · Timeline · Data — click endpoints for snippets, hops for request &amp; response bodies.</p>
   <div class="tabs">
     <button type="button" class="active" data-view="architecture">Architecture</button>
     <button type="button" data-view="timeline">Timeline</button>

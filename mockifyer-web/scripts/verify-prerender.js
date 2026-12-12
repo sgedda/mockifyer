@@ -132,8 +132,12 @@ function verify() {
           failures.push({ route: routePath, reason: "Atlas wrapper missing generation provenance" });
         }
         const hasHowToLink = /How it's generated/.test(wrapperHtml) && (/atlas-from-playwright/.test(wrapperHtml) || /resfeber-e2e/.test(wrapperHtml));
-        if (!hasHowToLink) {
-          failures.push({ route: routePath, reason: "Atlas wrapper missing how-to link" });
+        const hasCompactNav = />History</.test(wrapperHtml) && />Review</.test(wrapperHtml);
+        if (!hasHowToLink && !hasCompactNav) {
+          failures.push({
+            route: routePath,
+            reason: "Atlas wrapper missing how-to or History/Review links"
+          });
         }
         if (!/color-scheme:\s*light/.test(wrapperHtml) && !/content="light"/.test(wrapperHtml)) {
           failures.push({ route: routePath, reason: "Atlas wrapper missing light color-scheme" });
