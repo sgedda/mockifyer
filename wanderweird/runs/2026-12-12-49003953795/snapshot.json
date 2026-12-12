@@ -1,0 +1,703 @@
+{
+  "counts": {
+    "avgResponseTime": 272,
+    "edges": 14,
+    "errorRate": 0.12,
+    "hosts": 11,
+    "observedEndpoints": 13,
+    "shapedEndpoints": 11,
+    "totalEndpoints": 17,
+    "totalRequests": 34
+  },
+  "edges": [
+    {
+      "count": 1,
+      "from": "GET 127.0.0.1:4200/api/discover",
+      "to": "GET 127.0.0.1:4203/discover"
+    },
+    {
+      "count": 5,
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET api.adviceslip.com/advice"
+    },
+    {
+      "count": 5,
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET api.open-meteo.com/v1/forecast"
+    },
+    {
+      "count": 5,
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET bored-api.appbrewery.com/random"
+    },
+    {
+      "count": 5,
+      "from": "GET 127.0.0.1:4203/discover",
+      "to": "GET www.apicountries.com/countries/name/{country}"
+    },
+    {
+      "count": 1,
+      "from": "GET 127.0.0.1:4204/navigation",
+      "to": "GET 127.0.0.1:4400/umbraco/delivery/api/v2/content"
+    },
+    {
+      "count": 1,
+      "from": "GET 127.0.0.1:4205/navigation",
+      "to": "GET 127.0.0.1:4202/trips"
+    },
+    {
+      "count": 1,
+      "from": "GET 127.0.0.1:4205/navigation",
+      "to": "GET 127.0.0.1:4203/discover"
+    },
+    {
+      "count": 1,
+      "from": "GET 127.0.0.1:4205/navigation",
+      "to": "GET 127.0.0.1:4204/navigation"
+    },
+    {
+      "count": 1,
+      "from": "POST 127.0.0.1:4200/graphql#TravelerDashboard",
+      "to": "POST 127.0.0.1:4206/graphql#TravelerDashboard"
+    },
+    {
+      "count": 1,
+      "from": "POST 127.0.0.1:4206/graphql#TravelerDashboard",
+      "to": "GET 127.0.0.1:4202/passport/u-wanderer"
+    },
+    {
+      "count": 1,
+      "from": "POST 127.0.0.1:4206/graphql#TravelerDashboard",
+      "to": "GET 127.0.0.1:4202/trips"
+    },
+    {
+      "count": 1,
+      "from": "POST 127.0.0.1:4206/graphql#TravelerDashboard",
+      "to": "GET 127.0.0.1:4203/discover"
+    },
+    {
+      "count": 1,
+      "from": "POST 127.0.0.1:4206/graphql#TravelerDashboard",
+      "to": "GET 127.0.0.1:4205/navigation"
+    }
+  ],
+  "endpoints": [
+    {
+      "callCount": 1,
+      "graphql": null,
+      "host": "127.0.0.1:4200",
+      "key": "GET 127.0.0.1:4200/api/discover",
+      "method": "GET",
+      "operationName": null,
+      "p50Ms": 528,
+      "path": "/api/discover",
+      "requestShape": null,
+      "responseShape": {
+        "fields": {
+          "advice.advice": "string",
+          "advice.id": "number",
+          "advice.source": "string",
+          "country.borders[]": "string",
+          "country.capital": "string",
+          "country.currencies[]": "string",
+          "country.fictionalBridge": "string",
+          "country.flagEmoji": "string",
+          "country.flagPng": "string",
+          "country.languages[]": "string",
+          "country.name": "string",
+          "country.population": "number",
+          "country.provider": "string",
+          "country.region": "string",
+          "country.source": "string",
+          "country.subregion": "string",
+          "currency.base": "string",
+          "currency.source": "string",
+          "currency.tip": "string",
+          "delayActivity.activity": "string",
+          "delayActivity.duration": "string",
+          "delayActivity.headline": "string",
+          "delayActivity.link": "string",
+          "delayActivity.participants": "number",
+          "delayActivity.price": "number",
+          "delayActivity.provider": "string",
+          "delayActivity.source": "string",
+          "delayActivity.type": "string",
+          "destination.blurb": "string",
+          "destination.name": "string",
+          "generatedAt": "string",
+          "nearby.note": "string",
+          "nearby.places[].distanceMeters": "number",
+          "nearby.places[].kinds": "string",
+          "nearby.places[].name": "string",
+          "nearby.places[].rate": "number",
+          "nearby.places[].xid": "string",
+          "nearby.provider": "string",
+          "nearby.radiusMeters": "number",
+          "nearby.source": "string",
+          "serendipityScore": "number",
+          "weather.current.temperature_2m": "number",
+          "weather.current.weather_code": "number",
+          "weather.current.wind_speed_10m": "number",
+          "weather.error": "string",
+          "weather.mockFriendlyLabel": "string",
+          "weather.source": "string"
+        },
+        "hash": "c6f16c5777d7028b"
+      },
+      "statusMix": {
+        "200": 1
+      }
+    },
+    {
+      "callCount": 1,
+      "graphql": null,
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/passport/u-wanderer",
+      "method": "GET",
+      "operationName": null,
+      "p50Ms": 21,
+      "path": "/passport/u-wanderer",
+      "requestShape": null,
+      "responseShape": {
+        "fields": {
+          "averageChaos": "number",
+          "legendaryCount": "number",
+          "stamps[]": "array",
+          "tripsLogged": "number",
+          "userId": "string"
+        },
+        "hash": "e9e70e7f06a273d7"
+      },
+      "statusMix": {
+        "200": 1
+      }
+    },
+    {
+      "callCount": 2,
+      "graphql": null,
+      "host": "127.0.0.1:4202",
+      "key": "GET 127.0.0.1:4202/trips",
+      "method": "GET",
+      "operationName": null,
+      "p50Ms": 4,
+      "path": "/trips",
+      "requestShape": null,
+      "responseShape": {
+        "fields": {
+          "trips[].chaosScore": "number",
+          "trips[].createdAt": "string",
+          "trips[].destination": "string",
+          "trips[].destinationKey": "string",
+          "trips[].endDate": "string",
+          "trips[].id": "string",
+          "trips[].itinerary[].day": "number",
+          "trips[].itinerary[].detail": "string",
+          "trips[].itinerary[].title": "string",
+          "trips[].notes": "string",
+          "trips[].packingList[].absurdity": "number",
+          "trips[].packingList[].id": "string",
+          "trips[].packingList[].label": "string",
+          "trips[].packingList[].packed": "boolean",
+          "trips[].stampEarned": "boolean",
+          "trips[].startsAt": "string",
+          "trips[].status": "string",
+          "trips[].title": "string",
+          "trips[].updatedAt": "string",
+          "trips[].userId": "string",
+          "trips[].vibe": "string",
+          "trips[].weatherHint": "string"
+        },
+        "hash": "c707fba5af943512"
+      },
+      "statusMix": {
+        "200": 2
+      }
+    },
+    {
+      "callCount": 5,
+      "graphql": null,
+      "host": "127.0.0.1:4203",
+      "key": "GET 127.0.0.1:4203/discover",
+      "method": "GET",
+      "operationName": null,
+      "p50Ms": 500,
+      "path": "/discover",
+      "requestShape": null,
+      "responseShape": {
+        "fields": {
+          "advice.advice": "string",
+          "advice.id": "number",
+          "advice.source": "string",
+          "country.borders[]": "string",
+          "country.capital": "string",
+          "country.currencies[]": "string",
+          "country.fictionalBridge": "string",
+          "country.flagEmoji": "string",
+          "country.flagPng": "string",
+          "country.languages[]": "string",
+          "country.name": "string",
+          "country.population": "number",
+          "country.provider": "string",
+          "country.region": "string",
+          "country.source": "string",
+          "country.subregion": "string",
+          "currency.base": "string",
+          "currency.source": "string",
+          "currency.tip": "string",
+          "delayActivity.activity": "string",
+          "delayActivity.duration": "string",
+          "delayActivity.headline": "string",
+          "delayActivity.link": "string",
+          "delayActivity.participants": "number",
+          "delayActivity.price": "number",
+          "delayActivity.provider": "string",
+          "delayActivity.source": "string",
+          "delayActivity.type": "string",
+          "destination.blurb": "string",
+          "destination.name": "string",
+          "generatedAt": "string",
+          "nearby.note": "string",
+          "nearby.places[].distanceMeters": "number",
+          "nearby.places[].kinds": "string",
+          "nearby.places[].name": "string",
+          "nearby.places[].rate": "number",
+          "nearby.places[].xid": "string",
+          "nearby.provider": "string",
+          "nearby.radiusMeters": "number",
+          "nearby.source": "string",
+          "serendipityScore": "number",
+          "weather.current.temperature_2m": "number",
+          "weather.current.weather_code": "number",
+          "weather.current.wind_speed_10m": "number",
+          "weather.error": "string",
+          "weather.mockFriendlyLabel": "string",
+          "weather.source": "string"
+        },
+        "hash": "c6f16c5777d7028b"
+      },
+      "statusMix": {
+        "200": 5
+      }
+    },
+    {
+      "callCount": 1,
+      "graphql": null,
+      "host": "127.0.0.1:4204",
+      "key": "GET 127.0.0.1:4204/navigation",
+      "method": "GET",
+      "operationName": null,
+      "p50Ms": 28,
+      "path": "/navigation",
+      "requestShape": null,
+      "responseShape": {
+        "fields": {
+          "$": "string"
+        },
+        "hash": "0fe39a960e22140f"
+      },
+      "statusMix": {
+        "200": 1
+      }
+    },
+    {
+      "callCount": 1,
+      "graphql": null,
+      "host": "127.0.0.1:4205",
+      "key": "GET 127.0.0.1:4205/navigation",
+      "method": "GET",
+      "operationName": null,
+      "p50Ms": 578,
+      "path": "/navigation",
+      "requestShape": null,
+      "responseShape": {
+        "fields": {
+          "$": "string"
+        },
+        "hash": "0fe39a960e22140f"
+      },
+      "statusMix": {
+        "200": 1
+      }
+    },
+    {
+      "callCount": 1,
+      "graphql": null,
+      "host": "127.0.0.1:4400",
+      "key": "GET 127.0.0.1:4400/umbraco/delivery/api/v2/content",
+      "method": "GET",
+      "operationName": null,
+      "p50Ms": 6,
+      "path": "/umbraco/delivery/api/v2/content",
+      "requestShape": null,
+      "responseShape": null,
+      "statusMix": {
+        "500": 1
+      }
+    },
+    {
+      "callCount": 5,
+      "graphql": null,
+      "host": "api.adviceslip.com",
+      "key": "GET api.adviceslip.com/advice",
+      "method": "GET",
+      "operationName": null,
+      "p50Ms": 456,
+      "path": "/advice",
+      "requestShape": null,
+      "responseShape": {
+        "fields": {
+          "slip.advice": "string",
+          "slip.id": "number"
+        },
+        "hash": "05e8e8471f34ee93"
+      },
+      "statusMix": {
+        "200": 5
+      }
+    },
+    {
+      "callCount": 5,
+      "graphql": null,
+      "host": "api.open-meteo.com",
+      "key": "GET api.open-meteo.com/v1/forecast",
+      "method": "GET",
+      "operationName": null,
+      "p50Ms": 1,
+      "path": "/v1/forecast",
+      "requestShape": null,
+      "responseShape": null,
+      "statusMix": {
+        "200": 2,
+        "503": 3
+      }
+    },
+    {
+      "callCount": 5,
+      "graphql": null,
+      "host": "bored-api.appbrewery.com",
+      "key": "GET bored-api.appbrewery.com/random",
+      "method": "GET",
+      "operationName": null,
+      "p50Ms": 114,
+      "path": "/random",
+      "requestShape": null,
+      "responseShape": {
+        "fields": {
+          "accessibility": "string",
+          "activity": "string",
+          "availability": "number",
+          "duration": "string",
+          "kidFriendly": "boolean",
+          "link": "string",
+          "participants": "number",
+          "price": "number",
+          "type": "string"
+        },
+        "hash": "bbf73c2e3087427c"
+      },
+      "statusMix": {
+        "200": 5
+      }
+    },
+    {
+      "callCount": 5,
+      "graphql": null,
+      "host": "www.apicountries.com",
+      "key": "GET www.apicountries.com/countries/name/{country}",
+      "method": "GET",
+      "operationName": null,
+      "p50Ms": 256,
+      "path": "/countries/name/{country}",
+      "requestShape": null,
+      "responseShape": {
+        "fields": {
+          "[].alpha2Code": "string",
+          "[].alpha3Code": "string",
+          "[].area": "number",
+          "[].borders[]": "string",
+          "[].callingCodes[]": "string",
+          "[].capital": "string",
+          "[].cioc": "string",
+          "[].currencies[].code": "string",
+          "[].currencies[].name": "string",
+          "[].currencies[].symbol": "string",
+          "[].demonym": "string",
+          "[].flag": "string",
+          "[].flags.png": "string",
+          "[].flags.svg": "string",
+          "[].gini": "number",
+          "[].independent": "boolean",
+          "[].languages[].iso639_1": "string",
+          "[].languages[].iso639_2": "string",
+          "[].languages[].name": "string",
+          "[].languages[].nativeName": "string",
+          "[].latlng[]": "number",
+          "[].name": "string",
+          "[].nativeName": "string",
+          "[].numericCode": "string",
+          "[].population": "number",
+          "[].populationDensity": "number",
+          "[].region": "string",
+          "[].subregion": "string",
+          "[].timezones[]": "string",
+          "[].topLevelDomain[]": "string"
+        },
+        "hash": "80a3d096d62f950d"
+      },
+      "statusMix": {
+        "200": 5
+      }
+    },
+    {
+      "callCount": 1,
+      "graphql": {
+        "operationName": "TravelerDashboard",
+        "selectedFields": [
+          "travelerDashboard.averageChaos",
+          "travelerDashboard.featuredStory.id",
+          "travelerDashboard.featuredStory.title",
+          "travelerDashboard.featuredStory.topics",
+          "travelerDashboard.featuredStory.vibeIndex",
+          "travelerDashboard.headline",
+          "travelerDashboard.hops",
+          "travelerDashboard.moodLine",
+          "travelerDashboard.nextTrip.chaosBand",
+          "travelerDashboard.nextTrip.chaosScore",
+          "travelerDashboard.nextTrip.daysUntil",
+          "travelerDashboard.nextTrip.destination",
+          "travelerDashboard.nextTrip.id",
+          "travelerDashboard.nextTrip.packingProgress",
+          "travelerDashboard.nextTrip.title",
+          "travelerDashboard.nextTrip.weatherHint",
+          "travelerDashboard.tripCount",
+          "travelerDashboard.trips.chaosBand",
+          "travelerDashboard.trips.chaosScore",
+          "travelerDashboard.trips.createdAt",
+          "travelerDashboard.trips.daysUntil",
+          "travelerDashboard.trips.destination",
+          "travelerDashboard.trips.destinationKey",
+          "travelerDashboard.trips.endDate",
+          "travelerDashboard.trips.id",
+          "travelerDashboard.trips.itinerary.day",
+          "travelerDashboard.trips.itinerary.detail",
+          "travelerDashboard.trips.itinerary.title",
+          "travelerDashboard.trips.notes",
+          "travelerDashboard.trips.packingList.absurdity",
+          "travelerDashboard.trips.packingList.id",
+          "travelerDashboard.trips.packingList.label",
+          "travelerDashboard.trips.packingList.packed",
+          "travelerDashboard.trips.packingProgress",
+          "travelerDashboard.trips.stampEarned",
+          "travelerDashboard.trips.startsAt",
+          "travelerDashboard.trips.status",
+          "travelerDashboard.trips.title",
+          "travelerDashboard.trips.updatedAt",
+          "travelerDashboard.trips.userId",
+          "travelerDashboard.trips.vibe",
+          "travelerDashboard.trips.weatherHint",
+          "travelerDashboard.userId"
+        ],
+        "selectedFieldsHash": "dc0ecb0030897dfd"
+      },
+      "host": "127.0.0.1:4200",
+      "key": "POST 127.0.0.1:4200/graphql#TravelerDashboard",
+      "method": "POST",
+      "operationName": "TravelerDashboard",
+      "p50Ms": 624,
+      "path": "/graphql",
+      "requestShape": null,
+      "responseShape": {
+        "fields": {
+          "data.travelerDashboard.averageChaos": "number",
+          "data.travelerDashboard.featuredStory.id": "string",
+          "data.travelerDashboard.featuredStory.title": "string",
+          "data.travelerDashboard.featuredStory.topics[]": "string",
+          "data.travelerDashboard.featuredStory.vibeIndex": "number",
+          "data.travelerDashboard.headline": "string",
+          "data.travelerDashboard.hops[]": "string",
+          "data.travelerDashboard.moodLine": "string",
+          "data.travelerDashboard.nextTrip.chaosBand": "string",
+          "data.travelerDashboard.nextTrip.chaosScore": "number",
+          "data.travelerDashboard.nextTrip.daysUntil": "number",
+          "data.travelerDashboard.nextTrip.destination": "string",
+          "data.travelerDashboard.nextTrip.id": "string",
+          "data.travelerDashboard.nextTrip.packingProgress": "number",
+          "data.travelerDashboard.nextTrip.title": "string",
+          "data.travelerDashboard.nextTrip.weatherHint": "string",
+          "data.travelerDashboard.tripCount": "number",
+          "data.travelerDashboard.trips[].chaosBand": "string",
+          "data.travelerDashboard.trips[].chaosScore": "number",
+          "data.travelerDashboard.trips[].createdAt": "string",
+          "data.travelerDashboard.trips[].daysUntil": "number",
+          "data.travelerDashboard.trips[].destination": "string",
+          "data.travelerDashboard.trips[].destinationKey": "string",
+          "data.travelerDashboard.trips[].endDate": "string",
+          "data.travelerDashboard.trips[].id": "string",
+          "data.travelerDashboard.trips[].itinerary[].day": "number",
+          "data.travelerDashboard.trips[].itinerary[].detail": "string",
+          "data.travelerDashboard.trips[].itinerary[].title": "string",
+          "data.travelerDashboard.trips[].notes": "string",
+          "data.travelerDashboard.trips[].packingList[].absurdity": "number",
+          "data.travelerDashboard.trips[].packingList[].id": "string",
+          "data.travelerDashboard.trips[].packingList[].label": "string",
+          "data.travelerDashboard.trips[].packingList[].packed": "boolean",
+          "data.travelerDashboard.trips[].packingProgress": "number",
+          "data.travelerDashboard.trips[].stampEarned": "boolean",
+          "data.travelerDashboard.trips[].startsAt": "string",
+          "data.travelerDashboard.trips[].status": "string",
+          "data.travelerDashboard.trips[].title": "string",
+          "data.travelerDashboard.trips[].updatedAt": "string",
+          "data.travelerDashboard.trips[].userId": "string",
+          "data.travelerDashboard.trips[].vibe": "string",
+          "data.travelerDashboard.trips[].weatherHint": "string",
+          "data.travelerDashboard.userId": "string"
+        },
+        "hash": "d7f61024f5500717"
+      },
+      "statusMix": {
+        "200": 1
+      }
+    },
+    {
+      "callCount": 1,
+      "graphql": {
+        "operationName": "TravelerDashboard",
+        "selectedFields": [
+          "travelerDashboard.averageChaos",
+          "travelerDashboard.featuredStory.id",
+          "travelerDashboard.featuredStory.title",
+          "travelerDashboard.featuredStory.topics",
+          "travelerDashboard.featuredStory.vibeIndex",
+          "travelerDashboard.headline",
+          "travelerDashboard.hops",
+          "travelerDashboard.moodLine",
+          "travelerDashboard.nextTrip.chaosBand",
+          "travelerDashboard.nextTrip.chaosScore",
+          "travelerDashboard.nextTrip.daysUntil",
+          "travelerDashboard.nextTrip.destination",
+          "travelerDashboard.nextTrip.id",
+          "travelerDashboard.nextTrip.packingProgress",
+          "travelerDashboard.nextTrip.title",
+          "travelerDashboard.nextTrip.weatherHint",
+          "travelerDashboard.tripCount",
+          "travelerDashboard.trips.chaosBand",
+          "travelerDashboard.trips.chaosScore",
+          "travelerDashboard.trips.createdAt",
+          "travelerDashboard.trips.daysUntil",
+          "travelerDashboard.trips.destination",
+          "travelerDashboard.trips.destinationKey",
+          "travelerDashboard.trips.endDate",
+          "travelerDashboard.trips.id",
+          "travelerDashboard.trips.itinerary.day",
+          "travelerDashboard.trips.itinerary.detail",
+          "travelerDashboard.trips.itinerary.title",
+          "travelerDashboard.trips.notes",
+          "travelerDashboard.trips.packingList.absurdity",
+          "travelerDashboard.trips.packingList.id",
+          "travelerDashboard.trips.packingList.label",
+          "travelerDashboard.trips.packingList.packed",
+          "travelerDashboard.trips.packingProgress",
+          "travelerDashboard.trips.stampEarned",
+          "travelerDashboard.trips.startsAt",
+          "travelerDashboard.trips.status",
+          "travelerDashboard.trips.title",
+          "travelerDashboard.trips.updatedAt",
+          "travelerDashboard.trips.userId",
+          "travelerDashboard.trips.vibe",
+          "travelerDashboard.trips.weatherHint",
+          "travelerDashboard.userId"
+        ],
+        "selectedFieldsHash": "dc0ecb0030897dfd"
+      },
+      "host": "127.0.0.1:4206",
+      "key": "POST 127.0.0.1:4206/graphql#TravelerDashboard",
+      "method": "POST",
+      "operationName": "TravelerDashboard",
+      "p50Ms": 610,
+      "path": "/graphql",
+      "requestShape": null,
+      "responseShape": {
+        "fields": {
+          "data.travelerDashboard.averageChaos": "number",
+          "data.travelerDashboard.featuredStory.id": "string",
+          "data.travelerDashboard.featuredStory.title": "string",
+          "data.travelerDashboard.featuredStory.topics[]": "string",
+          "data.travelerDashboard.featuredStory.vibeIndex": "number",
+          "data.travelerDashboard.headline": "string",
+          "data.travelerDashboard.hops[]": "string",
+          "data.travelerDashboard.moodLine": "string",
+          "data.travelerDashboard.nextTrip.chaosBand": "string",
+          "data.travelerDashboard.nextTrip.chaosScore": "number",
+          "data.travelerDashboard.nextTrip.daysUntil": "number",
+          "data.travelerDashboard.nextTrip.destination": "string",
+          "data.travelerDashboard.nextTrip.id": "string",
+          "data.travelerDashboard.nextTrip.packingProgress": "number",
+          "data.travelerDashboard.nextTrip.title": "string",
+          "data.travelerDashboard.nextTrip.weatherHint": "string",
+          "data.travelerDashboard.tripCount": "number",
+          "data.travelerDashboard.trips[].chaosBand": "string",
+          "data.travelerDashboard.trips[].chaosScore": "number",
+          "data.travelerDashboard.trips[].createdAt": "string",
+          "data.travelerDashboard.trips[].daysUntil": "number",
+          "data.travelerDashboard.trips[].destination": "string",
+          "data.travelerDashboard.trips[].destinationKey": "string",
+          "data.travelerDashboard.trips[].endDate": "string",
+          "data.travelerDashboard.trips[].id": "string",
+          "data.travelerDashboard.trips[].itinerary[].day": "number",
+          "data.travelerDashboard.trips[].itinerary[].detail": "string",
+          "data.travelerDashboard.trips[].itinerary[].title": "string",
+          "data.travelerDashboard.trips[].notes": "string",
+          "data.travelerDashboard.trips[].packingList[].absurdity": "number",
+          "data.travelerDashboard.trips[].packingList[].id": "string",
+          "data.travelerDashboard.trips[].packingList[].label": "string",
+          "data.travelerDashboard.trips[].packingList[].packed": "boolean",
+          "data.travelerDashboard.trips[].packingProgress": "number",
+          "data.travelerDashboard.trips[].stampEarned": "boolean",
+          "data.travelerDashboard.trips[].startsAt": "string",
+          "data.travelerDashboard.trips[].status": "string",
+          "data.travelerDashboard.trips[].title": "string",
+          "data.travelerDashboard.trips[].updatedAt": "string",
+          "data.travelerDashboard.trips[].userId": "string",
+          "data.travelerDashboard.trips[].vibe": "string",
+          "data.travelerDashboard.trips[].weatherHint": "string",
+          "data.travelerDashboard.userId": "string"
+        },
+        "hash": "d7f61024f5500717"
+      },
+      "statusMix": {
+        "200": 1
+      }
+    }
+  ],
+  "hosts": [
+    "127.0.0.1:4200",
+    "127.0.0.1:4202",
+    "127.0.0.1:4203",
+    "127.0.0.1:4204",
+    "127.0.0.1:4205",
+    "127.0.0.1:4206",
+    "127.0.0.1:4400",
+    "api.adviceslip.com",
+    "api.open-meteo.com",
+    "bored-api.appbrewery.com",
+    "www.apicountries.com"
+  ],
+  "overview": {
+    "avgResponseTime": 272,
+    "codeOnlyEndpoints": 3,
+    "errorRate": 0.12,
+    "observedEndpoints": 13,
+    "summary": "Application with 17 endpoints across 13 hosts",
+    "totalEndpoints": 17,
+    "totalRequests": 34,
+    "unresolvedEndpoints": 1
+  },
+  "scenario": "WanderWeird E2E Run",
+  "scenarios": [
+    "WanderWeird E2E Run"
+  ],
+  "scrubbed": true,
+  "shapeVersion": 1,
+  "shapesFrom": "events",
+  "version": 1
+}
