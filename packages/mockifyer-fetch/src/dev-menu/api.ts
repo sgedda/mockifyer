@@ -2,9 +2,18 @@ import {
   getCurrentDate,
   setRuntimeDateManipulation,
   syncRuntimeDateManipulationFromDashboard,
+  ensureWebRuntimeConfigLoaded,
+  resolveWebDashboardUrl,
+  resolveWebClientIdFromRuntimeSources,
+  saveWebDashboardUrlToLocalStorage,
 } from '@sgedda/mockifyer-core';
 import { toIsoFixedDate } from './to-iso-fixed-date';
 import { unpatchedFetch } from './unpatched-fetch';
+
+export {
+  ensureWebRuntimeConfigLoaded,
+  saveWebDashboardUrlToLocalStorage,
+};
 
 /** Friendly copy when the dashboard rejects a write in `--demo` / demo mode. */
 export const DEMO_MODE_FORBIDDEN_HINT =
@@ -106,33 +115,20 @@ async function throwIfNotOk(response: Response, fallback: string): Promise<void>
 }
 
 /**
- * Resolve dashboard origin from props / common env names (Expo static + Node).
+ * Resolve dashboard origin from props / web runtime sources (meta, config.json,
+ * localStorage, env). Call {@link ensureWebRuntimeConfigLoaded} first when the
+ * optional `/mockifyer.config.json` should participate.
+ *
+ * Prefer persisting a chosen origin with {@link saveWebDashboardUrlToLocalStorage}
+ * so Expo production web exports (where `EXPO_PUBLIC_*` in node_modules is not
+ * inlined) keep working across reloads.
  */
 export function resolveDevMenuDashboardBaseUrl(explicit?: string | null): string | undefined {
-  const fromProp = explicit?.trim();
-  if (fromProp) {
-    return fromProp.replace(/\/+$/, '');
-  }
-  if (typeof process === 'undefined' || !process.env) {
-    return undefined;
-  }
-  // Expo only inlines static `process.env.EXPO_PUBLIC_…` — do not alias through `env`.
-  const candidates = [
-    process.env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL,
-    process.env.EXPO_PUBLIC_MOCKIFYER_PROXY_URL,
-    process.env.MOCKIFYER_DASHBOARD_URL,
-    process.env.MOCKIFYER_PROXY_URL,
-  ];
-  for (const value of candidates) {
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim().replace(/\/+$/, '');
-    }
-  }
-  return undefined;
+  return resolveWebDashboardUrl(explicit);
 }
 
 /**
- * Resolve lane id from prop / getter / common env names.
+ * Resolve lane id from prop / getter / web runtime sources.
  */
 export function resolveDevMenuClientId(options: {
   clientId?: string | null;
@@ -150,18 +146,7 @@ export function resolveDevMenuClientId(options: {
   } catch {
     // ignore getter failures
   }
-  if (typeof process === 'undefined' || !process.env) {
-    return undefined;
-  }
-  // Expo only inlines the static EXPO_PUBLIC_* member access.
-  const expoPublic = process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID;
-  const candidates = [expoPublic, process.env.MOCKIFYER_CLIENT_ID];
-  for (const value of candidates) {
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-  return undefined;
+  return resolveWebClientIdFromRuntimeSources();
 }
 
 /**

@@ -1,8 +1,9 @@
 /**
- * Guard: Expo/Metro's babel-preset-expo inline-env plugin only rewrites plain
- * `process.env.EXPO_PUBLIC_*` member access. Optional chaining, computed keys,
- * destructuring, and aliases (`const env = process.env; env.EXPO_PUBLIC_*`) are
- * left as runtime lookups and stay undefined on Expo web.
+ * Guard: when `EXPO_PUBLIC_*` is read as a Metro-dev / app-code fallback, keep
+ * plain `process.env.EXPO_PUBLIC_*` member access (no `?.`, computed keys,
+ * destructuring, or aliases). This does **not** fix Expo production web exports:
+ * babel-preset-expo disables env inlining for `node_modules`, so library code
+ * must use runtime sources (meta / config.json / localStorage / explicit options).
  */
 import * as fs from 'fs';
 import * as path from 'path';

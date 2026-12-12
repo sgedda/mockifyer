@@ -36,15 +36,17 @@ export interface MockifyerDevMenuHandle {
 export interface MockifyerDevMenuProps {
   /**
    * Hosted dashboard origin (same as `proxyBaseUrl` / `dashboardBaseUrl` in setup).
-   * Falls back to `EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL` / `EXPO_PUBLIC_MOCKIFYER_PROXY_URL`
-   * / `MOCKIFYER_DASHBOARD_URL` / `MOCKIFYER_PROXY_URL` when unset.
+   * Falls back to `<meta name="mockifyer-dashboard-url">`, `/mockifyer.config.json`,
+   * `localStorage['mockifyer-dashboard-url']`, then env (`EXPO_PUBLIC_*` / `MOCKIFYER_*`).
+   * Env alone is not enough in Expo **production web exports** (`EXPO_PUBLIC_*` is not
+   * inlined for `node_modules`). There is no query-param fallback for the dashboard URL.
    */
   dashboardBaseUrl?: string;
   /** Alias for {@link dashboardBaseUrl}. */
   proxyBaseUrl?: string;
   /**
-   * Client lane id. Falls back to `getClientId()`, then
-   * `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID` / `MOCKIFYER_CLIENT_ID`.
+   * Client lane id. Falls back to `getClientId()`, `?mockifyerClientId=`,
+   * `<meta name="mockifyer-client-id">`, `/mockifyer.config.json`, localStorage, then env.
    */
   clientId?: string;
   /** Optional accessor used when `clientId` prop is omitted. */

@@ -349,14 +349,20 @@ describe('setupMockifyerForWeb', () => {
     expect(result.instance.getClientId()).toBe('config-only-lane');
   });
 
-  it('picks up EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL when proxyBaseUrl is omitted', async () => {
+  it('picks up EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL when proxyBaseUrl is omitted (Metro dev)', async () => {
     const dashboardUrl = 'https://expo-dash.example';
     process.env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL = dashboardUrl;
     delete process.env.EXPO_PUBLIC_MOCKIFYER_PROXY_URL;
     delete process.env.MOCKIFYER_DASHBOARD_URL;
 
+    const { resetWebRuntimeConfigCacheForTests } = require('../packages/mockifyer-core/src/utils/web-runtime-config');
+    resetWebRuntimeConfigCacheForTests();
+
     const upstreamFetch = jest.fn(async (url: string | URL) => {
       const href = String(url);
+      if (href.includes('/mockifyer.config.json')) {
+        return new Response('missing', { status: 404 });
+      }
       if (href.includes('/api/date-config')) {
         return new Response(
           JSON.stringify({
@@ -386,7 +392,7 @@ describe('setupMockifyerForWeb', () => {
         clientId: 'expo-env-lane',
         failOnMissingMock: false,
         useGlobalFetch: true,
-        // intentionally omit proxyBaseUrl — env must supply the dashboard origin
+        // intentionally omit proxyBaseUrl — env must supply the dashboard origin in dev
       });
 
       expect(isMockifyerWebActive(result)).toBe(true);
@@ -401,6 +407,76 @@ describe('setupMockifyerForWeb', () => {
       expect(proxyCall).toBeDefined();
     } finally {
       delete process.env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL;
+      resetWebRuntimeConfigCacheForTests();
+    }
+  });
+
+  it('picks up <meta name="mockifyer-dashboard-url"> when proxyBaseUrl is omitted', async () => {
+    const dashboardUrl = 'https://meta-dash.example';
+    const { resetWebRuntimeConfigCacheForTests } = require('../packages/mockifyer-core/src/utils/web-runtime-config');
+    resetWebRuntimeConfigCacheForTests();
+
+    const originalDocument = global.document;
+    (global as any).document = {
+      querySelector: (sel: string) => {
+        if (sel === 'meta[name="mockifyer-dashboard-url"]') {
+          return {
+            getAttribute: (attr: string) => (attr === 'content' ? dashboardUrl : null),
+          };
+        }
+        return null;
+      },
+    };
+
+    const upstreamFetch = jest.fn(async (url: string | URL) => {
+      const href = String(url);
+      if (href.includes('/mockifyer.config.json')) {
+        return new Response('missing', { status: 404 });
+      }
+      if (href.includes('/api/date-config')) {
+        return new Response(
+          JSON.stringify({
+            scenario: 'default',
+            dateManipulation: { type: 'fixed', fixedDate: '2024-06-15T12:00:00.000Z' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      if (href.startsWith(`${dashboardUrl}/api/proxy`)) {
+        return new Response(
+          JSON.stringify({
+            source: 'redis',
+            response: { data: { fromMeta: true }, status: 200, headers: {} },
+            scenarioResolution: { scenario: 'default' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+    globalThis.fetch = upstreamFetch as unknown as typeof fetch;
+
+    try {
+      const result = await setupMockifyerForWeb({
+        mode: 'on',
+        clientId: 'meta-lane',
+        failOnMissingMock: false,
+        useGlobalFetch: true,
+      });
+
+      expect(isMockifyerWebActive(result)).toBe(true);
+
+      const response = await fetch('https://api.example.com/meta-proxy-miss');
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({ fromMeta: true });
+
+      const proxyCall = upstreamFetch.mock.calls.find(([url]) =>
+        String(url).startsWith(`${dashboardUrl}/api/proxy`)
+      );
+      expect(proxyCall).toBeDefined();
+    } finally {
+      global.document = originalDocument;
+      resetWebRuntimeConfigCacheForTests();
     }
   });
 
