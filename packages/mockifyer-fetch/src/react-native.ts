@@ -115,6 +115,23 @@ export interface ReactNativeMockifyerConfig {
   config?: Partial<Parameters<typeof setupMockifyer>[0]>;
   /** Optional: route real network calls through a proxy service (e.g. mockifyer-dashboard in Redis mode) */
   proxyBaseUrl?: string;
+  /**
+   * Client lane id for hosted dashboard isolation (`X-Mockifyer-Client-Id` on proxy + date sync).
+   * When both this and `config.clientId` are set, the top-level value wins.
+   * Native resolution: `clientId` → `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID` → `MOCKIFYER_CLIENT_ID` / fallbacks.
+   * Launch-argument lanes (E2E) still win when present.
+   */
+  clientId?: string;
+  /**
+   * Origin used to resolve relative `fetch` URLs (e.g. `/api/weather`) on native, where there is no
+   * `window.location` origin. Maps to {@link MockifyerConfig.baseUrl}. Off when unset (no behaviour change).
+   * Alias: `relativeUrlBase`.
+   */
+  baseUrl?: string;
+  /**
+   * Alias for {@link ReactNativeMockifyerConfig.baseUrl} — relative URL origin on native builds.
+   */
+  relativeUrlBase?: string;
   /** Optional: force proxy scenario */
   proxyScenario?: string;
   /**
@@ -237,6 +254,48 @@ async function loadBundledMockData(bundledDataPath: string): Promise<MockData[]>
  * // result.status: 'not_activated' | 'active' | 'failed_no_bundled_mocks'
  * ```
  */
+/**
+ * Resolve a top-level / Expo lane id for native setup.
+ * `EXPO_PUBLIC_*` must be a static `process.env.EXPO_PUBLIC_…` access for Expo to inline it.
+ */
+function resolveReactNativeSetupClientId(
+  options: Pick<ReactNativeMockifyerConfig, 'clientId' | 'config'>
+): string | undefined {
+  const fromOption =
+    typeof options.clientId === 'string' && options.clientId.trim()
+      ? options.clientId.trim()
+      : undefined;
+  if (fromOption) {
+    return fromOption;
+  }
+  const fromConfig =
+    typeof options.config?.clientId === 'string' && options.config.clientId.trim()
+      ? options.config.clientId.trim()
+      : undefined;
+  if (fromConfig) {
+    return fromConfig;
+  }
+  // Static member access — required for Expo public env inlining in native bundles.
+  const fromExpo =
+    typeof process !== 'undefined' ? process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID : undefined;
+  if (typeof fromExpo === 'string' && fromExpo.trim()) {
+    return fromExpo.trim();
+  }
+  return undefined;
+}
+
+function resolveReactNativeRelativeUrlBase(
+  options: Pick<ReactNativeMockifyerConfig, 'baseUrl' | 'relativeUrlBase' | 'config'>
+): string | undefined {
+  const candidates = [options.baseUrl, options.relativeUrlBase, options.config?.baseUrl];
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+  return undefined;
+}
+
 export async function setupMockifyerForReactNative(
   options: ReactNativeMockifyerConfig
 ): Promise<SetupMockifyerForReactNativeResult> {
@@ -257,6 +316,9 @@ export async function setupMockifyerForReactNative(
     launchArgumentClientIdKey = MOCKIFYER_LAUNCH_ARGUMENT_CLIENT_ID_KEY,
     runtimeMode: runtimeModeOption,
   } = options;
+
+  const resolvedSetupClientId = resolveReactNativeSetupClientId(options);
+  const resolvedRelativeUrlBase = resolveReactNativeRelativeUrlBase(options);
 
   const proxyShouldRecordOnMiss = proxyRecordOnMiss ?? recordMode;
   const recordResponsesConfig = proxyRecordResponses ?? userConfig.proxy?.recordResponses;
@@ -301,6 +363,8 @@ export async function setupMockifyerForReactNative(
   const mergedConfig: typeof userConfig = {
     ...userConfig,
     runtimeMode: resolvedRuntimeMode,
+    ...(resolvedSetupClientId ? { clientId: resolvedSetupClientId } : {}),
+    ...(resolvedRelativeUrlBase ? { baseUrl: resolvedRelativeUrlBase } : {}),
     ...(persistOption !== undefined ? { persistRuntimeEnabled: persistOption } : {}),
     ...(typeof initialRuntimeEnabled === 'boolean' ? { initialRuntimeEnabled } : {}),
     ...(shouldApplyLaunchClientId

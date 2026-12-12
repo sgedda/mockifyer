@@ -37,6 +37,15 @@ await setupMockifyerForWeb({
 
 ### Env / URL options (web)
 
+Current web client-id precedence (unchanged):
+
+1. `MOCKIFYER_CLIENT_ID`
+2. `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID`
+3. `?mockifyerClientId=` on the app URL (persisted to `localStorage`)
+4. `localStorage['mockifyer-client-id']`
+5. `clientId` / `config.clientId`
+6. Build-metadata fallbacks (`MOCKIFYER_CLIENT_LANE`, etc.)
+
 | Source | Purpose |
 |--------|---------|
 | `proxyBaseUrl` / `proxy.baseUrl` | Dashboard origin |
@@ -101,4 +110,44 @@ Browser apps that call `getCurrentDate()` pick up the lane/scenario date after s
 2. Terminal B — static/Expo web app on another port with `proxyBaseUrl: 'http://127.0.0.1:3002'` and a fixed `clientId`.
 3. Open `http://127.0.0.1:3002/settings?clientId=<id>#client-lanes`, set the lane scenario (and optional current date), reload/fetch in the app — responses and `getCurrentDate()` follow the lane.
 
-See also [BROWSER_USAGE.md](./BROWSER_USAGE.md) and [MULTI_CLIENT_ISOLATION.md](../MULTI_CLIENT_ISOLATION.md).
+## React Native / native builds
+
+Use the same hosted dashboard from an Expo / React Native **native** binary (e.g. a demo APK). Point `setupMockifyerForReactNative` at the dashboard and give the build a **fixed** lane id (do not generate a per-install UUID).
+
+```ts
+import { setupMockifyerForReactNative } from '@sgedda/mockifyer-fetch/react-native';
+
+await setupMockifyerForReactNative({
+  isDev: __DEV__,
+  // HTTPS required on Android for cleartext restrictions
+  proxyBaseUrl: 'https://dashboard.example.com',
+  // Fixed lane per platform / build flavor (also via EXPO_PUBLIC_MOCKIFYER_CLIENT_ID)
+  clientId: 'android-demo',
+  // Resolve relative fetch('/api/…') against your API origin (off when unset)
+  baseUrl: 'https://api.example.com',
+  // relativeUrlBase: 'https://api.example.com', // alias for baseUrl
+  skipDashboardRedisHealthCheck: true,
+});
+```
+
+### Client id (native)
+
+Precedence for native setup / Metro entry:
+
+1. Top-level `clientId` (or `config.clientId`)
+2. `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID` — must be the static form `process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID` so Expo inlines it
+3. Existing fallbacks (`MOCKIFYER_CLIENT_ID`, `MOCKIFYER_CLIENT_LANE`, build metadata)
+
+E2E launch-argument lanes (`mockifyerClientId`) still win when present. The resolved id is sent as `X-Mockifyer-Client-Id` on dashboard `POST /api/proxy` and on Date Config polling (`GET /api/date-config`), so the lane’s scenario and date apply.
+
+Use a **fixed id per platform or flavor** (e.g. `android-demo`, `ios-demo`) so the dashboard Client lanes UI can target that build. Real API fallback on miss remains fine; there is no fail-on-miss requirement for demos.
+
+### Relative URL base
+
+On native there is no `window.location` origin. Set `baseUrl` or `relativeUrlBase` (same field — maps to `MockifyerConfig.baseUrl`) so calls like `fetch('/api/weather')` are rewritten to `https://api.example.com/api/weather` before matching and proxying. Unset = no change.
+
+### Android HTTPS
+
+Android blocks cleartext HTTP by default. Use an **HTTPS** dashboard `proxyBaseUrl` for device/APK builds (local `http://10.0.2.2:3002` only works with a cleartext network-security config).
+
+See also [BROWSER_USAGE.md](./BROWSER_USAGE.md), [REACT_NATIVE.md](../REACT_NATIVE.md), and [MULTI_CLIENT_ISOLATION.md](../MULTI_CLIENT_ISOLATION.md).

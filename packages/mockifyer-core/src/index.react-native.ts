@@ -30,7 +30,8 @@ export * from './utils/domain-path-rules';
 export * from './utils/domain-path-rules-session';
 export * from './utils/record-passthrough-config';
 export * from './utils/mock-body-similarity';
-export * from './utils/client-id';
+// Native resolver: config.clientId → EXPO_PUBLIC_MOCKIFYER_CLIENT_ID → MOCKIFYER_CLIENT_ID / fallbacks
+export * from './utils/client-id.native';
 export * from './utils/runtime-client-id';
 export * from './utils/launch-arguments-client-id';
 export * from './utils/launch-arguments-scenario';
