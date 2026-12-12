@@ -225,7 +225,7 @@ module.exports = {
 - **Fixtures must be static imports** or preloaded JSON. No dynamic `fs.readFileSync()` in the browser.
 - **No local filesystem recording**. Record through the dashboard proxy or in Node.
 
-**Dashboard proxy in the browser:** Set `proxy.baseUrl` (for example `http://localhost:3002`) in `setupMockifyer`. The browser build sends requests to the dashboard's `/api/proxy` using `fetch`, so you can record and replay through the dashboard without Node. `initMockifyerForDashboardProxy` and `initMockifyerForDashboardProxyClients` are not available in browser builds, so use `setupMockifyer` from the browser entry.
+**Dashboard proxy in the browser:** Set `proxyBaseUrl` / `proxy.baseUrl` (for example `http://localhost:3002`) in `setupMockifyerForWeb`. The browser build POSTs to the dashboard's `/api/proxy` with `X-Mockifyer-Client-Id` and resolves lanes via `clientId`, `?mockifyerClientId=`, or `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID`. For a remote HTTPS dashboard and per-visitor isolation, see [HOSTED_DASHBOARD.md](./HOSTED_DASHBOARD.md).
 
 ## Troubleshooting
 

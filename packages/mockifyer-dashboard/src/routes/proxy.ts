@@ -235,6 +235,13 @@ router.post('/', async (req: Request, res: Response) => {
   try {
     if (clientId) {
       runInBackground(store.recordLaneSeen(clientId));
+      const laneTtl =
+        typeof config.clientLaneTtlSec === 'number' && config.clientLaneTtlSec > 0
+          ? config.clientLaneTtlSec
+          : 0;
+      if (laneTtl > 0) {
+        runInBackground(store.touchLaneScenarioTtl(clientId, laneTtl));
+      }
     }
     if (clientId && deviceId) runInBackground(store.recordLaneDeviceSeen(clientId, deviceId));
 
@@ -371,6 +378,10 @@ router.post('/', async (req: Request, res: Response) => {
         store.getDomainPathRules(resolvedScenarioName),
       ]);
     effectiveRecord = typeof record === 'boolean' ? record : proxyConfig?.recordOnMiss ?? true;
+    // Hosted demo: never persist new mocks from visitor traffic.
+    if (config.demoMode === true) {
+      effectiveRecord = false;
+    }
     const proxyRecordingExclusions = parseRecordingExclusionsEnv();
     if (
       effectiveRecord &&

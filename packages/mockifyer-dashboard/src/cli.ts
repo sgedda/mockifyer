@@ -51,6 +51,22 @@ program
     '--redis-disk-dual',
     'With --provider redis: enable both --redis-mirror-disk and --redis-disk-fallback'
   )
+  .option(
+    '--demo',
+    'Hosted demo mode: read-only mocks; allow per-lane scenario selection only (env: MOCKIFYER_DASHBOARD_DEMO_MODE)'
+  )
+  .option(
+    '--cors-origins <origins>',
+    'Comma-separated allowed Origins for browser apps (env: MOCKIFYER_DASHBOARD_CORS_ORIGINS). Default: *'
+  )
+  .option(
+    '--client-lane-ttl <seconds>',
+    'TTL for client lane scenario keys in seconds (env: MOCKIFYER_CLIENT_LANE_TTL_SEC). Demo default: 7200'
+  )
+  .option(
+    '--rate-limit-rpm <n>',
+    'Max /api requests per IP per minute (env: MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM). Demo default: 120'
+  )
   .parse(process.argv);
 
 const options = program.opts();
@@ -110,12 +126,29 @@ async function main() {
       }
     }
 
+    const clientLaneTtlSec =
+      options.clientLaneTtl != null && String(options.clientLaneTtl).trim() !== ''
+        ? Number.parseInt(String(options.clientLaneTtl), 10)
+        : undefined;
+    const rateLimitRpm =
+      options.rateLimitRpm != null && String(options.rateLimitRpm).trim() !== ''
+        ? Number.parseInt(String(options.rateLimitRpm), 10)
+        : undefined;
+
     const innerApp = createServer(publicDir, mockDataPath, {
       provider,
       redisUrl,
       keyPrefix,
       ...(options.redisCluster ? { redisCluster: true } : {}),
       ...(redisDiskMirror !== undefined ? { redisDiskMirror } : {}),
+      ...(options.demo ? { demoMode: true } : {}),
+      ...(options.corsOrigins ? { corsOrigins: String(options.corsOrigins) } : {}),
+      ...(typeof clientLaneTtlSec === 'number' && Number.isFinite(clientLaneTtlSec)
+        ? { clientLaneTtlSec }
+        : {}),
+      ...(typeof rateLimitRpm === 'number' && Number.isFinite(rateLimitRpm)
+        ? { rateLimitRpm }
+        : {}),
     });
 
     const app =

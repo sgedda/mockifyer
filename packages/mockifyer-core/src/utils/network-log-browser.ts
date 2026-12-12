@@ -27,7 +27,8 @@ export interface EmitMockifyerNetworkEventParams {
 }
 
 /**
- * Resolve dashboard URL from config (browser-safe, no process.env dynamic lookups).
+ * Resolve dashboard URL from config. In Expo web / Vite, also accepts
+ * `EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL` / `MOCKIFYER_DASHBOARD_URL` when the bundler inlined them.
  */
 function resolveNetworkLogDashboardUrl(
   config: Pick<MockifyerConfig, 'networkLog' | 'proxy'>
@@ -37,6 +38,19 @@ function resolveNetworkLogDashboardUrl(
   if (fromConfig) return fromConfig;
   const fromProxy = config.proxy?.baseUrl?.trim();
   if (fromProxy) return fromProxy;
+  try {
+    if (typeof process !== 'undefined' && process.env) {
+      const fromEnv = (
+        process.env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL ||
+        process.env.EXPO_PUBLIC_MOCKIFYER_PROXY_URL ||
+        process.env.MOCKIFYER_DASHBOARD_URL ||
+        ''
+      ).trim();
+      if (fromEnv) return fromEnv;
+    }
+  } catch {
+    // ignore
+  }
   return undefined;
 }
 

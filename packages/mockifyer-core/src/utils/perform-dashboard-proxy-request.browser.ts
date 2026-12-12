@@ -4,12 +4,17 @@
  */
 
 import type { HTTPRequestConfig, HTTPResponse, MockifyerProxyRecordingMeta } from '../types/http-client';
+import { MOCKIFYER_CLIENT_ID_HEADER, MOCKIFYER_DEVICE_ID_HEADER } from './activation-mode';
 import { buildDashboardProxyEnvelope } from './dashboard-proxy-envelope';
 import { joinProxyDashboardApiUrl } from './join-proxy-dashboard-api-url';
 import { mapProxyPayloadSourceToNetworkSource } from './inline-trace';
 import { resolveMockifyerTraceFromProxyPayload } from './mockifyer-trace';
 import type { MockData } from '../types';
 import type { ProxySerializedBody } from './proxy-request-body-types';
+
+/** Keep header names inline — do not import request-correlation (Node-only graph). */
+const MOCKIFYER_REQUEST_ID_HEADER = 'x-mockifyer-request-id';
+const MOCKIFYER_PARENT_REQUEST_ID_HEADER = 'x-mockifyer-parent-request-id';
 
 const MOCKIFYER_ORIGINAL_FETCH_KEY = '__mockifyer_original_fetch';
 
@@ -155,6 +160,10 @@ export async function performDashboardProxyRequest(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...(lane ? { [MOCKIFYER_CLIENT_ID_HEADER]: lane } : {}),
+        ...(deviceId ? { [MOCKIFYER_DEVICE_ID_HEADER]: deviceId } : {}),
+        ...(requestId ? { [MOCKIFYER_REQUEST_ID_HEADER]: requestId } : {}),
+        ...(parentRequestId ? { [MOCKIFYER_PARENT_REQUEST_ID_HEADER]: parentRequestId } : {}),
       },
       body: JSON.stringify(envelope),
     });

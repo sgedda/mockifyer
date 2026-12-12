@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,7 +18,7 @@ import {
   type OverrideGroupSummary,
 } from '@/lib/api'
 import { datetimeLocalValueToIso, isoToDatetimeLocalValue } from '@/lib/datetime-local'
-import { CLIENT_LANES_SECTION_ID } from '@/lib/dashboard-urls'
+import { CLIENT_LANES_SECTION_ID, DASHBOARD_Q } from '@/lib/dashboard-urls'
 import { Calendar, Trash2 } from 'lucide-react'
 
 function LaneCurrentDateField({
@@ -116,6 +116,8 @@ function LaneCurrentDateField({
 
 export default function ClientLanes({ availableScenarios }: { availableScenarios: string[] }) {
   const location = useLocation()
+  const [searchParams] = useSearchParams()
+  const scopedClientId = (searchParams.get(DASHBOARD_Q.clientId) ?? '').trim()
   const { toast } = useToast()
   const [loading, setLoading] = useState(true)
   const [enabled, setEnabled] = useState(true)
@@ -131,6 +133,12 @@ export default function ClientLanes({ availableScenarios }: { availableScenarios
     Record<string, OverrideGroupSummary[]>
   >({})
   const [newOverrideGroupId, setNewOverrideGroupId] = useState('')
+
+  useEffect(() => {
+    if (scopedClientId) {
+      setNewLaneId(scopedClientId)
+    }
+  }, [scopedClientId])
 
   const addLaneSuggestions = useMemo(() => {
     const existing = new Set(lanes.map((l) => l.clientId))
@@ -325,11 +333,14 @@ export default function ClientLanes({ availableScenarios }: { availableScenarios
   }
 
   useEffect(() => {
-    if (location.hash !== `#${CLIENT_LANES_SECTION_ID}`) return
+    if (location.hash !== `#${CLIENT_LANES_SECTION_ID}` && !scopedClientId) return
     let cancelled = false
     const scroll = () => {
       if (cancelled) return
-      document.getElementById(CLIENT_LANES_SECTION_ID)?.scrollIntoView({
+      const target =
+        (scopedClientId && document.getElementById(`client-lane-${scopedClientId}`)) ||
+        document.getElementById(CLIENT_LANES_SECTION_ID)
+      target?.scrollIntoView({
         behavior: 'smooth',
         block: 'start',
       })
@@ -341,7 +352,7 @@ export default function ClientLanes({ availableScenarios }: { availableScenarios
       window.cancelAnimationFrame(frame)
       window.clearTimeout(retry)
     }
-  }, [location.hash, location.pathname, loading])
+  }, [location.hash, location.pathname, loading, scopedClientId])
 
   return (
     <Card id={CLIENT_LANES_SECTION_ID} className="scroll-mt-4">
@@ -398,10 +409,24 @@ export default function ClientLanes({ availableScenarios }: { availableScenarios
         ) : (
           <div className="space-y-3">
             {lanes.map((lane) => (
-              <div key={lane.clientId} className="rounded-md border border-border p-3 space-y-2">
+              <div
+                key={lane.clientId}
+                id={`client-lane-${lane.clientId}`}
+                data-scoped={scopedClientId === lane.clientId ? 'true' : undefined}
+                className={`rounded-md border p-3 space-y-2 ${
+                  scopedClientId === lane.clientId
+                    ? 'border-sky-500/60 bg-sky-500/5 ring-1 ring-sky-500/30'
+                    : 'border-border'
+                }`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="font-mono text-sm break-all">{lane.clientId}</div>
+                    {scopedClientId === lane.clientId ? (
+                      <span className="rounded-full border border-sky-500/40 bg-sky-500/10 px-1.5 py-0 text-[10px] font-medium text-sky-800 dark:text-sky-100">
+                        URL scope
+                      </span>
+                    ) : null}
                     {typeof lane.devices?.count === 'number' ? (
                       <div className="text-xs text-muted-foreground">
                         {lane.devices.count} device{lane.devices.count === 1 ? '' : 's'} seen

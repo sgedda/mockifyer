@@ -3,6 +3,7 @@ import fs from 'fs';
 import { getDashboardContext, resolveRedisDiskMirrorOptions } from '../utils/dashboard-context';
 import { createDashboardMockStore } from '../utils/create-dashboard-mock-store';
 import { isCentralizedDashboardProvider } from '../utils/dashboard-provider';
+import { resolveDashboardDemoOptions } from '../utils/demo-mode';
 
 const router = express.Router();
 
@@ -58,6 +59,8 @@ router.get('/', async (req: Request, res: Response) => {
   const redisDiskMirror =
     isCentralizedDashboardProvider(provider) ? resolveRedisDiskMirrorOptions(config) : null;
 
+  const demo = resolveDashboardDemoOptions(config);
+
   return res.json({
     status: 'ok',
     provider,
@@ -70,6 +73,10 @@ router.get('/', async (req: Request, res: Response) => {
     sqliteError,
     centralStoreOk,
     ...(redisDiskMirror ? { redisDiskMirror } : {}),
+    demoMode: demo.demoMode,
+    clientLaneTtlSec: demo.clientLaneTtlSec,
+    rateLimitRpm: demo.rateLimitRpm,
+    corsOrigins: demo.corsOrigins,
     timestamp: new Date().toISOString(),
   });
 });

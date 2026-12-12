@@ -1590,7 +1590,16 @@ export class RedisMockStore {
     return typeof v === 'string' && v.trim() ? v.trim() : null;
   }
 
-  async setLaneScenario(clientId: string, scenario: string | null): Promise<void> {
+  /**
+   * Set or clear the scenario for a client lane.
+   * @param ttlSec When &gt; 0, the lane scenario key expires after this many seconds
+   *   (visitor isolation for hosted demos). Omit / 0 for a durable assignment.
+   */
+  async setLaneScenario(
+    clientId: string,
+    scenario: string | null,
+    options?: { ttlSec?: number }
+  ): Promise<void> {
     const id = clientId.trim();
     if (!id) throw new Error('clientId is required');
     const key = `${this.keyPrefix}:client_scenario:${id}`;
@@ -1601,9 +1610,30 @@ export class RedisMockStore {
       return;
     }
     assertNotReservedScenarioName(scenario, { allowScratch: true });
-    await this.kv.set(key, scenario);
+    const ttlSec =
+      typeof options?.ttlSec === 'number' && options.ttlSec > 0
+        ? Math.floor(options.ttlSec)
+        : 0;
+    if (ttlSec > 0) {
+      await this.kv.set(key, scenario, 'EX', ttlSec);
+    } else {
+      await this.kv.set(key, scenario);
+    }
     await this.kv.sadd(this.clientLaneIdsSetKey, id);
     await this.kv.sadd(this.scenarioRegistrySetKey, scenario.trim()).catch(() => undefined);
+  }
+
+  /**
+   * Refresh TTL on an existing lane scenario key (e.g. on each `/api/proxy` touch in demo mode).
+   * No-op when the lane has no scenario or `ttlSec` is not positive.
+   */
+  async touchLaneScenarioTtl(clientId: string, ttlSec: number): Promise<void> {
+    const id = clientId.trim();
+    if (!id || !(ttlSec > 0)) return;
+    const key = `${this.keyPrefix}:client_scenario:${id}`;
+    const current = await this.kv.get(key);
+    if (typeof current !== 'string' || !current.trim()) return;
+    await this.kv.set(key, current.trim(), 'EX', Math.floor(ttlSec));
   }
 
   async getLaneOverrideGroup(clientId: string): Promise<string | null> {
