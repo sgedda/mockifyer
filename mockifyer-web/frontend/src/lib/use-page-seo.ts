@@ -9,7 +9,6 @@ import {
 } from './mock-data-generator/seo-content'
 import {
   DEFAULT_DESCRIPTION,
-  DEFAULT_KEYWORDS,
   DEFAULT_TITLE,
   GOOGLE_SITE_VERIFICATION_META,
   HERO_TAGLINE,
@@ -92,12 +91,17 @@ export function usePageSeo(config: PageSeoConfig | undefined): void {
     document.title = title
 
     upsertMeta('description', description)
-    upsertMeta('keywords', DEFAULT_KEYWORDS)
     upsertMeta('author', 'Sebastian Gedda')
     upsertMeta('robots', robots)
+    // Remove legacy keywords meta if a previous build or crawler cache left one.
+    document.head.querySelector('meta[name="keywords"]')?.remove()
     upsertMeta('google-site-verification', GOOGLE_SITE_VERIFICATION_META)
 
-    upsertLink('canonical', canonicalUrl)
+    if (config.noIndex) {
+      document.head.querySelector('link[rel="canonical"]')?.remove()
+    } else {
+      upsertLink('canonical', canonicalUrl)
+    }
 
     upsertMeta('og:site_name', SITE_NAME, 'property')
     upsertMeta('og:type', 'website', 'property')

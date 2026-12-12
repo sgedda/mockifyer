@@ -42,8 +42,8 @@ function pathExists(relativePath: string): boolean {
 function hasCompletePrerender(): boolean {
   return (
     pathExists('index.html') &&
-    pathExists('guides.html') &&
-    pathExists('guides/mock-drift.html') &&
+    (pathExists('guides/index.html') || pathExists('guides.html')) &&
+    (pathExists('guides/mock-drift/index.html') || pathExists('guides/mock-drift.html')) &&
     pathExists('404.html') &&
     pathExists('seo-manifest.json')
   );
@@ -190,7 +190,7 @@ function ensureMinimalPublicAssets(): void {
     } else if (routePath === '/404') {
       fs.writeFileSync(path.join(PUBLIC_DIR, '404.html'), html, 'utf-8');
     } else {
-      const relative = `${routePath.replace(/^\//, '')}.html`;
+      const relative = path.join(routePath.replace(/^\//, ''), 'index.html');
       fs.mkdirSync(path.dirname(path.join(PUBLIC_DIR, relative)), { recursive: true });
       fs.writeFileSync(path.join(PUBLIC_DIR, relative), html, 'utf-8');
     }
@@ -211,15 +211,25 @@ function ensureMinimalPublicAssets(): void {
   fs.writeFileSync(path.join(PUBLIC_DIR, 'assets/.keep'), '', 'utf-8');
 }
 
+function extractRootHtml(html: string): string {
+  // Browser prerender often moves module scripts into <head>; bound on </body>.
+  const rootMatch =
+    html.match(/<div id="root"[^>]*>([\s\S]*)<\/div>\s*<\/body>/i) ??
+    html.match(/<div id="root"[^>]*>([\s\S]*?)<\/div>/i);
+  return rootMatch?.[1] ?? '';
+}
+
 function countWords(html: string): number {
-  const rootMatch = html.match(/<div id="root">([\s\S]*?)<\/div>/i);
-  const text = (rootMatch?.[1] ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const text = extractRootHtml(html)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return text ? text.split(' ').filter(Boolean).length : 0;
 }
 
 function countInternalLinks(html: string): number {
-  const rootMatch = html.match(/<div id="root">([\s\S]*?)<\/div>/i);
-  return ((rootMatch?.[1] ?? '').match(/<a\s+[^>]*href="\//gi) ?? []).length;
+  return (extractRootHtml(html).match(/<a\s+[^>]*href="\//gi) ?? []).length;
 }
 
 describe('Prerendered SEO HTML', () => {
@@ -272,7 +282,8 @@ describe('Prerendered SEO HTML', () => {
     const indexResponse = await request(app).get('/guides').redirects(0);
     expect(indexResponse.status).toBe(200);
     expect(indexResponse.text).toMatch(/<h1[^>]*>[\s\S]*Guides/i);
-    expect(indexResponse.text).toMatch(/<a href="\/guides\//);
+    // React may put class before href: <a class="..." href="/guides/...">
+    expect(indexResponse.text).toMatch(/href="\/guides\//);
 
     const trailing = await request(app).get('/guides/').redirects(0);
     expect(trailing.status).toBe(301);
@@ -325,6 +336,19 @@ describe('Prerendered SEO HTML', () => {
     expect(response.text).not.toContain('/getting-started.md');
     expect(response.text).not.toContain('/overview.md');
     expect(response.text).not.toContain('/config-reference.md');
+  });
+
+  it('date-config (settings) is noindex and omitted from sitemap when prerendered', async () => {
+    if (!pathExists('date-config/index.html') && !pathExists('date-config.html')) {
+      return;
+    }
+    const page = await request(app).get('/date-config');
+    expect(page.status).toBe(200);
+    expect(page.text).toMatch(/name="robots"\s+content="[^"]*noindex/i);
+    expect(page.text).not.toMatch(/name="keywords"/i);
+
+    const sitemap = await request(app).get('/sitemap.xml');
+    expect(sitemap.text).not.toContain(`${SITE_URL}/date-config`);
   });
 
   it('titles that already include Mockifyer do not get a redundant suffix', async () => {

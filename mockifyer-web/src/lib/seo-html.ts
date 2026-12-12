@@ -7,6 +7,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { resolveHtmlFileForRoute } from './prerender-paths';
 
 export interface SeoRouteConfig {
   title: string;
@@ -127,7 +128,8 @@ export function injectSeoHtml(
       ? `${siteUrl}${HOMEPAGE_CANONICAL_SUFFIX}`
       : `${siteUrl}${routePath}`;
 
-  let html = baseHtml.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`);
+  let html = baseHtml.replace(/<meta\s+name="keywords"[^>]*>\s*/gi, '');
+  html = html.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`);
 
   html = html.replace(
     /<meta name="description"[\s\S]*?content=".*?"[\s\S]*?\/>/,
@@ -190,12 +192,7 @@ export function injectSeoHtml(
 }
 
 export function resolvePrerenderedHtmlPath(routePath: string): string | null {
-  if (routePath === '/') {
-    const indexPath = path.join(PUBLIC_DIR, 'index.html');
-    return fs.existsSync(indexPath) ? indexPath : null;
-  }
-  const htmlPath = path.join(PUBLIC_DIR, `${routePath.replace(/^\//, '')}.html`);
-  return fs.existsSync(htmlPath) ? htmlPath : null;
+  return resolveHtmlFileForRoute(PUBLIC_DIR, routePath);
 }
 
 /**

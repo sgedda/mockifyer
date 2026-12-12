@@ -21,7 +21,9 @@ if (hasLocalGenerator) {
 }
 
 // https://vitejs.dev/config/
+// VITE_BASE supports GitHub Pages project sites (e.g. /mockifyer/). Railway uses `/`.
 export default defineConfig({
+  base: process.env.VITE_BASE || '/',
   plugins: [react()],
   resolve: {
     alias,

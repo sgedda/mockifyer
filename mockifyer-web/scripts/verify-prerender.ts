@@ -9,30 +9,31 @@ import fs from 'fs';
 import path from 'path';
 import { PAGE_SEO, SITE_URL, formatPageTitle } from '../frontend/src/lib/seo-config';
 import { CONTENT_ROUTES_WITH_FULL_BODY } from '../frontend/src/lib/prerender-content';
+import {
+  relativeHtmlPathForRoute,
+  resolveHtmlFileForRoute,
+  readPrerenderMode,
+} from './lib/prerender-paths';
 
 const HOMEPAGE_CANONICAL = `${SITE_URL}/`;
 const MAX_TITLE_LENGTH = 60;
 const MAX_DESCRIPTION_LENGTH = 155;
 const MIN_CONTENT_WORDS = 80;
 const MIN_INTERNAL_LINKS = 3;
+/** Browser prerender includes nav/footer; require richer bodies on all indexable SPA routes. */
+const MIN_BROWSER_WORDS = 120;
 
 interface CheckFailure {
   route: string;
   reason: string;
 }
 
-function htmlPathForRoute(publicDir: string, routePath: string): string {
-  if (routePath === '/') {
-    return path.join(publicDir, 'index.html');
-  }
-  return path.join(publicDir, `${routePath.replace(/^\//, '')}.html`);
-}
-
 function extractRootHtml(html: string): string {
+  // Playwright often moves module scripts into <head>, so prefer </body> as the boundary.
   const rootMatch =
-    html.match(/<div id="root">([\s\S]*)<\/div>\s*<\/body>/i) ??
-    html.match(/<div id="root">([\s\S]*)<\/div>\s*<script/i);
-  return rootMatch?.[1] ?? '';
+    html.match(/<div id="root"([^>]*)>([\s\S]*)<\/div>\s*<\/body>/i) ??
+    html.match(/<div id="root"([^>]*)>([\s\S]*)<\/div>\s*<script/i);
+  return rootMatch?.[2] ?? '';
 }
 
 function decodeBasicEntities(value: string): string {
@@ -63,6 +64,7 @@ function verify(): void {
   const publicDir = path.join(__dirname, '../public');
   const failures: CheckFailure[] = [];
   const titles = new Map<string, string>();
+  const prerenderMode = readPrerenderMode(publicDir);
 
   if (!fs.existsSync(path.join(publicDir, 'index.html'))) {
     console.error('❌ public/index.html missing — run frontend build + prerender first');
@@ -87,8 +89,10 @@ function verify(): void {
     }
   }
 
-  if (!fs.existsSync(path.join(publicDir, 'guides.html'))) {
-    failures.push({ route: '/guides', reason: 'guides.html missing (hub page)' });
+  const guidesIndex = path.join(publicDir, 'guides', 'index.html');
+  const guidesLegacy = path.join(publicDir, 'guides.html');
+  if (!fs.existsSync(guidesIndex) && !fs.existsSync(guidesLegacy)) {
+    failures.push({ route: '/guides', reason: 'guides/index.html missing (hub page)' });
   }
 
   const sitemapPath = path.join(publicDir, 'sitemap.xml');
@@ -96,6 +100,12 @@ function verify(): void {
     const sitemap = fs.readFileSync(sitemapPath, 'utf-8');
     if (!sitemap.includes(`${SITE_URL}/guides<`) && !sitemap.includes(`${SITE_URL}/guides</loc>`)) {
       failures.push({ route: '/guides', reason: 'sitemap.xml missing /guides' });
+    }
+    if (sitemap.includes(`${SITE_URL}/date-config`)) {
+      failures.push({
+        route: '/date-config',
+        reason: 'noindex settings route must not appear in sitemap.xml',
+      });
     }
     for (const mdRoute of ['/getting-started.md', '/overview.md', '/config-reference.md']) {
       if (sitemap.includes(mdRoute)) {
@@ -158,9 +168,12 @@ function verify(): void {
       continue;
     }
 
-    const filePath = htmlPathForRoute(publicDir, routePath);
-    if (!fs.existsSync(filePath)) {
-      failures.push({ route: routePath, reason: `missing file ${path.relative(publicDir, filePath)}` });
+    const filePath = resolveHtmlFileForRoute(publicDir, routePath);
+    if (!filePath) {
+      failures.push({
+        route: routePath,
+        reason: `missing file ${relativeHtmlPathForRoute(routePath)}`,
+      });
       continue;
     }
 
@@ -168,10 +181,15 @@ function verify(): void {
     const titleMatch = html.match(/<title>(.*?)<\/title>/i);
     const descriptionMatch = html.match(/<meta name="description"[^>]*content="([^"]*)"/i);
     const canonicalMatch = html.match(/<link rel="canonical" href="([^"]+)"/i);
+    const robotsMatch = html.match(/<meta name="robots"[^>]*content="([^"]*)"/i);
     const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
     const expectedCanonical =
       routePath === '/' ? HOMEPAGE_CANONICAL : `${SITE_URL}${routePath}`;
     const expectedTitle = formatPageTitle(seo.title);
+
+    if (/name="keywords"/i.test(html)) {
+      failures.push({ route: routePath, reason: 'generic meta keywords must be removed' });
+    }
 
     if (!titleMatch?.[1]?.trim()) {
       failures.push({ route: routePath, reason: 'missing <title>' });
@@ -208,7 +226,11 @@ function verify(): void {
       });
     }
 
-    if (!canonicalMatch?.[1]) {
+    if (seo.noIndex) {
+      if (!robotsMatch?.[1]?.includes('noindex')) {
+        failures.push({ route: routePath, reason: 'expected robots noindex' });
+      }
+    } else if (!canonicalMatch?.[1]) {
       failures.push({ route: routePath, reason: 'missing canonical' });
     } else if (canonicalMatch[1] !== expectedCanonical) {
       failures.push({
@@ -230,13 +252,19 @@ function verify(): void {
       failures.push({ route: routePath, reason: 'empty #root (SPA shell only)' });
     }
 
-    if (CONTENT_ROUTES_WITH_FULL_BODY.has(routePath)) {
+    const requireFullBody =
+      CONTENT_ROUTES_WITH_FULL_BODY.has(routePath) ||
+      (prerenderMode === 'browser' && !seo.noIndex && routePath !== '/contact');
+
+    if (requireFullBody) {
       const wordCount = countWordsInRoot(html);
       const linkCount = countInternalLinksInRoot(html);
-      if (wordCount < MIN_CONTENT_WORDS) {
+      const minWords =
+        prerenderMode === 'browser' ? MIN_BROWSER_WORDS : MIN_CONTENT_WORDS;
+      if (wordCount < minWords) {
         failures.push({
           route: routePath,
-          reason: `content body has ${wordCount} words, expected >= ${MIN_CONTENT_WORDS}`,
+          reason: `content body has ${wordCount} words, expected >= ${minWords}`,
         });
       }
       if (linkCount < MIN_INTERNAL_LINKS) {
@@ -267,7 +295,8 @@ function verify(): void {
   }
 
   console.log(
-    `✅ Prerender verification passed for ${Object.keys(PAGE_SEO).length} sitemap HTML routes + 404.html`
+    `✅ Prerender verification passed for ${Object.keys(PAGE_SEO).length} sitemap HTML routes + 404.html` +
+      (prerenderMode ? ` (mode=${prerenderMode})` : '')
   );
 }
 
