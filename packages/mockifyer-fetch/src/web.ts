@@ -107,12 +107,43 @@ export interface SetupMockifyerForWebOptions {
    * When both are set, the top-level value wins.
    */
   clientId?: string;
+  /**
+   * Virtual API origin used to resolve relative `fetch` URLs (e.g. `/api/weather`) before
+   * mock matching and dashboard proxying. Maps to {@link MockifyerConfig.baseUrl}.
+   * Unset = leave relative URLs as-is (same as today; browser page origin is not rewritten).
+   * Alias: `relativeUrlBase`.
+   *
+   * With `proxyBaseUrl` / `proxy.baseUrl`, the browser still only POSTs to the dashboard
+   * `/api/proxy` — it does not send the request to this virtual origin directly.
+   */
+  baseUrl?: string;
+  /**
+   * Alias for {@link SetupMockifyerForWebOptions.baseUrl} — relative URL origin for web demos
+   * hosted on a different domain than the fixtures were recorded against.
+   */
+  relativeUrlBase?: string;
   /** Extra Mockifyer config merged last (except provider / scenario wiring). Top-level options take precedence over config. */
   config?: Partial<MockifyerConfig>;
 }
 
 function isScenarioMap(value: WebMockFixtures): value is Record<string, MockData[]> {
   return !Array.isArray(value);
+}
+
+/**
+ * Resolve optional relative-URL origin for web setup.
+ * Precedence: top-level `baseUrl` → `relativeUrlBase` → `config.baseUrl`.
+ */
+function resolveWebRelativeUrlBase(
+  options: Pick<SetupMockifyerForWebOptions, 'baseUrl' | 'relativeUrlBase' | 'config'>
+): string | undefined {
+  const candidates = [options.baseUrl, options.relativeUrlBase, options.config?.baseUrl];
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+  return undefined;
 }
 
 function normalizeLoadedJson(data: unknown): WebMockFixtures {
@@ -351,6 +382,8 @@ export async function setupMockifyerForWeb(
     config: userConfig = {},
   } = options;
 
+  const resolvedRelativeUrlBase = resolveWebRelativeUrlBase(options);
+
   const resolvedMode = resolveMockifyerRuntimeMode({
     configMode: (runtimeMode ?? mode ?? userConfig.runtimeMode) as MockifyerRuntimeMode | undefined,
   });
@@ -457,6 +490,7 @@ export async function setupMockifyerForWeb(
       ? { ...(userConfig.networkLog ?? {}), ...options.networkLog }
       : userConfig.networkLog,
     clientId: resolvedClientId ?? clientIdSeed.clientId,
+    ...(resolvedRelativeUrlBase ? { baseUrl: resolvedRelativeUrlBase } : {}),
   };
 
   const config: MockifyerConfig = {

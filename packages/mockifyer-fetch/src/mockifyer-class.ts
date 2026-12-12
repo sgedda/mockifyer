@@ -1021,7 +1021,8 @@ export class MockifyerClass {
         return config;
       }
 
-      // Resolve relative URLs against config.baseUrl (native has no window.location origin).
+      // Resolve relative URLs against config.baseUrl (native has no page origin; web demos
+      // may pin a virtual API origin that differs from window.location.origin).
       if (this.config.baseUrl && typeof config.url === 'string' && config.url.trim()) {
         const absolute = resolveOutboundUrl(config.url, this.config.baseUrl);
         if (absolute) {
