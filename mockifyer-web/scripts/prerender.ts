@@ -1,108 +1,65 @@
-import { launch } from 'puppeteer';
+#!/usr/bin/env tsx
+/**
+ * Prerender orchestrator for mockifyer-web.
+ *
+ * 1. Prefer Playwright full React capture when Chromium is available
+ *    (local builds, GitHub Actions → spa-railway-upload.tar.gz).
+ * 2. Fall back to string-injection static HTML when no browser
+ *    (Railway Metal cold builds without the CI tarball).
+ *
+ * Set PRERENDER_MODE=browser|static|auto (default auto).
+ * Set PRERENDER_SKIP_IF_BROWSER=1 to keep an existing browser prerender
+ * (used on Railway after extracting the CI tarball).
+ */
+
 import fs from 'fs';
 import path from 'path';
+import { readPrerenderMode } from './lib/prerender-paths';
 
-const ROUTES = [
-  '/',
-  '/getting-started',
-  '/date-config',
-  '/config-reference',
-  '/contact',
-  '/e2e-tutorial',
-  '/features',
-  '/faq',
-  '/packages',
-  '/dashboard',
-  '/comparisons',
-  '/guides/mock-at-the-network-edge',
-  '/guides/reproduce-tester-bugs',
-  '/guides/stable-react-native-e2e',
-  '/guides/mock-drift',
-  '/guides/react-native-without-msw',
-  '/guides/how-to-mock-api-calls-in-react-native',
-  '/guides/browser-record-replay',
-  '/guides/mockifyer-atlas',
-  '/guides/streaming',
-];
+const PUBLIC_DIR = path.join(__dirname, '../public');
 
-async function prerender() {
-  const publicDir = path.join(__dirname, '../public');
-  
-  // Use the built static files - serve them via http-server or similar
-  // For now, we'll prerender from the Vite preview server
-  // In production build: npm run build:frontend creates the public/ dir
-  const baseUrl = process.env.PRERENDER_URL || 'http://localhost:4173';
+async function main(): Promise<void> {
+  const mode = (process.env.PRERENDER_MODE || 'auto').toLowerCase();
+  const existingMode = readPrerenderMode(PUBLIC_DIR);
 
-  console.log('Starting prerender...');
-  console.log(`Public directory: ${publicDir}`);
-  console.log(`Base URL: ${baseUrl}`);
-  console.log('Note: Make sure the preview server is running (npm run preview:frontend)');
+  if (
+    process.env.PRERENDER_SKIP_IF_BROWSER === '1' &&
+    existingMode === 'browser' &&
+    fs.existsSync(path.join(PUBLIC_DIR, 'seo-manifest.json'))
+  ) {
+    console.log('⏭ Keeping existing browser prerender (PRERENDER_SKIP_IF_BROWSER=1)');
+    return;
+  }
 
-  const browser = await launch({
-    headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox'],
-  });
+  if (mode === 'static') {
+    const { prerender } = await import('./prerender-static');
+    await prerender();
+    return;
+  }
 
+  if (mode === 'browser') {
+    const { prerenderWithBrowser } = await import('./prerender-browser');
+    await prerenderWithBrowser();
+    return;
+  }
+
+  // auto: try browser, fall back to static
   try {
-    for (const route of ROUTES) {
-      console.log(`Prerendering ${route}...`);
-      
-      const page = await browser.newPage();
-      
-      // Set a reasonable viewport
-      await page.setViewport({ width: 1280, height: 720 });
-      
-      // Navigate and wait for network to be idle
-      await page.goto(`${baseUrl}${route}`, {
-        waitUntil: 'networkidle0',
-        timeout: 30000,
-      });
-
-      // Wait a bit more for React to fully render and SEO updates to apply
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      // Get the fully rendered HTML
-      const html = await page.content();
-
-      // Determine output path
-      let outputPath: string;
-      if (route === '/') {
-        outputPath = path.join(publicDir, 'index.html');
-      } else {
-        // Create nested directories if needed
-        const routePath = route.substring(1); // Remove leading slash
-        const routeDir = path.dirname(routePath);
-        
-        if (routeDir && routeDir !== '.') {
-          const fullDir = path.join(publicDir, routeDir);
-          fs.mkdirSync(fullDir, { recursive: true });
-        }
-        
-        outputPath = path.join(publicDir, `${routePath}.html`);
-      }
-
-      // Write the HTML file
-      fs.writeFileSync(outputPath, html, 'utf-8');
-      console.log(`  ✓ Saved to ${outputPath}`);
-
-      await page.close();
-    }
-
-    console.log('\n✓ Prerendering complete!');
+    const { prerenderWithBrowser } = await import('./prerender-browser');
+    await prerenderWithBrowser();
   } catch (error) {
-    console.error('Error during prerendering:', error);
-    throw error;
-  } finally {
-    await browser.close();
+    console.warn('⚠️ Browser prerender unavailable, falling back to static HTML injection');
+    console.warn(error instanceof Error ? error.message : error);
+    const { prerender } = await import('./prerender-static');
+    await prerender();
   }
 }
 
-// Run if called directly
 if (require.main === module) {
-  prerender().catch((error) => {
-    console.error('Prerender failed:', error);
+  main().catch((error) => {
+    console.error('❌ Prerender failed:', error);
     process.exit(1);
   });
 }
 
-export { prerender };
+export { main as prerender };

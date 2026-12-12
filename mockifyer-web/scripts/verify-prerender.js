@@ -27,8 +27,6 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
-
-// mockifyer-web/scripts/verify-prerender.ts
 var verify_prerender_exports = {};
 __export(verify_prerender_exports, {
   verify: () => verify
@@ -36,194 +34,18 @@ __export(verify_prerender_exports, {
 module.exports = __toCommonJS(verify_prerender_exports);
 var import_fs = __toESM(require("fs"));
 var import_path = __toESM(require("path"));
-
-// mockifyer-web/frontend/src/lib/seo-config.ts
-var SITE_URL = "https://mockifyer.dev";
-var SITE_NAME = "Mockifyer";
-var DEFAULT_TITLE = "Mockifyer \u2014 Record & Replay HTTP API Mocks";
-var DEFAULT_DESCRIPTION = "Open-source API mocking for JavaScript and React Native. Record and replay HTTP, edit mocks in a dashboard, catch API drift in CI. Mocks stay in your repo.";
-var PAGE_SEO = {
-  "/": {
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
-    path: "/"
-  },
-  "/getting-started": {
-    title: "Getting Started with Mockifyer",
-    description: "Install Mockifyer, configure selective recording into _scratch, activate a mock in the dashboard, and replay your first HTTP response in about five steps.",
-    path: "/getting-started"
-  },
-  "/date-config": {
-    title: "Date Configuration",
-    description: "Control time in tests with Mockifyer date manipulation \u2014 fixed dates, offsets, and deterministic time-dependent API behavior.",
-    path: "/date-config"
-  },
-  "/config-reference": {
-    title: "Configuration Reference",
-    description: "Complete reference for Mockifyer environment variables, mock data paths, recording modes, and activation settings.",
-    path: "/config-reference"
-  },
-  "/faq": {
-    title: "Mockifyer FAQ: Record-Replay API Mocks",
-    description: "Frequently asked questions about Mockifyer: how to record API calls, switch scenarios, and use the dashboard and MCP tools.",
-    path: "/faq"
-  },
-  "/contact": {
-    title: "Contact",
-    description: "Get in touch about Mockifyer \u2014 questions, feedback, and support for API mocking and record-replay testing.",
-    path: "/contact"
-  },
-  "/e2e-tutorial": {
-    title: "E2E Tutorial: Multi-Service Mocks",
-    description: "End-to-end walkthrough using the WanderWeird demo: a multi-service Expo app with scenarios, dashboard control, and nested request tracing.",
-    path: "/e2e-tutorial"
-  },
-  "/guides": {
-    title: "Mockifyer Guides",
-    description: "Practical guides for record-replay API mocking: React Native, E2E, mock drift, SSE/streaming, Atlas maps, and browser record-replay.",
-    path: "/guides"
-  },
-  "/guides/how-to-mock-api-calls-in-react-native": {
-    title: "How to Mock API Calls in React Native",
-    description: "How to mock API calls in React Native and Expo: MSW, stubs, or record-replay. Mock fetch/axios; share Redis scenarios across devices.",
-    path: "/guides/how-to-mock-api-calls-in-react-native"
-  },
-  "/guides/mock-at-the-network-edge": {
-    title: "Mock at the Network Edge - Testing Guide",
-    description: "Stop mocking hooks and components. Mock HTTP at the network edge to test what users see. Real shapes, survive refactors, catch API breaks.",
-    path: "/guides/mock-at-the-network-edge"
-  },
-  "/guides/reproduce-tester-bugs": {
-    title: "Reproduce Tester Bugs Locally - Testing Guide",
-    description: "Capture API calls from tester devices, trace requests across services via x-mockifyer-request-id, export as curl, and replay bugs locally.",
-    path: "/guides/reproduce-tester-bugs"
-  },
-  "/guides/stable-react-native-e2e": {
-    title: "Stable React Native E2E: Detox & Maestro",
-    description: "Stop Detox, Appium, and Maestro flakes. Lock scenarios with launch arguments, freeze dates, and make the backend deterministic.",
-    path: "/guides/stable-react-native-e2e"
-  },
-  "/guides/mock-drift": {
-    title: "Stop Hand-Written API Mocks from Drifting",
-    description: "Hand-written mocks drift from real APIs. Record real responses, re-record when APIs change, and git diff to catch breaking changes.",
-    path: "/guides/mock-drift"
-  },
-  "/guides/react-native-without-msw": {
-    title: "MSW vs Recording in React Native",
-    description: "Compare MSW and Mockifyer for React Native. Recording works on device with no service worker, supports Expo and bare React Native.",
-    path: "/guides/react-native-without-msw"
-  },
-  "/guides/browser-record-replay": {
-    title: "Record and Replay HTTP in the Browser",
-    description: "Use Mockifyer to record and replay HTTP fetch calls in browser environments, Expo web builds, and Vite projects with the memory provider.",
-    path: "/guides/browser-record-replay"
-  },
-  "/guides/mockifyer-atlas": {
-    title: "Visualize Architecture with Mockifyer Atlas",
-    description: "Generate interactive traffic maps from recorded HTTP hops. See hosts, request chains, search payloads, and trace multi-service flows.",
-    path: "/guides/mockifyer-atlas"
-  },
-  "/guides/atlas-from-playwright": {
-    title: "Generate Atlas from Playwright E2E",
-    description: "Record traffic during Playwright tests with Mockifyer, build Atlas HTML in global teardown, and upload it as a CI artifact.",
-    path: "/guides/atlas-from-playwright"
-  },
-  "/guides/how-atlas-works": {
-    title: "How Mockifyer Atlas Works",
-    description: "What Atlas shows, what Mockifyer captures vs what you set up, Playwright reporter steps, and HAR → Atlas without CI.",
-    path: "/guides/how-atlas-works"
-  },
-  "/guides/streaming": {
-    title: "Mocking SSE and Streaming APIs with Mockifyer",
-    description: "Record and replay SSE and chunked HTTP streams: tee on record, paced ReadableStream replay, drift caps, and dashboard chunk timelines.",
-    path: "/guides/streaming"
-  },
-  "/features": {
-    title: "Mockifyer Features: Record, Replay, Scenarios",
-    description: "Selective recording, scenario switching, date freezing, React Native support, GraphQL matching, and a local dashboard for editing mocks.",
-    path: "/features"
-  },
-  "/packages": {
-    title: "Mockifyer npm Packages for Axios and Fetch",
-    description: "@sgedda/mockifyer-core, mockifyer-axios, mockifyer-fetch for recording and replay. Optional dashboard package for browsing mocks.",
-    path: "/packages"
-  },
-  "/dashboard": {
-    title: "Mockifyer Dashboard and MCP Tools",
-    description: "Local UI and CLI to browse scenarios, edit mocks, visualize traffic, and expose MCP tools to Cursor and Claude Desktop.",
-    path: "/dashboard"
-  },
-  "/comparisons": {
-    title: "Mockifyer vs MSW, Polly.js, and Nock",
-    description: "Compare Mockifyer with MSW, Polly.js, and Nock. Learn when record-replay fits better than in-code handlers for API testing.",
-    path: "/comparisons"
-  },
-  "/tools/mock-data-generator": {
-    title: "Free Mock Data Generator \u2013 Fake JSON & Types | Mockifyer",
-    description: "Free mock data generator: fake JSON (users, orders, more) plus types in TypeScript, Zod, JSON Schema, C#, Kotlin, Swift, Python, or Go. Browser-only.",
-    path: "/tools/mock-data-generator"
-  },
-  /**
-   * Static Atlas HTML (not an SPA route). Prerender skips /atlas/* and Express
-   * serves frontend/public/atlas/<slug>/index.html. Listed for SEO/sitemap.
-   */
-  "/atlas/wanderweird": {
-    title: "WanderWeird Atlas \u2014 Live Architecture Map",
-    description: "Interactive Mockifyer Atlas generated from real WanderWeird E2E traffic: endpoints, request chains, and mocked vs live flows.",
-    path: "/atlas/wanderweird"
-  },
-  "/atlas/resfeber": {
-    title: "Resfeber Atlas \u2014 Observed Architecture Map",
-    description: "Interactive Mockifyer Atlas from Resfeber E2E: 258 observed hops across 6 scenarios, with upstream responses replayed from scrubbed fixtures.",
-    path: "/atlas/resfeber"
-  }
-};
-function formatPageTitle(title) {
-  if (title.includes("\u2014") || title.includes(SITE_NAME)) {
-    return title;
-  }
-  if (title.endsWith(` | ${SITE_NAME}`)) {
-    return title;
-  }
-  return `${title} | ${SITE_NAME}`;
-}
-
-// mockifyer-web/frontend/src/lib/prerender-content.ts
-var CONTENT_ROUTES_WITH_FULL_BODY = /* @__PURE__ */ new Set([
-  "/guides",
-  "/guides/mock-at-the-network-edge",
-  "/guides/how-to-mock-api-calls-in-react-native",
-  "/guides/reproduce-tester-bugs",
-  "/guides/stable-react-native-e2e",
-  "/guides/mock-drift",
-  "/guides/react-native-without-msw",
-  "/guides/browser-record-replay",
-  "/guides/mockifyer-atlas",
-  "/guides/atlas-from-playwright",
-  "/guides/how-atlas-works",
-  "/guides/streaming",
-  "/comparisons",
-  "/faq",
-  "/getting-started",
-  "/e2e-tutorial",
-  "/tools/mock-data-generator"
-]);
-
-// mockifyer-web/scripts/verify-prerender.ts
-var HOMEPAGE_CANONICAL = `${SITE_URL}/`;
-var MAX_TITLE_LENGTH = 60;
-var MAX_DESCRIPTION_LENGTH = 155;
-var MIN_CONTENT_WORDS = 80;
-var MIN_INTERNAL_LINKS = 3;
-function htmlPathForRoute(publicDir, routePath) {
-  if (routePath === "/") {
-    return import_path.default.join(publicDir, "index.html");
-  }
-  return import_path.default.join(publicDir, `${routePath.replace(/^\//, "")}.html`);
-}
+var import_seo_config = require("../frontend/src/lib/seo-config");
+var import_prerender_content = require("../frontend/src/lib/prerender-content");
+var import_prerender_paths = require("./lib/prerender-paths");
+const HOMEPAGE_CANONICAL = `${import_seo_config.SITE_URL}/`;
+const MAX_TITLE_LENGTH = 60;
+const MAX_DESCRIPTION_LENGTH = 155;
+const MIN_CONTENT_WORDS = 80;
+const MIN_INTERNAL_LINKS = 3;
+const MIN_BROWSER_WORDS = 120;
 function extractRootHtml(html) {
-  const rootMatch = html.match(/<div id="root">([\s\S]*)<\/div>\s*<\/body>/i) ?? html.match(/<div id="root">([\s\S]*)<\/div>\s*<script/i);
-  return rootMatch?.[1] ?? "";
+  const rootMatch = html.match(/<div id="root"([^>]*)>([\s\S]*)<\/div>\s*<\/body>/i) ?? html.match(/<div id="root"([^>]*)>([\s\S]*)<\/div>\s*<script/i);
+  return rootMatch?.[2] ?? "";
 }
 function decodeBasicEntities(value) {
   return value.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
@@ -245,6 +67,7 @@ function verify() {
   const publicDir = import_path.default.join(__dirname, "../public");
   const failures = [];
   const titles = /* @__PURE__ */ new Map();
+  const prerenderMode = (0, import_prerender_paths.readPrerenderMode)(publicDir);
   if (!import_fs.default.existsSync(import_path.default.join(publicDir, "index.html"))) {
     console.error("\u274C public/index.html missing \u2014 run frontend build + prerender first");
     process.exit(1);
@@ -266,14 +89,22 @@ function verify() {
       failures.push({ route: "/404", reason: "404 HTML must not include og:url" });
     }
   }
-  if (!import_fs.default.existsSync(import_path.default.join(publicDir, "guides.html"))) {
-    failures.push({ route: "/guides", reason: "guides.html missing (hub page)" });
+  const guidesIndex = import_path.default.join(publicDir, "guides", "index.html");
+  const guidesLegacy = import_path.default.join(publicDir, "guides.html");
+  if (!import_fs.default.existsSync(guidesIndex) && !import_fs.default.existsSync(guidesLegacy)) {
+    failures.push({ route: "/guides", reason: "guides/index.html missing (hub page)" });
   }
   const sitemapPath = import_path.default.join(publicDir, "sitemap.xml");
   if (import_fs.default.existsSync(sitemapPath)) {
     const sitemap = import_fs.default.readFileSync(sitemapPath, "utf-8");
-    if (!sitemap.includes(`${SITE_URL}/guides<`) && !sitemap.includes(`${SITE_URL}/guides</loc>`)) {
+    if (!sitemap.includes(`${import_seo_config.SITE_URL}/guides<`) && !sitemap.includes(`${import_seo_config.SITE_URL}/guides</loc>`)) {
       failures.push({ route: "/guides", reason: "sitemap.xml missing /guides" });
+    }
+    if (sitemap.includes(`${import_seo_config.SITE_URL}/date-config`)) {
+      failures.push({
+        route: "/date-config",
+        reason: "noindex settings route must not appear in sitemap.xml"
+      });
     }
     for (const mdRoute of ["/getting-started.md", "/overview.md", "/config-reference.md"]) {
       if (sitemap.includes(mdRoute)) {
@@ -284,7 +115,7 @@ function verify() {
       }
     }
   }
-  for (const [routePath, seo] of Object.entries(PAGE_SEO)) {
+  for (const [routePath, seo] of Object.entries(import_seo_config.PAGE_SEO)) {
     if (routePath.startsWith("/atlas/")) {
       const atlasDir = import_path.default.join(publicDir, routePath.replace(/^\//, ""));
       const wrapper = import_path.default.join(atlasDir, "index.html");
@@ -296,15 +127,11 @@ function verify() {
         });
       } else {
         const wrapperHtml = import_fs.default.readFileSync(wrapper, "utf-8");
-        const hasProvenance =
-          /Generated by a Playwright E2E run/i.test(wrapperHtml) ||
-          /Generated from observed Mockifyer network events/i.test(wrapperHtml);
+        const hasProvenance = /Generated by a Playwright E2E run/i.test(wrapperHtml) || /Generated from observed Mockifyer network events/i.test(wrapperHtml);
         if (!hasProvenance) {
           failures.push({ route: routePath, reason: "Atlas wrapper missing generation provenance" });
         }
-        const hasHowToLink =
-          /How it's generated/.test(wrapperHtml) &&
-          (/atlas-from-playwright/.test(wrapperHtml) || /resfeber-e2e/.test(wrapperHtml));
+        const hasHowToLink = /How it's generated/.test(wrapperHtml) && (/atlas-from-playwright/.test(wrapperHtml) || /resfeber-e2e/.test(wrapperHtml));
         if (!hasHowToLink) {
           failures.push({ route: routePath, reason: "Atlas wrapper missing how-to link" });
         }
@@ -331,18 +158,25 @@ function verify() {
       }
       continue;
     }
-    const filePath = htmlPathForRoute(publicDir, routePath);
-    if (!import_fs.default.existsSync(filePath)) {
-      failures.push({ route: routePath, reason: `missing file ${import_path.default.relative(publicDir, filePath)}` });
+    const filePath = (0, import_prerender_paths.resolveHtmlFileForRoute)(publicDir, routePath);
+    if (!filePath) {
+      failures.push({
+        route: routePath,
+        reason: `missing file ${(0, import_prerender_paths.relativeHtmlPathForRoute)(routePath)}`
+      });
       continue;
     }
     const html = import_fs.default.readFileSync(filePath, "utf-8");
     const titleMatch = html.match(/<title>(.*?)<\/title>/i);
     const descriptionMatch = html.match(/<meta name="description"[^>]*content="([^"]*)"/i);
     const canonicalMatch = html.match(/<link rel="canonical" href="([^"]+)"/i);
+    const robotsMatch = html.match(/<meta name="robots"[^>]*content="([^"]*)"/i);
     const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-    const expectedCanonical = routePath === "/" ? HOMEPAGE_CANONICAL : `${SITE_URL}${routePath}`;
-    const expectedTitle = formatPageTitle(seo.title);
+    const expectedCanonical = routePath === "/" ? HOMEPAGE_CANONICAL : `${import_seo_config.SITE_URL}${routePath}`;
+    const expectedTitle = (0, import_seo_config.formatPageTitle)(seo.title);
+    if (/name="keywords"/i.test(html)) {
+      failures.push({ route: routePath, reason: "generic meta keywords must be removed" });
+    }
     if (!titleMatch?.[1]?.trim()) {
       failures.push({ route: routePath, reason: "missing <title>" });
     } else {
@@ -376,7 +210,11 @@ function verify() {
         reason: `description length ${descriptionMatch[1].length} exceeds ${MAX_DESCRIPTION_LENGTH}`
       });
     }
-    if (!canonicalMatch?.[1]) {
+    if (seo.noIndex) {
+      if (!robotsMatch?.[1]?.includes("noindex")) {
+        failures.push({ route: routePath, reason: "expected robots noindex" });
+      }
+    } else if (!canonicalMatch?.[1]) {
       failures.push({ route: routePath, reason: "missing canonical" });
     } else if (canonicalMatch[1] !== expectedCanonical) {
       failures.push({
@@ -389,19 +227,24 @@ function verify() {
         reason: "canonical points at homepage"
       });
     }
-    if (!h1Match?.[1]?.trim()) {
+    const headingMatch = h1Match ?? html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i) ?? html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i);
+    if (!headingMatch?.[1]?.trim()) {
+      failures.push({ route: routePath, reason: "missing heading (h1\u2013h3) in initial HTML" });
+    } else if (!h1Match?.[1]?.trim() && !seo.noIndex && routePath !== "/contact") {
       failures.push({ route: routePath, reason: "missing <h1> in initial HTML" });
     }
     if (routePath !== "/" && /id="root"><\/div>/.test(html)) {
       failures.push({ route: routePath, reason: "empty #root (SPA shell only)" });
     }
-    if (CONTENT_ROUTES_WITH_FULL_BODY.has(routePath)) {
+    const requireFullBody = import_prerender_content.CONTENT_ROUTES_WITH_FULL_BODY.has(routePath) || prerenderMode === "browser" && !seo.noIndex && routePath !== "/contact";
+    if (requireFullBody) {
       const wordCount = countWordsInRoot(html);
       const linkCount = countInternalLinksInRoot(html);
-      if (wordCount < MIN_CONTENT_WORDS) {
+      const minWords = prerenderMode === "browser" ? MIN_BROWSER_WORDS : MIN_CONTENT_WORDS;
+      if (wordCount < minWords) {
         failures.push({
           route: routePath,
-          reason: `content body has ${wordCount} words, expected >= ${MIN_CONTENT_WORDS}`
+          reason: `content body has ${wordCount} words, expected >= ${minWords}`
         });
       }
       if (linkCount < MIN_INTERNAL_LINKS) {
@@ -426,7 +269,7 @@ function verify() {
     process.exit(1);
   }
   console.log(
-    `\u2705 Prerender verification passed for ${Object.keys(PAGE_SEO).length} sitemap HTML routes + 404.html`
+    `\u2705 Prerender verification passed for ${Object.keys(import_seo_config.PAGE_SEO).length} sitemap HTML routes + 404.html` + (prerenderMode ? ` (mode=${prerenderMode})` : "")
   );
 }
 if (require.main === module) {

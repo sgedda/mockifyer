@@ -74,12 +74,15 @@ function fileLastmod(publicDir: string, loc: string): string | null {
 function generateSitemap(publicDir: string = path.join(__dirname, '../public')): string {
   const buildDate = new Date().toISOString().split('T')[0];
 
-  const htmlRoutes = Object.keys(PAGE_SEO).map((loc) => ({
-    loc,
-    priority: ROUTE_CONFIG[loc]?.priority || '0.5',
-    changefreq: ROUTE_CONFIG[loc]?.changefreq || 'monthly',
-    lastmod: fileLastmod(publicDir, loc) || buildDate,
-  }));
+  const htmlRoutes = Object.entries(PAGE_SEO)
+    // Interactive / app-like routes (e.g. /date-config) stay out of the sitemap.
+    .filter(([, seo]) => !seo.noIndex)
+    .map(([loc]) => ({
+      loc,
+      priority: ROUTE_CONFIG[loc]?.priority || '0.5',
+      changefreq: ROUTE_CONFIG[loc]?.changefreq || 'monthly',
+      lastmod: fileLastmod(publicDir, loc) || buildDate,
+    }));
 
   const staticRoutes = STATIC_CONTENT_ROUTES.map((route) => ({
     ...route,

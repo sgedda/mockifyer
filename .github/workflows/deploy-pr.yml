@@ -76,17 +76,25 @@ jobs:
                   test -d public/assets
                   echo "Installing root dependencies for prerender scripts (tsx, etc.)..."
                   npm install --legacy-peer-deps --no-audit --no-fund
-                  echo "Running static HTML generation for SEO (no Chromium)..."
-                  npm run prerender
+                  # package.prod.json omits playwright (Railway cold builds use static fallback).
+                  # CI needs the Node module + Chromium for full React capture into the tarball.
+                  echo "Installing Playwright for full React prerender..."
+                  npm install --no-save --legacy-peer-deps --no-audit --no-fund playwright@^1.65.0
+                  npx playwright install --with-deps chromium
+                  echo "Running browser prerender for full per-route HTML..."
+                  PRERENDER_MODE=browser npm run prerender
                   npm run generate:sitemap
                   npm run verify:prerender || echo "⚠️ Prerender verification warnings (non-blocking)"
-                  echo "Verifying per-route HTML files..."
-                  test -f public/features.html
-                  test -f public/faq.html
-                  test -f public/guides.html
-                  test -f public/guides/react-native-without-msw.html
-                  test -f public/guides/mock-drift.html
+                  echo "Verifying per-route HTML files (directory-style)..."
+                  test -f public/features/index.html
+                  test -f public/faq/index.html
+                  test -f public/guides/index.html
+                  test -f public/guides/react-native-without-msw/index.html
+                  test -f public/guides/mock-drift/index.html
+                  test -f public/getting-started/index.html
                   test -f public/404.html
+                  test -f public/.prerender-mode
+                  grep -q browser public/.prerender-mode
                   tar -czf spa-railway-upload.tar.gz -C public .
                   ls -lh spa-railway-upload.tar.gz
                   # Must be uploadable without --no-gitignore

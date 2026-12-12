@@ -40,6 +40,8 @@ export const PAGE_SEO: Record<string, PageSeoConfig> = {
     description:
       'Control time in tests with Mockifyer date manipulation — fixed dates, offsets, and deterministic time-dependent API behavior.',
     path: '/date-config',
+    // Interactive app-like settings UI (also /settings → here). Keep out of search indexes.
+    noIndex: true,
   },
   '/config-reference': {
     title: 'Configuration Reference',

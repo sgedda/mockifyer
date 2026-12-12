@@ -18,6 +18,11 @@ import {
   getRouteJsonLd,
   renderPrerenderBodyHtml,
 } from '../frontend/src/lib/prerender-content';
+import {
+  relativeHtmlPathForRoute,
+  removeLegacyFlatHtml,
+  writePrerenderMode,
+} from './lib/prerender-paths';
 
 export interface SeoManifestEntry {
   title: string;
@@ -83,7 +88,8 @@ export function generateHtml(
   const canonical =
     routePath === '/' ? HOMEPAGE_CANONICAL : `${SITE_URL}${routePath}`;
 
-  let html = baseHtml.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`);
+  let html = baseHtml.replace(/<meta\s+name="keywords"[^>]*>\s*/gi, '');
+  html = html.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)}</title>`);
 
   html = html.replace(
     /<meta name="description"[\s\S]*?content=".*?"[\s\S]*?\/>/,
@@ -148,23 +154,15 @@ export function generateHtml(
 }
 
 function writeRouteHtml(publicDir: string, routePath: string, html: string): string {
-  if (routePath === '/') {
-    const indexPath = path.join(publicDir, 'index.html');
-    fs.writeFileSync(indexPath, html, 'utf-8');
-    return 'index.html';
-  }
-
-  const routePathClean = routePath.replace(/^\//, '');
-  const routeDir = path.dirname(routePathClean);
-  if (routeDir && routeDir !== '.') {
-    fs.mkdirSync(path.join(publicDir, routeDir), { recursive: true });
-  }
-  const relativePath = `${routePathClean}.html`;
-  fs.writeFileSync(path.join(publicDir, relativePath), html, 'utf-8');
+  const relativePath = relativeHtmlPathForRoute(routePath);
+  const outputPath = path.join(publicDir, relativePath);
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, html, 'utf-8');
+  removeLegacyFlatHtml(publicDir, routePath);
   return relativePath;
 }
 
-async function prerender(): Promise<void> {
+export async function prerender(): Promise<void> {
   const publicDir = path.join(__dirname, '../public');
   const indexPath = path.join(publicDir, 'index.html');
 
@@ -230,9 +228,10 @@ async function prerender(): Promise<void> {
 
   fs.writeFileSync(
     path.join(publicDir, 'seo-manifest.json'),
-    JSON.stringify({ siteUrl: SITE_URL, routes: manifest }, null, 2),
+    JSON.stringify({ siteUrl: SITE_URL, mode: 'static', routes: manifest }, null, 2),
     'utf-8'
   );
+  writePrerenderMode(publicDir, 'static');
 
   console.log(`\n✅ Generated ${count} static HTML files for SEO`);
 }
@@ -244,4 +243,4 @@ if (require.main === module) {
   });
 }
 
-export { prerender, PAGE_SEO, SITE_URL, SITE_NAME, formatPageTitle, HOMEPAGE_CANONICAL };
+export { PAGE_SEO, SITE_URL, SITE_NAME, formatPageTitle, HOMEPAGE_CANONICAL };
