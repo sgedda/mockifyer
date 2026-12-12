@@ -139,12 +139,13 @@ describe('createWanderweirdAtlasRemoteMiddleware', () => {
     const response = await request(app).get('/atlas/wanderweird/');
     expect(response.status).toBe(200);
     expect(response.headers['x-wanderweird-atlas-source']).toBe('fallback');
-    expect(response.text).toMatch(/1205 requests/i);
+    // Banner stats come from the latest Playwright E2E wrap (not atlas.html totalRequests).
+    expect(response.text).toMatch(/\d+ requests/i);
   });
 
   it('swaps to remote when package validates', async () => {
     const wrapper = fs.readFileSync(path.join(FALLBACK_DIR, 'index.html'), 'utf8').replace(
-      /1205 requests/,
+      /\d+ requests/g,
       '9999 requests'
     );
     const atlas = fs
