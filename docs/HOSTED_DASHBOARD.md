@@ -28,7 +28,11 @@ await setupMockifyerForWeb({
   proxyBaseUrl: 'https://dashboard.example.com',
   // Unique per visitor / session so people do not share a lane
   clientId: crypto.randomUUID(),
-  // Optional: ship seed fixtures; proxy still used when baseUrl is set
+  // Optional: pin a virtual API origin for relative fetch('/api/…') so fixtures /
+  // domain-path rules match a fixed host even when the demo is on another domain
+  // baseUrl: 'https://resfeber.app',
+  // relativeUrlBase: 'https://resfeber.app', // alias for baseUrl
+  // Optional: ship seed fixtures; dashboard proxy is still used when proxyBaseUrl is set
   // mocks: { default: [...], error: [...] },
   networkLog: { enabled: true, captureBodies: true },
   failOnMissingMock: false,
@@ -53,6 +57,7 @@ Current web client-id precedence (unchanged):
 | `MOCKIFYER_DASHBOARD_URL` | Same when the bundler inlines it |
 | `clientId` / `MOCKIFYER_CLIENT_ID` / `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID` | Lane id |
 | `?mockifyerClientId=` on the app URL | Runtime lane override (persisted to `localStorage`) |
+| `baseUrl` / `relativeUrlBase` / `config.baseUrl` | Virtual API origin for relative `fetch` URLs (off when unset) |
 
 Give each visitor their own `clientId` (UUID in `sessionStorage` is a common pattern). Open the dashboard with the same id:
 
@@ -142,9 +147,16 @@ E2E launch-argument lanes (`mockifyerClientId`) still win when present. The reso
 
 Use a **fixed id per platform or flavor** (e.g. `android-demo`, `ios-demo`) so the dashboard Client lanes UI can target that build. Real API fallback on miss remains fine; there is no fail-on-miss requirement for demos.
 
-### Relative URL base
+### Relative URL base (web and native)
 
-On native there is no `window.location` origin. Set `baseUrl` or `relativeUrlBase` (same field — maps to `MockifyerConfig.baseUrl`) so calls like `fetch('/api/weather')` are rewritten to `https://api.example.com/api/weather` before matching and proxying. Unset = no change.
+Same option on `setupMockifyerForWeb` and `setupMockifyerForReactNative`: set `baseUrl` or `relativeUrlBase` (maps to `MockifyerConfig.baseUrl`) so calls like `fetch('/api/weather')` are rewritten to `https://api.example.com/api/weather` **before** mock matching, domain-path rules, and dashboard proxying.
+
+| Environment | Unset (default) | When `baseUrl` is set |
+|-------------|-----------------|------------------------|
+| **Web / browser** | Relative URL strings stay path-only through the interceptor (no rewrite to `window.location.origin`). Apps that already absolute-ize against the page origin keep that host. | Relative paths rewrite to the virtual origin. With `proxyBaseUrl`, the browser still only `POST`s to the dashboard `/api/proxy` — it does **not** call the virtual origin directly. |
+| **Native** | Relative paths pass through as-is (there is no page origin). | Same rewrite before match/proxy. |
+
+Use this when a web demo is hosted on a different domain than the origin baked into fixtures (e.g. demo on `*.vercel.app`, fixtures for `https://resfeber.app`). Domain-path rules such as `allowUpstream: false` for that host then apply to the rewritten absolute URL.
 
 ### Android HTTPS
 
