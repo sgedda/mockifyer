@@ -24,12 +24,20 @@ jobs:
 
       # Root tests import dashboard source (createServer, Redis store, proxy).
       # Those files resolve `express` / `undici` from the dashboard package, not root.
+      # Use lockfiles + --ignore-scripts: mockifyer-web postinstall runs a full site
+      # build (Playwright prerender) and puppeteer postinstall downloads Chromium —
+      # that has hung this step for hours with no output (see docs/HOSTED_DASHBOARD.md).
       - name: Install dashboard dependencies (for tests)
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "1"
         run: |
-          npm --prefix packages/mockifyer-core install
-          npm --prefix packages/mockifyer-generator install
-          npm --prefix packages/mockifyer-dashboard install
-          npm --prefix mockifyer-web install
+          npm --prefix packages/mockifyer-core ci --ignore-scripts
+          npm --prefix packages/mockifyer-generator ci --ignore-scripts
+          npm --prefix packages/mockifyer-dashboard ci --ignore-scripts
+          # No package-lock.json; --ignore-scripts skips postinstall→build + browser downloads
+          npm --prefix mockifyer-web install --ignore-scripts --no-audit --no-fund --legacy-peer-deps
 
       - name: Build packages
         run: npm run build
