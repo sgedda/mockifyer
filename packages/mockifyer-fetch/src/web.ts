@@ -24,6 +24,7 @@ import {
   ensureWebRuntimeConfigLoaded,
   resolveWebDashboardUrl,
   resolveWebClientIdFromRuntimeSources,
+  shouldSkipWebRuntimeConfigFetch,
 } from '@sgedda/mockifyer-core';
 
 import { MockifyerClass } from './mockifyer-class';
@@ -436,16 +437,33 @@ export async function setupMockifyerForWeb(
   const effectiveRecordMode = recordMode || userConfig.recordMode === true;
 
   // Expo production web exports do not inline EXPO_PUBLIC_* inside node_modules.
-  // Load optional same-origin /mockifyer.config.json (bounded, 404-tolerant), then resolve
-  // dashboard URL: explicit → meta → config.json → localStorage → process.env (dev).
-  await ensureWebRuntimeConfigLoaded();
+  // Runtime sources: explicit → meta → same-origin mockifyer.config.json (baseURI-relative) →
+  // localStorage → process.env (dev). Skip the config.json fetch when explicit/meta already
+  // supply dashboard URL and client id (avoids a pointless 404 / up to ~800ms).
+  const clientIdSeed = options.clientId ?? userConfig.clientId;
+  const explicitDashboardForSkip =
+    proxyBaseUrl ?? proxy?.baseUrl ?? userConfig.proxy?.baseUrl;
+  await ensureWebRuntimeConfigLoaded({
+    skipFetch: shouldSkipWebRuntimeConfigFetch({
+      explicitDashboardUrl: explicitDashboardForSkip,
+      explicitClientId: clientIdSeed,
+    }),
+  });
   const resolvedProxyBaseUrl = resolveWebDashboardUrl(proxyBaseUrl);
+  // Only pin proxy.scenario when the caller explicitly set one (proxyScenario / proxy.scenario).
+  // Do NOT fall back to the local memory scenario / 'default' — that body override beats the
+  // client's Redis lane. Shape aligned with PR #650 for a clean merge.
+  const explicitProxyScenario =
+    (typeof proxyScenario === 'string' && proxyScenario.trim()) ||
+    (typeof proxy?.scenario === 'string' && proxy.scenario.trim()) ||
+    (typeof userConfig.proxy?.scenario === 'string' && userConfig.proxy.scenario.trim()) ||
+    undefined;
   const resolvedProxy =
     proxy ??
     (resolvedProxyBaseUrl
       ? {
           baseUrl: resolvedProxyBaseUrl,
-          scenario: proxyScenario ?? activeScenario,
+          ...(explicitProxyScenario ? { scenario: explicitProxyScenario } : {}),
         }
       : undefined) ??
     userConfig.proxy;
@@ -453,14 +471,13 @@ export async function setupMockifyerForWeb(
   if (effectiveRecordMode && !resolvedProxy) {
     console.warn(
       '[Mockifyer Web] recordMode=true without proxy: browser cannot persist to disk. ' +
-        'Use proxyBaseUrl, a mockifyer-dashboard-url meta tag, /mockifyer.config.json, ' +
+        'Use proxyBaseUrl, a mockifyer-dashboard-url meta tag, mockifyer.config.json, ' +
         'or localStorage — EXPO_PUBLIC_* inside @sgedda/mockifyer-* is not inlined in Expo exports.'
     );
   }
 
   // Merge top-level options (passthroughUrls, requestMatching, networkLog, clientId) into config
   // Top-level takes precedence over config (`??` so explicit empty arrays/values win)
-  const clientIdSeed = options.clientId ?? userConfig.clientId;
   // Prefer an explicit lane when strict proxy is on; otherwise allow build-metadata fallback.
   const strictProxy =
     Boolean(

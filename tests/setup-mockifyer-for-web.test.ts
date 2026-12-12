@@ -417,7 +417,9 @@ describe('setupMockifyerForWeb', () => {
     resetWebRuntimeConfigCacheForTests();
 
     const originalDocument = global.document;
+    const originalWindow = global.window;
     (global as any).document = {
+      baseURI: 'https://app.example/',
       querySelector: (sel: string) => {
         if (sel === 'meta[name="mockifyer-dashboard-url"]') {
           return {
@@ -427,10 +429,14 @@ describe('setupMockifyerForWeb', () => {
         return null;
       },
     };
+    (global as any).window = {
+      ...(originalWindow as object),
+      location: { href: 'https://app.example/', search: '' },
+    };
 
     const upstreamFetch = jest.fn(async (url: string | URL) => {
       const href = String(url);
-      if (href.includes('/mockifyer.config.json')) {
+      if (href.includes('mockifyer.config.json')) {
         return new Response('missing', { status: 404 });
       }
       if (href.includes('/api/date-config')) {
@@ -466,6 +472,11 @@ describe('setupMockifyerForWeb', () => {
 
       expect(isMockifyerWebActive(result)).toBe(true);
 
+      // Meta dashboard + explicit clientId → skip config.json (no pointless 404)
+      expect(
+        upstreamFetch.mock.calls.some(([url]) => String(url).includes('mockifyer.config.json'))
+      ).toBe(false);
+
       const response = await fetch('https://api.example.com/meta-proxy-miss');
       expect(response.status).toBe(200);
       await expect(response.json()).resolves.toEqual({ fromMeta: true });
@@ -476,6 +487,7 @@ describe('setupMockifyerForWeb', () => {
       expect(proxyCall).toBeDefined();
     } finally {
       global.document = originalDocument;
+      global.window = originalWindow;
       resetWebRuntimeConfigCacheForTests();
     }
   });

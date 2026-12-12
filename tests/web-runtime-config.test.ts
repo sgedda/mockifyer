@@ -8,10 +8,15 @@ import {
   resolveWebClientIdFromRuntimeSources,
   resetWebRuntimeConfigCacheForTests,
   saveWebDashboardUrlToLocalStorage,
+  shouldSkipWebRuntimeConfigFetch,
+  resolveWebConfigFetchUrl,
+  getWebDocumentBaseHref,
   MOCKIFYER_META_DASHBOARD_URL,
   MOCKIFYER_META_CLIENT_ID,
+  MOCKIFYER_META_CONFIG_URL,
   MOCKIFYER_LOCALSTORAGE_DASHBOARD_URL,
   MOCKIFYER_LOCALSTORAGE_CLIENT_ID,
+  MOCKIFYER_WEB_CONFIG_FILENAME,
 } from '../packages/mockifyer-core/src/utils/web-runtime-config';
 
 describe('web-runtime-config', () => {
@@ -22,6 +27,8 @@ describe('web-runtime-config', () => {
 
   let metaTags: Record<string, string>;
   let storage: Record<string, string>;
+  let baseHref: string | null;
+  let pageHref: string;
 
   beforeEach(() => {
     resetWebRuntimeConfigCacheForTests();
@@ -32,12 +39,24 @@ describe('web-runtime-config', () => {
     delete process.env.MOCKIFYER_PROXY_URL;
     delete process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID;
     delete process.env.MOCKIFYER_CLIENT_ID;
+    process.env.NODE_ENV = 'test';
 
     metaTags = {};
     storage = {};
+    baseHref = null;
+    pageHref = 'https://app.example/';
 
     (global as any).document = {
+      get baseURI() {
+        return baseHref || pageHref;
+      },
       querySelector: (sel: string) => {
+        if (sel === 'base[href]') {
+          if (!baseHref) return null;
+          return {
+            getAttribute: (attr: string) => (attr === 'href' ? baseHref : null),
+          };
+        }
         const match = /^meta\[name="([^"]+)"\]$/.exec(sel);
         if (!match) return null;
         const content = metaTags[match[1]];
@@ -49,7 +68,12 @@ describe('web-runtime-config', () => {
     };
 
     (global as any).window = {
-      location: { search: '' },
+      location: {
+        get href() {
+          return pageHref;
+        },
+        search: '',
+      },
       localStorage: {
         getItem: (key: string) => storage[key] ?? null,
         setItem: (key: string, value: string) => {
@@ -95,7 +119,7 @@ describe('web-runtime-config', () => {
       expect(resolveWebDashboardUrl()).toBe('https://meta.example');
     });
 
-    it('uses /mockifyer.config.json after meta', async () => {
+    it('uses mockifyer.config.json after meta', async () => {
       storage[MOCKIFYER_LOCALSTORAGE_DASHBOARD_URL] = 'https://ls.example';
       process.env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL = 'https://env.example';
       global.fetch = jest.fn(async () =>
@@ -122,8 +146,10 @@ describe('web-runtime-config', () => {
     });
 
     it('does not read a dashboard URL from the query string', () => {
-      (global.window as any).location.search =
-        '?mockifyerDashboardUrl=https://attacker.example';
+      (global.window as any).location = {
+        href: pageHref,
+        search: '?mockifyerDashboardUrl=https://attacker.example',
+      };
       process.env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL = 'https://env.example';
       expect(resolveWebDashboardUrl()).toBe('https://env.example');
     });
@@ -137,7 +163,10 @@ describe('web-runtime-config', () => {
 
   describe('resolveWebClientIdFromRuntimeSources precedence', () => {
     it('prefers explicit over query / meta / config / localStorage / env', async () => {
-      (global.window as any).location.search = '?mockifyerClientId=query-lane';
+      (global.window as any).location = {
+        href: pageHref,
+        search: '?mockifyerClientId=query-lane',
+      };
       metaTags[MOCKIFYER_META_CLIENT_ID] = 'meta-lane';
       storage[MOCKIFYER_LOCALSTORAGE_CLIENT_ID] = 'ls-lane';
       process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID = 'env-lane';
@@ -153,7 +182,10 @@ describe('web-runtime-config', () => {
     });
 
     it('uses ?mockifyerClientId= after explicit', () => {
-      (global.window as any).location.search = '?mockifyerClientId=query-lane';
+      (global.window as any).location = {
+        href: pageHref,
+        search: '?mockifyerClientId=query-lane',
+      };
       metaTags[MOCKIFYER_META_CLIENT_ID] = 'meta-lane';
       expect(resolveWebClientIdFromRuntimeSources()).toBe('query-lane');
     });
@@ -194,6 +226,88 @@ describe('web-runtime-config', () => {
       expect(resolveWebClientIdFromRuntimeSources()).toBe('node-lane');
       delete process.env.MOCKIFYER_CLIENT_ID;
       expect(resolveWebClientIdFromRuntimeSources()).toBe('expo-lane');
+    });
+  });
+
+  describe('skip config.json when explicit/meta already supply values', () => {
+    it('shouldSkipWebRuntimeConfigFetch is true when meta supplies dashboard + client id', () => {
+      metaTags[MOCKIFYER_META_DASHBOARD_URL] = 'https://meta.example';
+      metaTags[MOCKIFYER_META_CLIENT_ID] = 'meta-lane';
+      expect(shouldSkipWebRuntimeConfigFetch()).toBe(true);
+    });
+
+    it('shouldSkipWebRuntimeConfigFetch is false when only dashboard is known', () => {
+      metaTags[MOCKIFYER_META_DASHBOARD_URL] = 'https://meta.example';
+      expect(shouldSkipWebRuntimeConfigFetch()).toBe(false);
+    });
+
+    it('ensureWebRuntimeConfigLoaded skipFetch avoids network', async () => {
+      const fetchImpl = jest.fn();
+      await ensureWebRuntimeConfigLoaded({
+        skipFetch: true,
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      });
+      expect(fetchImpl).not.toHaveBeenCalled();
+      expect(resolveWebDashboardUrl()).toBeUndefined();
+    });
+  });
+
+  describe('config URL base path / same-origin', () => {
+    it('resolves mockifyer.config.json against document baseURI (Expo subpath)', () => {
+      pageHref = 'https://cdn.example/app/index.html';
+      baseHref = 'https://cdn.example/app/';
+      expect(getWebDocumentBaseHref()).toBe('https://cdn.example/app/');
+      expect(resolveWebConfigFetchUrl()).toBe(
+        `https://cdn.example/app/${MOCKIFYER_WEB_CONFIG_FILENAME}`
+      );
+    });
+
+    it('honors <meta name="mockifyer-config-url"> when same-origin', () => {
+      pageHref = 'https://cdn.example/app/';
+      metaTags[MOCKIFYER_META_CONFIG_URL] = 'assets/mockifyer.config.json';
+      expect(resolveWebConfigFetchUrl()).toBe(
+        'https://cdn.example/app/assets/mockifyer.config.json'
+      );
+    });
+
+    it('rejects cross-origin config URLs', () => {
+      pageHref = 'https://cdn.example/app/';
+      metaTags[MOCKIFYER_META_CONFIG_URL] = 'https://evil.example/mockifyer.config.json';
+      expect(resolveWebConfigFetchUrl()).toBeUndefined();
+    });
+  });
+
+  describe('SPA HTML fallback', () => {
+    it('treats content-type text/html as no config and logs once in non-production', async () => {
+      const debug = jest.spyOn(console, 'debug').mockImplementation(() => {});
+      global.fetch = jest.fn(async () =>
+        new Response('<!DOCTYPE html><html></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        })
+      ) as unknown as typeof fetch;
+
+      await ensureWebRuntimeConfigLoaded();
+      expect(resolveWebDashboardUrl()).toBeUndefined();
+      expect(debug).toHaveBeenCalledWith(
+        expect.stringContaining('HTML (SPA fallback)')
+      );
+      debug.mockRestore();
+    });
+
+    it('treats JSON-looking HTML body as no config even without content-type', async () => {
+      const debug = jest.spyOn(console, 'debug').mockImplementation(() => {});
+      global.fetch = jest.fn(async () =>
+        new Response('<html><body>spa</body></html>', {
+          status: 200,
+          headers: { 'content-type': 'application/octet-stream' },
+        })
+      ) as unknown as typeof fetch;
+
+      await ensureWebRuntimeConfigLoaded();
+      expect(resolveWebDashboardUrl()).toBeUndefined();
+      expect(debug).toHaveBeenCalled();
+      debug.mockRestore();
     });
   });
 

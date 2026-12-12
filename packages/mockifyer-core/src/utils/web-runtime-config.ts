@@ -6,7 +6,7 @@
  * In exported (production) Expo web builds, `process.env.EXPO_PUBLIC_*` inside
  * `@sgedda/mockifyer-*` is never rewritten — only Metro's dev serializer injects
  * a `process.env` object. Apps must supply config via an explicit setup option,
- * HTML meta tags, same-origin `/mockifyer.config.json`, or localStorage.
+ * HTML meta tags, same-origin `mockifyer.config.json`, or localStorage.
  *
  * There is intentionally **no** query-param override for the dashboard URL: a
  * crafted link could otherwise send visitor traffic through an attacker's proxy.
@@ -14,13 +14,22 @@
 
 export const MOCKIFYER_META_DASHBOARD_URL = 'mockifyer-dashboard-url';
 export const MOCKIFYER_META_CLIENT_ID = 'mockifyer-client-id';
+/** Optional override for the config file URL (must stay same-origin). */
+export const MOCKIFYER_META_CONFIG_URL = 'mockifyer-config-url';
 
 /** Persisted by the in-app dev menu (and readable on later loads). */
 export const MOCKIFYER_LOCALSTORAGE_DASHBOARD_URL = 'mockifyer-dashboard-url';
 /** Same key as {@link import('./client-id.web').saveClientIdToLocalStorage}. */
 export const MOCKIFYER_LOCALSTORAGE_CLIENT_ID = 'mockifyer-client-id';
 
-export const MOCKIFYER_WEB_CONFIG_PATH = '/mockifyer.config.json';
+/**
+ * Default config filename. Resolved against `document.baseURI` / `<base href>`
+ * so Expo apps exported under a subpath (e.g. `/app/`) load `/app/mockifyer.config.json`.
+ */
+export const MOCKIFYER_WEB_CONFIG_FILENAME = 'mockifyer.config.json';
+
+/** @deprecated Prefer {@link MOCKIFYER_WEB_CONFIG_FILENAME} + baseURI resolution. */
+export const MOCKIFYER_WEB_CONFIG_PATH = MOCKIFYER_WEB_CONFIG_FILENAME;
 
 /** Bound the optional config.json fetch so setup cannot hang on a slow host. */
 export const MOCKIFYER_WEB_CONFIG_FETCH_TIMEOUT_MS = 800;
@@ -38,15 +47,33 @@ export interface EnsureWebRuntimeConfigOptions {
   timeoutMs?: number;
   /** Override fetch (tests). Defaults to `globalThis.fetch`. */
   fetchImpl?: typeof fetch;
-  /** Override config path (tests). */
+  /**
+   * Absolute or relative config URL. Overrides meta `mockifyer-config-url` and the
+   * default filename. Must resolve same-origin or the fetch is skipped.
+   */
+  configUrl?: string;
+  /** @deprecated Use {@link configUrl}. */
   configPath?: string;
+  /**
+   * When true, do not network-fetch (caller already has dashboard URL + client id
+   * from explicit options / meta / query). Marks the cache as empty so later
+   * resolvers do not wait on a load.
+   */
+  skipFetch?: boolean;
+}
+
+export interface ShouldSkipWebRuntimeConfigFetchOptions {
+  /** Setup `proxyBaseUrl` / `proxy.baseUrl` when already known. */
+  explicitDashboardUrl?: string | null;
+  /** Setup `clientId` when already known. */
+  explicitClientId?: string | null;
 }
 
 let cachedConfigFile: MockifyerWebConfigFile | null | undefined;
 let loadPromise: Promise<MockifyerWebConfigFile | null> | null = null;
 
 /**
- * Reset in-memory `/mockifyer.config.json` cache (unit tests only).
+ * Reset in-memory config.json cache (unit tests only).
  */
 export function resetWebRuntimeConfigCacheForTests(): void {
   cachedConfigFile = undefined;
@@ -60,6 +87,25 @@ function firstNonEmpty(...values: Array<string | undefined | null>): string | un
     }
   }
   return undefined;
+}
+
+function isDevRuntime(): boolean {
+  try {
+    return typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production';
+  } catch {
+    return false;
+  }
+}
+
+function debugNoConfig(message: string): void {
+  if (!isDevRuntime()) {
+    return;
+  }
+  try {
+    console.debug(`[Mockifyer] ${message}`);
+  } catch {
+    // ignore
+  }
 }
 
 /**
@@ -117,6 +163,112 @@ export function saveWebDashboardUrlToLocalStorage(url: string): void {
   }
 }
 
+function readQueryClientId(): string | undefined {
+  if (typeof window === 'undefined' || !window.location) {
+    return undefined;
+  }
+  try {
+    return firstNonEmpty(
+      new URLSearchParams(window.location.search).get('mockifyerClientId') ?? undefined
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Document base used to resolve relative `mockifyer.config.json` (Expo subpath exports).
+ */
+export function getWebDocumentBaseHref(): string {
+  if (typeof document !== 'undefined') {
+    try {
+      const baseEl =
+        typeof document.querySelector === 'function'
+          ? document.querySelector('base[href]')
+          : null;
+      const fromBaseTag = baseEl?.getAttribute('href');
+      if (fromBaseTag && fromBaseTag.trim()) {
+        const page =
+          typeof window !== 'undefined' && window.location?.href
+            ? window.location.href
+            : document.baseURI || 'http://localhost/';
+        return new URL(fromBaseTag.trim(), page).href;
+      }
+      if (typeof document.baseURI === 'string' && document.baseURI) {
+        return document.baseURI;
+      }
+    } catch {
+      // fall through
+    }
+  }
+  if (typeof window !== 'undefined' && window.location?.href) {
+    return window.location.href;
+  }
+  return 'http://localhost/';
+}
+
+function getPageOrigin(): string | undefined {
+  try {
+    if (typeof window !== 'undefined' && window.location?.href) {
+      return new URL(window.location.href).origin;
+    }
+    if (typeof document !== 'undefined' && document.baseURI) {
+      return new URL(document.baseURI).origin;
+    }
+  } catch {
+    // ignore
+  }
+  return undefined;
+}
+
+/**
+ * Resolve the config.json URL against the document base (or an explicit / meta override).
+ * Returns `undefined` when the result would be cross-origin.
+ */
+export function resolveWebConfigFetchUrl(explicitConfigUrl?: string | null): string | undefined {
+  const override = firstNonEmpty(
+    explicitConfigUrl ?? undefined,
+    readDocumentMeta(MOCKIFYER_META_CONFIG_URL)
+  );
+  const relativeOrAbsolute = override || MOCKIFYER_WEB_CONFIG_FILENAME;
+
+  try {
+    const resolved = new URL(relativeOrAbsolute, getWebDocumentBaseHref());
+    const pageOrigin = getPageOrigin();
+    if (pageOrigin && resolved.origin !== pageOrigin) {
+      debugNoConfig(
+        `mockifyer config URL is cross-origin (${resolved.origin}); skipping fetch (same-origin only)`
+      );
+      return undefined;
+    }
+    return resolved.href;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * True when dashboard URL and client id are already available from explicit options,
+ * meta tags, or `?mockifyerClientId=` — so a config.json round-trip is unnecessary.
+ */
+export function shouldSkipWebRuntimeConfigFetch(
+  options: ShouldSkipWebRuntimeConfigFetchOptions = {}
+): boolean {
+  const dashboardReady = Boolean(
+    firstNonEmpty(options.explicitDashboardUrl ?? undefined) ||
+      readDocumentMeta(MOCKIFYER_META_DASHBOARD_URL)
+  );
+  if (!dashboardReady) {
+    return false;
+  }
+  const clientReady = Boolean(
+    firstNonEmpty(options.explicitClientId ?? undefined) ||
+      readDocumentMeta(MOCKIFYER_META_CLIENT_ID) ||
+      readQueryClientId()
+  );
+  return clientReady;
+}
+
 function parseWebConfigJson(raw: unknown): MockifyerWebConfigFile | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return null;
@@ -137,16 +289,30 @@ function parseWebConfigJson(raw: unknown): MockifyerWebConfigFile | null {
   };
 }
 
+function looksLikeHtml(text: string, contentType: string): boolean {
+  if (/text\/html/i.test(contentType)) {
+    return true;
+  }
+  const trimmed = text.trimStart();
+  return (
+    trimmed.startsWith('<!DOCTYPE') ||
+    trimmed.startsWith('<!doctype') ||
+    trimmed.startsWith('<html') ||
+    trimmed.startsWith('<HTML')
+  );
+}
+
 /**
- * Cached snapshot of `/mockifyer.config.json` (null if missing / failed / not loaded).
+ * Cached snapshot of config.json (null if missing / failed / skipped / not loaded).
  */
 export function getCachedWebRuntimeConfig(): MockifyerWebConfigFile | null {
   return cachedConfigFile ?? null;
 }
 
 /**
- * Fetch same-origin `/mockifyer.config.json` once. Tolerates 404 and network errors.
- * Bounded by {@link MOCKIFYER_WEB_CONFIG_FETCH_TIMEOUT_MS} so setup is not stalled.
+ * Fetch same-origin `mockifyer.config.json` once (unless {@link skipFetch}).
+ * Tolerates 404, network errors, and SPA HTML fallbacks. Bounded by
+ * {@link MOCKIFYER_WEB_CONFIG_FETCH_TIMEOUT_MS}.
  */
 export async function ensureWebRuntimeConfigLoaded(
   options: EnsureWebRuntimeConfigOptions = {}
@@ -154,15 +320,19 @@ export async function ensureWebRuntimeConfigLoaded(
   if (cachedConfigFile !== undefined) {
     return cachedConfigFile;
   }
+  if (options.skipFetch) {
+    cachedConfigFile = null;
+    return null;
+  }
   if (loadPromise) {
     return loadPromise;
   }
 
   const timeoutMs = options.timeoutMs ?? MOCKIFYER_WEB_CONFIG_FETCH_TIMEOUT_MS;
-  const configPath = options.configPath ?? MOCKIFYER_WEB_CONFIG_PATH;
+  const fetchUrl = resolveWebConfigFetchUrl(options.configUrl ?? options.configPath);
   const fetchImpl = options.fetchImpl ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : undefined);
 
-  if (!fetchImpl) {
+  if (!fetchImpl || !fetchUrl) {
     cachedConfigFile = null;
     return null;
   }
@@ -182,7 +352,7 @@ export async function ensureWebRuntimeConfigLoaded(
         : undefined;
 
     try {
-      const response = await fetchImpl(configPath, {
+      const response = await fetchImpl(fetchUrl, {
         method: 'GET',
         credentials: 'same-origin',
         signal: controller?.signal,
@@ -192,7 +362,26 @@ export async function ensureWebRuntimeConfigLoaded(
         cachedConfigFile = null;
         return null;
       }
-      const json: unknown = await response.json();
+
+      const contentType = response.headers?.get?.('content-type') ?? '';
+      const text = await response.text();
+      if (looksLikeHtml(text, contentType)) {
+        debugNoConfig(
+          'mockifyer.config.json returned HTML (SPA fallback); treating as no config'
+        );
+        cachedConfigFile = null;
+        return null;
+      }
+
+      let json: unknown;
+      try {
+        json = JSON.parse(text) as unknown;
+      } catch {
+        debugNoConfig('mockifyer.config.json was not valid JSON; treating as no config');
+        cachedConfigFile = null;
+        return null;
+      }
+
       cachedConfigFile = parseWebConfigJson(json);
       return cachedConfigFile;
     } catch {
@@ -249,7 +438,7 @@ export function readClientIdFromProcessEnv(): string | undefined {
  * Precedence:
  * 1. `explicit` (setup `proxyBaseUrl` / prop)
  * 2. `<meta name="mockifyer-dashboard-url">`
- * 3. Cached `/mockifyer.config.json` (`dashboardUrl` / `proxyUrl`)
+ * 3. Cached `mockifyer.config.json` (`dashboardUrl` / `proxyUrl`)
  * 4. `localStorage['mockifyer-dashboard-url']`
  * 5. `process.env` (`EXPO_PUBLIC_*` / `MOCKIFYER_*`) — useful in Metro dev
  *
@@ -294,7 +483,7 @@ export function resolveWebDashboardUrl(explicit?: string | null): string | undef
  * 1. explicit (caller)
  * 2. `?mockifyerClientId=` (kept as a runtime override; no dashboard URL query param)
  * 3. `<meta name="mockifyer-client-id">`
- * 4. Cached `/mockifyer.config.json` `clientId`
+ * 4. Cached `mockifyer.config.json` `clientId`
  * 5. `localStorage['mockifyer-client-id']`
  * 6. `process.env` (`EXPO_PUBLIC_MOCKIFYER_CLIENT_ID` / `MOCKIFYER_CLIENT_ID`)
  */
@@ -306,17 +495,9 @@ export function resolveWebClientIdFromRuntimeSources(
     return fromExplicit;
   }
 
-  if (typeof window !== 'undefined' && window.location) {
-    try {
-      const fromQuery = firstNonEmpty(
-        new URLSearchParams(window.location.search).get('mockifyerClientId') ?? undefined
-      );
-      if (fromQuery) {
-        return fromQuery;
-      }
-    } catch {
-      // ignore
-    }
+  const fromQuery = readQueryClientId();
+  if (fromQuery) {
+    return fromQuery;
   }
 
   const fromMeta = readDocumentMeta(MOCKIFYER_META_CLIENT_ID);
