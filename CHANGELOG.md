@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [core 1.16.0 / fetch 1.14.0] - 2026-12-13
+
+Minor release. Versions follow honest semver (behavior changes = minor).
+
+### @sgedda/mockifyer-core 1.16.0
+
+#### Added
+- New web helper `resolveWebProxyStartScenario` resolves a one-shot start scenario for a hosted-dashboard client lane. Precedence: explicit value (`proxyStartScenario`), then the URL query (`?mockifyerScenario=` by default), then `<meta name="mockifyer-start-scenario">`. It returns `undefined` when none is set. The query param can be renamed, or skipped with `queryParam: false`. New exported constants: `MOCKIFYER_META_START_SCENARIO` (`mockifyer-start-scenario`) and `MOCKIFYER_QUERY_START_SCENARIO` (`mockifyerScenario`). [#661](https://github.com/sgedda/mockifyer/pull/661)
+
+#### Documentation
+- `docs/HOSTED_DASHBOARD.md` documents the start scenario sources (`proxyStartScenario`, `?mockifyerScenario=`, `<meta name="mockifyer-start-scenario">`) and notes that it is not a per-request pin. [#661](https://github.com/sgedda/mockifyer/pull/661)
+
+### @sgedda/mockifyer-fetch 1.14.0
+
+Depends on @sgedda/mockifyer-core ^1.16.0.
+
+#### Added
+- `setupMockifyerForWeb` accepts a new `proxyStartScenario` option that sets the client lane's scenario once during setup. The same value can come from `?mockifyerScenario=` in the page URL or from `<meta name="mockifyer-start-scenario" content="…">`. Precedence: explicit option, then query, then meta. The query param can be renamed with `proxyStartScenarioQueryParam`, or ignored with `proxyStartScenarioQueryParam: false`. When a start scenario is found, setup sends one `PUT /api/client-lanes/:clientId/scenario` to the dashboard and waits for it before returning. Later proxy requests don't send `scenario`, so switching the lane from the dashboard or the in-app dev menu still works afterwards. This differs from `proxyScenario` / `proxy.scenario`, which send a scenario on every proxy request and override lane changes. If no start scenario is set, nothing changes. If the lane request fails, or the dashboard URL or client id is missing, a warning is logged and setup continues. [#661](https://github.com/sgedda/mockifyer/pull/661)
+
+#### Documentation
+- The @sgedda/mockifyer-fetch README has a new "Start scenario (one-shot lane seed)" section. [#661](https://github.com/sgedda/mockifyer/pull/661)
+
+### mockifyer.dev (site, not a package release)
+- On mobile mockifyer.dev, the page behind the open hamburger menu no longer scrolls. The scroll position is restored when the menu closes, and the menu also closes on Escape, a backdrop tap or navigation. [#637](https://github.com/sgedda/mockifyer/pull/637)
+
+### Repo / tooling
+- The version bump in #662 (core 1.15.0 → 1.16.0, fetch 1.13.0 → 1.14.0) is release housekeeping only. @sgedda/mockifyer-axios stays at 1.13.0 and @sgedda/mockifyer-dashboard at 1.6.0. [#662](https://github.com/sgedda/mockifyer/pull/662)
+
 ## [core 1.15.0 / fetch 1.13.0 / axios 1.13.0 / dashboard 1.6.0] - 2026-12-13
 
 Batched minor release. Versions follow honest semver (behavior changes = minor).
