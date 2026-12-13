@@ -61,6 +61,12 @@ export const PAGE_SEO: Record<string, PageSeoConfig> = {
       'Get in touch about Mockifyer — questions, feedback, and support for API mocking and record-replay testing.',
     path: '/contact',
   },
+  '/about': {
+    title: 'About Mockifyer and its creator | Mockifyer',
+    description:
+      'Meet Sebastian Gedda in Stockholm, creator of Mockifyer — primarily for React Native and Expo, also web and Node HTTP mocks.',
+    path: '/about',
+  },
   '/e2e-tutorial': {
     title: 'E2E Tutorial: Multi-Service Mocks',
     description:

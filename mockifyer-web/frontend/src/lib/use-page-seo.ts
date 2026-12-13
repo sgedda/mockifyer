@@ -8,6 +8,7 @@ import {
   GENERATOR_FAQ,
 } from './mock-data-generator/seo-content'
 import {
+  AUTHOR_NAME,
   DEFAULT_DESCRIPTION,
   DEFAULT_TITLE,
   GOOGLE_SITE_VERIFICATION_META,
@@ -17,6 +18,7 @@ import {
   SITE_URL,
   TWITTER_HANDLE,
   absoluteUrl,
+  buildCreatorPersonJsonLd,
   buildFaqPageJsonLd,
   buildSoftwareApplicationJsonLd,
   buildTechArticleJsonLd,
@@ -27,6 +29,7 @@ import {
 const JSON_LD_ID = 'mockifyer-json-ld'
 const FAQ_JSON_LD_ID = 'mockifyer-faq-json-ld'
 const ARTICLE_JSON_LD_ID = 'mockifyer-article-json-ld'
+const PERSON_JSON_LD_ID = 'mockifyer-person-json-ld'
 const GENERATOR_APP_JSON_LD_ID = 'mockifyer-generator-app-json-ld'
 
 function upsertMeta(name: string, content: string, attribute: 'name' | 'property' = 'name'): void {
@@ -91,7 +94,7 @@ export function usePageSeo(config: PageSeoConfig | undefined): void {
     document.title = title
 
     upsertMeta('description', description)
-    upsertMeta('author', 'Sebastian Gedda')
+    upsertMeta('author', AUTHOR_NAME)
     upsertMeta('robots', robots)
     // Remove legacy keywords meta if a previous build or crawler cache left one.
     document.head.querySelector('meta[name="keywords"]')?.remove()
@@ -121,11 +124,13 @@ export function usePageSeo(config: PageSeoConfig | undefined): void {
     upsertMeta('twitter:description', description)
 
     const isHome = config.path === '/'
+    const isAbout = config.path === '/about'
     const isFaq = config.path === '/faq'
     const isRnMockGuide = config.path === '/guides/how-to-mock-api-calls-in-react-native'
     const isGuideArticle = Boolean(config.path?.startsWith('/guides/'))
     const isGenerator = config.path === '/tools/mock-data-generator'
     upsertJsonLd(JSON_LD_ID, isHome ? buildSoftwareApplicationJsonLd() : null)
+    upsertJsonLd(PERSON_JSON_LD_ID, isAbout ? buildCreatorPersonJsonLd() : null)
     upsertJsonLd(
       FAQ_JSON_LD_ID,
       isFaq
@@ -161,6 +166,7 @@ export function usePageSeo(config: PageSeoConfig | undefined): void {
       upsertMeta('og:image', OG_IMAGE_URL, 'property')
       upsertMeta('twitter:image', OG_IMAGE_URL)
       upsertJsonLd(JSON_LD_ID, buildSoftwareApplicationJsonLd())
+      upsertJsonLd(PERSON_JSON_LD_ID, null)
       upsertJsonLd(FAQ_JSON_LD_ID, null)
       upsertJsonLd(ARTICLE_JSON_LD_ID, null)
       upsertJsonLd(GENERATOR_APP_JSON_LD_ID, null)
