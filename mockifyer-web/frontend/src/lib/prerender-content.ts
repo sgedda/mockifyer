@@ -42,6 +42,7 @@ export interface PrerenderLink {
 export interface PrerenderSection {
   heading: string
   paragraphs: string[]
+  bullets?: string[]
 }
 
 export interface PrerenderImage {
@@ -704,7 +705,7 @@ function buildAboutBody(): PrerenderBodyContent {
       height: AUTHOR_PHOTO_DISPLAY_SIZE,
     },
     summary:
-      'Mockifyer is built and maintained by Sebastian Gedda, a full-stack software engineer based in Stockholm, Sweden. He builds mobile apps with React Native and Expo, and backends with Node.js and .NET. As a consultant he has also built identity and login integrations with OIDC and passkeys. Mockifyer is his open-source project for recording and replaying HTTP API mocks. It is primarily for React Native and Expo, and also works for web and Node apps.',
+      'Sebastian Gedda is a full-stack software engineer based in Stockholm, Sweden. Mockifyer is built and maintained by Sebastian Gedda. He builds mobile apps with React Native and Expo, and backends with Node.js and .NET. As a consultant he has also built identity and login integrations with OIDC and passkeys. Mockifyer is his open-source project for recording and replaying HTTP API mocks. Focus areas include React Native & Expo, Node.js, .NET, and OIDC & passkeys.',
     sections: [
       {
         heading: 'Outside of work',
@@ -715,14 +716,19 @@ function buildAboutBody(): PrerenderBodyContent {
       {
         heading: 'About the project',
         paragraphs: [
-          'Mockifyer is primarily for React Native and Expo, and also works for web and Node. It intercepts fetch and axios in the JavaScript runtime, so it runs on simulators and real devices without a service worker or native proxy setup. The local dashboard can switch scenarios on a running device or simulator, and date control helps keep Maestro E2E runs stable.',
-          'Explore the source on GitHub, browse the npm packages page, follow Getting Started, or reach out through Contact with questions and feedback. The project is open source under the MIT license. Use it locally with no account, no cloud, and no telemetry — mocks stay in your repository so scenarios and drift checks travel with your code.',
+          'Mockifyer is primarily for React Native and Expo, and also works for web and Node.',
+        ],
+        bullets: [
+          'It intercepts fetch and axios in the JavaScript runtime, so it runs on simulators and real devices without a service worker or native proxy setup.',
+          'The local dashboard can switch scenarios on a running device or simulator.',
+          'Date control helps keep Maestro E2E runs stable.',
         ],
       },
       {
-        heading: 'Find Sebastian online',
+        heading: 'Explore and connect',
         paragraphs: [
-          'Find Sebastian Gedda on GitHub at https://github.com/sgedda, on LinkedIn at https://www.linkedin.com/in/sgedda/, and on dev.to at https://dev.to/sgedda. The About page links those profiles next to the Mockifyer repository and documentation.',
+          'Explore the source on GitHub, browse the npm packages page, follow Getting Started, or reach out through Contact with questions and feedback. The project is open source under the MIT license. Use it locally with no account, no cloud, and no telemetry — mocks stay in your repository so scenarios and drift checks travel with your code.',
+          'Find Sebastian Gedda on GitHub at https://github.com/sgedda, on LinkedIn at https://www.linkedin.com/in/sgedda/, and on dev.to at https://dev.to/sgedda.',
         ],
       },
     ],
@@ -902,7 +908,13 @@ export function renderPrerenderBodyHtml(content: PrerenderBodyContent): string {
       const paragraphs = section.paragraphs
         .map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`)
         .join('')
-      return `<section><h2>${escapeHtml(section.heading)}</h2>${paragraphs}</section>`
+      const bullets =
+        section.bullets && section.bullets.length > 0
+          ? `<ul>${section.bullets
+              .map((bullet) => `<li>${escapeHtml(bullet)}</li>`)
+              .join('')}</ul>`
+          : ''
+      return `<section><h2>${escapeHtml(section.heading)}</h2>${paragraphs}${bullets}</section>`
     })
     .join('')
 
