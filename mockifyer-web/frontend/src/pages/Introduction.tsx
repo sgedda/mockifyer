@@ -177,7 +177,7 @@ export default function Introduction() {
                 className="border-2 border-primary/20"
               />
               <p className="text-center text-sm text-muted-foreground mt-3">
-                Self-contained demo: records one call, replays it with the network blocked (~10
+                Self-contained demo: records one call, replays offline, keeps ./mockifyer-try/ (~10
                 seconds)
               </p>
               <div className="mt-4 flex justify-center">
@@ -214,8 +214,11 @@ export default function Introduction() {
                     <div className="text-zinc-400 ml-4 text-xs">
                       Response: {`{"message":"Hello from Mockifyer!"}`}
                     </div>
-                    <div className="text-green-400 mt-2">✓ Same response, served from mock</div>
-                    <div className="text-zinc-500 mt-3">Next: npx mockifyer init</div>
+                    <div className="text-green-400 mt-2">✓ Kept ./mockifyer-try/ (mock-data, replay.mjs)</div>
+                    <div className="text-zinc-500 mt-3">
+                      Try: node mockifyer-try/replay.mjs · Dashboard: npx @sgedda/mockifyer-dashboard
+                      --path ./mockifyer-try/mock-data
+                    </div>
                   </div>
                 </div>
               </div>
