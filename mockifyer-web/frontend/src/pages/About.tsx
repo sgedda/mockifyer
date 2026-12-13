@@ -9,6 +9,7 @@ import {
   Github,
   Linkedin,
   Mail,
+  Newspaper,
   Package,
   Rocket,
 } from 'lucide-react'
@@ -16,6 +17,7 @@ import {
   AUTHOR_DEVTO,
   AUTHOR_GITHUB,
   AUTHOR_LINKEDIN,
+  AUTHOR_MEDIUM,
   AUTHOR_NAME,
   AUTHOR_PHOTO_DISPLAY_SIZE,
   AUTHOR_PHOTO_PATH,
@@ -92,6 +94,12 @@ export default function About() {
               <a href={AUTHOR_DEVTO} target="_blank" rel="noopener noreferrer">
                 <BookOpen className="mr-1.5 h-4 w-4" />
                 dev.to
+              </a>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <a href={AUTHOR_MEDIUM} target="_blank" rel="noopener noreferrer">
+                <Newspaper className="mr-1.5 h-4 w-4" />
+                Medium
               </a>
             </Button>
           </div>

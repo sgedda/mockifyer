@@ -42,7 +42,13 @@ export const AUTHOR_NAME = 'Sebastian Gedda'
 export const AUTHOR_GITHUB = 'https://github.com/sgedda'
 export const AUTHOR_DEVTO = 'https://dev.to/sgedda'
 export const AUTHOR_LINKEDIN = 'https://www.linkedin.com/in/sgedda/'
-export const AUTHOR_SAME_AS = [AUTHOR_GITHUB, AUTHOR_DEVTO, AUTHOR_LINKEDIN] as const
+export const AUTHOR_MEDIUM = 'https://medium.com/@sgedda'
+export const AUTHOR_SAME_AS = [
+  AUTHOR_GITHUB,
+  AUTHOR_DEVTO,
+  AUTHOR_LINKEDIN,
+  AUTHOR_MEDIUM,
+] as const
 export const AUTHOR_JOB_TITLE = 'Full-stack Software Engineer'
 /** Short Person description for /about JSON-LD (RN/Expo-first positioning). */
 export const AUTHOR_PERSON_DESCRIPTION =
