@@ -29,6 +29,8 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 var verify_prerender_exports = {};
 __export(verify_prerender_exports, {
+  MIN_SITEMAP_BODY_WORDS: () => MIN_SITEMAP_BODY_WORDS,
+  MIN_SITEMAP_INTERNAL_LINKS: () => MIN_SITEMAP_INTERNAL_LINKS,
   verify: () => verify
 });
 module.exports = __toCommonJS(verify_prerender_exports);
@@ -40,9 +42,8 @@ var import_prerender_paths = require("./lib/prerender-paths");
 const HOMEPAGE_CANONICAL = `${import_seo_config.SITE_URL}/`;
 const MAX_TITLE_LENGTH = 60;
 const MAX_DESCRIPTION_LENGTH = 155;
-const MIN_CONTENT_WORDS = 80;
-const MIN_INTERNAL_LINKS = 3;
-const MIN_BROWSER_WORDS = 120;
+const MIN_SITEMAP_BODY_WORDS = 150;
+const MIN_SITEMAP_INTERNAL_LINKS = 1;
 function extractRootHtml(html) {
   const rootMatch = html.match(/<div id="root"([^>]*)>([\s\S]*)<\/div>\s*<\/body>/i) ?? html.match(/<div id="root"([^>]*)>([\s\S]*)<\/div>\s*<script/i);
   return rootMatch?.[2] ?? "";
@@ -240,21 +241,21 @@ function verify() {
     if (routePath !== "/" && /id="root"><\/div>/.test(html)) {
       failures.push({ route: routePath, reason: "empty #root (SPA shell only)" });
     }
-    const requireFullBody = import_prerender_content.CONTENT_ROUTES_WITH_FULL_BODY.has(routePath) || prerenderMode === "browser" && !seo.noIndex && routePath !== "/contact";
-    if (requireFullBody) {
+    const requireSitemapBody = !seo.noIndex;
+    if (requireSitemapBody) {
       const wordCount = countWordsInRoot(html);
       const linkCount = countInternalLinksInRoot(html);
-      const minWords = prerenderMode === "browser" ? MIN_BROWSER_WORDS : MIN_CONTENT_WORDS;
+      const minWords = import_prerender_content.SHORT_BODY_WORD_ALLOWLIST[routePath] ?? MIN_SITEMAP_BODY_WORDS;
       if (wordCount < minWords) {
         failures.push({
           route: routePath,
           reason: `content body has ${wordCount} words, expected >= ${minWords}`
         });
       }
-      if (linkCount < MIN_INTERNAL_LINKS) {
+      if (linkCount < MIN_SITEMAP_INTERNAL_LINKS) {
         failures.push({
           route: routePath,
-          reason: `content body has ${linkCount} internal links, expected >= ${MIN_INTERNAL_LINKS}`
+          reason: `content body has ${linkCount} internal links, expected >= ${MIN_SITEMAP_INTERNAL_LINKS}`
         });
       }
     }
@@ -281,5 +282,7 @@ if (require.main === module) {
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  MIN_SITEMAP_BODY_WORDS,
+  MIN_SITEMAP_INTERNAL_LINKS,
   verify
 });
