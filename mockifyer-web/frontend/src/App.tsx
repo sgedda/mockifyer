@@ -17,6 +17,7 @@ import E2ETutorial from './pages/E2ETutorial'
 const DateConfig = lazy(() => import('./pages/DateConfig'))
 const ConfigReference = lazy(() => import('./pages/ConfigReference'))
 const Contact = lazy(() => import('./pages/Contact'))
+const About = lazy(() => import('./pages/About'))
 const Comparisons = lazy(() => import('./pages/Comparisons'))
 const Features = lazy(() => import('./pages/Features'))
 const FAQ = lazy(() => import('./pages/FAQ'))
@@ -138,6 +139,7 @@ function App() {
               <Route path="/comparisons" element={<Comparisons />} />
               <Route path="/e2e-tutorial" element={<E2ETutorial />} />
               <Route path="/contact" element={<Contact />} />
+              <Route path="/about" element={<About />} />
               <Route path="/tools/mock-data-generator" element={<MockDataGenerator />} />
               
               {/* 404 catch-all */}
