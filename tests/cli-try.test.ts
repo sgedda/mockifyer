@@ -85,13 +85,18 @@ describe('mockifyer try CLI', () => {
     expect(fs.existsSync(path.join(mockRoot, 'production'))).toBe(false);
 
     const replaySrc = fs.readFileSync(path.join(demoDir, 'replay.mjs'), 'utf8');
+    expect(replaySrc).toContain('BAKED_CORE_ENTRY');
+    expect(replaySrc).toContain('FilesystemProvider');
     expect(replaySrc).toContain('setupMockifyer');
     expect(replaySrc).toContain('useGlobalFetch: true');
     expect(replaySrc).toContain("domainPathRulesMode: 'off'");
     expect(replaySrc).toContain('localhost:');
+    // Core entry must be an absolute path so empty-folder npx users can replay without npm i.
+    expect(replaySrc).toMatch(/BAKED_CORE_ENTRY = "\/[^"]+index\.js"/);
 
     const readme = fs.readFileSync(path.join(demoDir, 'README.md'), 'utf8');
     expect(readme).toContain('npx @sgedda/mockifyer-dashboard --path ./mockifyer-try/mock-data');
+    expect(readme).toMatch(/no install needed/i);
     expect(readme).toMatch(/selective/i);
     expect(readme).toMatch(/does \*\*not\*\*[\s\S]*auto-record every response/i);
   });
