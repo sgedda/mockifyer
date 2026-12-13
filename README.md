@@ -59,7 +59,7 @@ npm install @sgedda/mockifyer-core @sgedda/mockifyer-axios
 
 ```bash
 npx -p @sgedda/mockifyer-core mockifyer init   # detects axios/fetch/React Native, prints setup with selective recording
-npx -p @sgedda/mockifyer-core mockifyer try    # records one real request, then replays it with the network blocked
+npx -p @sgedda/mockifyer-core mockifyer try    # records one request, replays offline, keeps ./mockifyer-try/ (use --clean for temp)
 ```
 
 **AI assistants** in your app repo (editor-agnostic):
@@ -141,7 +141,7 @@ setupMockifyer({
 const response = await axios.get('https://api.example.com/data');
 ```
 
-**Date manipulation:** use **`getCurrentDate()`** from the same package you use for `setupMockifyer` instead of `new Date()`, so fixed date / offset / timezone apply. With the dashboard Redis/SQLite proxy, that call follows the **active scenario’s Date Config** (a client-lane date wins). Switch scenarios or update the date in the dashboard and `getCurrentDate()` tracks it — no extra arguments.
+**Date manipulation:** use **`getCurrentDate()`** from the same package you use for `setupMockifyer` instead of `new Date()`, so fixed date / offset / timezone apply. Mockifyer never patches global `Date`. With the dashboard Redis/SQLite proxy (Node, RN, **and browser / Expo web**), that call follows the **active scenario’s Date Config** (a client-lane date wins). Switch scenarios or update the date in the dashboard and `getCurrentDate()` tracks it — no extra arguments. Browser details: [docs/BROWSER_USAGE.md](./docs/BROWSER_USAGE.md#time-travel-getcurrentdate-in-the-browser).
 
 ## E2E Tests
 
@@ -194,6 +194,8 @@ export MOCKIFYER_TIMEZONE="America/New_York"
 Priority: env vars → `setupMockifyer` config → system time.
 
 **Scenario dates:** Date manipulation from a scenario's `date-config.json` (or dashboard Date Config) applies only when a **named scenario** is active (e.g. `default`, `checkout`). Traffic under `_scratch` (the temporary unscoped bucket) always uses **real time**. When you switch scenarios, `getCurrentDate()` never serves the previous scenario's date — it returns real time until the new scenario's date config is loaded.
+
+**Browser / Expo web:** `setupMockifyerForWeb({ proxyBaseUrl, clientId })` syncs Date Config from the dashboard (poll + proxy envelopes). Edit a lane at `/date-config?clientId=…` or Settings → Client lanes. Demo mode blocks global Date Config writes but allows per-lane dates.
 
 ## Environment variables (common)
 

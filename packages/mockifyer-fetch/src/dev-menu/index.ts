@@ -1,0 +1,31 @@
+/**
+ * Opt-in React Native / Expo in-app Mockifyer controls for **hosted dashboard client lanes**.
+ *
+ * ```ts
+ * import { MockifyerDevMenu } from '@sgedda/mockifyer-fetch/dev-menu';
+ * ```
+ *
+ * Keep this import off Node / web entry points so `react-native` stays out of those bundles.
+ */
+
+export { MockifyerDevMenu } from './MockifyerDevMenu';
+export { registerMockifyerDevMenuItem } from './register-dev-menu-item';
+export {
+  DEMO_MODE_FORBIDDEN_HINT,
+  DevMenuApiError,
+  loadLaneDevMenuSnapshot,
+  resolveDevMenuClientId,
+  resolveDevMenuDashboardBaseUrl,
+  setLaneFixedDate,
+  setLaneScenario,
+} from './api';
+export type { DevMenuApiOptions, LaneDevMenuSnapshot } from './api';
+export { clientLaneSettingsUrl, dateConfigUrl, CLIENT_LANES_SECTION_ID } from './urls';
+export { toIsoFixedDate, shiftCalendarDays } from './to-iso-fixed-date';
+export type {
+  MockifyerDevMenuBadgeGesture,
+  MockifyerDevMenuBadgePosition,
+  MockifyerDevMenuExtraItem,
+  MockifyerDevMenuHandle,
+  MockifyerDevMenuProps,
+} from './types';

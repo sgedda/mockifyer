@@ -232,13 +232,17 @@ export class RedisMockStore {
   }
 
   /**
-   * Dashboard `/api/proxy` resolution: body **`scenario`** → **`client_scenario:{clientId}`** → (**strict:** stop if lane missing)
-   * → **`active_scenario`** → filesystem **`getCurrentScenario`**.
+   * Dashboard `/api/proxy` resolution:
+   * 1. Body **`scenario`** when the client explicitly opted in (`clientBodyScenarioOverride`),
+   *    or when there is no mapped lane for this clientId (back-compat for clients without lanes)
+   * 2. Else **`client_scenario:{clientId}`** when a lane exists (lane wins over an *implicit*
+   *    body scenario such as a web client defaulting to `"default"`)
+   * 3. (**strict:** stop if lane missing) → **`active_scenario`** → filesystem **`getCurrentScenario`**.
    */
   async resolveProxyScenario(
     scenarioOverride?: string,
     clientId?: string,
-    options?: { strictLaneScenario?: boolean }
+    options?: { strictLaneScenario?: boolean; clientBodyScenarioOverride?: boolean }
   ): Promise<{
     scenario: string | null;
     resolutionSource: ScenarioResolutionSource;
@@ -248,45 +252,59 @@ export class RedisMockStore {
       typeof options?.strictLaneScenario === 'boolean'
         ? options.strictLaneScenario
         : this.strictLaneScenarioResolution;
-    const hadBodyScenarioOverride =
-      typeof scenarioOverride === 'string' && scenarioOverride.trim() !== '';
+    const bodyScenario =
+      typeof scenarioOverride === 'string' && scenarioOverride.trim() !== ''
+        ? scenarioOverride.trim()
+        : undefined;
+    const laneId = typeof clientId === 'string' ? clientId.trim() : '';
+    const explicitBodyOverride = options?.clientBodyScenarioOverride === true && Boolean(bodyScenario);
 
-    if (hadBodyScenarioOverride) {
+    // 1) Explicit body override always wins (SDK sets clientBodyScenarioOverride when pinning).
+    if (explicitBodyOverride) {
       return {
-        scenario: scenarioOverride!.trim(),
+        scenario: bodyScenario!,
         resolutionSource: 'body_override',
-        hadBodyScenarioOverride,
+        hadBodyScenarioOverride: true,
       };
     }
 
-    const laneId = typeof clientId === 'string' ? clientId.trim() : '';
+    if (this.useCentralizedScenario && laneId) {
+      const perClientKey = `${this.keyPrefix}:client_scenario:${laneId}`;
+      const perClientScenario = await this.kv.get(perClientKey);
+      if (typeof perClientScenario === 'string' && perClientScenario.trim()) {
+        // 2) Mapped lane beats an implicit body scenario (e.g. web defaulting to "default").
+        return {
+          scenario: perClientScenario.trim(),
+          resolutionSource: 'lane_redis',
+          hadBodyScenarioOverride: false,
+        };
+      }
+      if (strictLane) {
+        if (!(await this.getLaneGlobalFallback())) {
+          return { scenario: null, resolutionSource: 'lane_redis', hadBodyScenarioOverride: false };
+        }
+        const globalScenario = await this.kv.get(this.activeScenarioKey);
+        return {
+          scenario:
+            typeof globalScenario === 'string' && globalScenario.trim()
+              ? globalScenario.trim()
+              : getCurrentScenario(this.mockDataPath),
+          resolutionSource: 'global_fallback',
+          hadBodyScenarioOverride: false,
+        };
+      }
+    }
+
+    // 3) Body scenario for clients without a mapped lane (back-compat).
+    if (bodyScenario) {
+      return {
+        scenario: bodyScenario,
+        resolutionSource: 'body_override',
+        hadBodyScenarioOverride: true,
+      };
+    }
 
     if (this.useCentralizedScenario) {
-      if (laneId) {
-        const perClientKey = `${this.keyPrefix}:client_scenario:${laneId}`;
-        const perClientScenario = await this.kv.get(perClientKey);
-        if (typeof perClientScenario === 'string' && perClientScenario.trim()) {
-          return {
-            scenario: perClientScenario.trim(),
-            resolutionSource: 'lane_redis',
-            hadBodyScenarioOverride: false,
-          };
-        }
-        if (strictLane) {
-          if (!(await this.getLaneGlobalFallback())) {
-            return { scenario: null, resolutionSource: 'lane_redis', hadBodyScenarioOverride: false };
-          }
-          const globalScenario = await this.kv.get(this.activeScenarioKey);
-          return {
-            scenario:
-              typeof globalScenario === 'string' && globalScenario.trim()
-                ? globalScenario.trim()
-                : getCurrentScenario(this.mockDataPath),
-            resolutionSource: 'global_fallback',
-            hadBodyScenarioOverride: false,
-          };
-        }
-      }
       const centralizedScenario = await this.kv.get(this.activeScenarioKey);
       if (typeof centralizedScenario === 'string' && centralizedScenario.trim()) {
         return {
@@ -1109,6 +1127,51 @@ export class RedisMockStore {
     return JSON.parse(raw) as MockData;
   }
 
+  /**
+   * Find a mock by regenerating each fixture's request key with {@link matchingConfig}
+   * (same algorithm as RedisProvider / MemoryProvider when `ignoreQueryParams` is set).
+   * Used by `/api/proxy` when the client forwards `requestMatching` and the exact hash miss.
+   */
+  async findExactMatchWithConfigInScenario(
+    requestKey: string,
+    scenarioName: string,
+    matchingConfig: { ignoreQueryParams?: Array<string | RegExp>; originRelative?: boolean }
+  ): Promise<{ mockData: MockData; hash: string } | null> {
+    const id = scenarioName.trim();
+    if (!id) return null;
+    if (!matchingConfig?.ignoreQueryParams?.length && !matchingConfig?.originRelative) {
+      return null;
+    }
+
+    const items = await this.list(id);
+    const matches: Array<{ mockData: MockData; hash: string }> = [];
+    for (const item of items) {
+      const mockData = item.mockData;
+      if (!mockData?.request) {
+        continue;
+      }
+      try {
+        const mockKey = generateRequestKey(mockData.request, matchingConfig);
+        if (mockKey === requestKey) {
+          matches.push({ mockData, hash: item.hash });
+        }
+      } catch {
+        continue;
+      }
+    }
+
+    if (matches.length === 0) {
+      return null;
+    }
+
+    matches.sort((a, b) => {
+      const timeA = new Date(a.mockData.timestamp || 0).getTime();
+      const timeB = new Date(b.mockData.timestamp || 0).getTime();
+      return timeB - timeA;
+    });
+    return matches[0] ?? null;
+  }
+
   /** Raw stored mock JSON for an already-resolved scenario (no JSON.parse). */
   async getRawByHashInScenario(hash: string, scenarioName: string): Promise<string | null> {
     const id = scenarioName.trim();
@@ -1590,7 +1653,16 @@ export class RedisMockStore {
     return typeof v === 'string' && v.trim() ? v.trim() : null;
   }
 
-  async setLaneScenario(clientId: string, scenario: string | null): Promise<void> {
+  /**
+   * Set or clear the scenario for a client lane.
+   * @param ttlSec When &gt; 0, the lane scenario key expires after this many seconds
+   *   (visitor isolation for hosted demos). Omit / 0 for a durable assignment.
+   */
+  async setLaneScenario(
+    clientId: string,
+    scenario: string | null,
+    options?: { ttlSec?: number }
+  ): Promise<void> {
     const id = clientId.trim();
     if (!id) throw new Error('clientId is required');
     const key = `${this.keyPrefix}:client_scenario:${id}`;
@@ -1601,9 +1673,30 @@ export class RedisMockStore {
       return;
     }
     assertNotReservedScenarioName(scenario, { allowScratch: true });
-    await this.kv.set(key, scenario);
+    const ttlSec =
+      typeof options?.ttlSec === 'number' && options.ttlSec > 0
+        ? Math.floor(options.ttlSec)
+        : 0;
+    if (ttlSec > 0) {
+      await this.kv.set(key, scenario, 'EX', ttlSec);
+    } else {
+      await this.kv.set(key, scenario);
+    }
     await this.kv.sadd(this.clientLaneIdsSetKey, id);
     await this.kv.sadd(this.scenarioRegistrySetKey, scenario.trim()).catch(() => undefined);
+  }
+
+  /**
+   * Refresh TTL on an existing lane scenario key (e.g. on each `/api/proxy` touch in demo mode).
+   * No-op when the lane has no scenario or `ttlSec` is not positive.
+   */
+  async touchLaneScenarioTtl(clientId: string, ttlSec: number): Promise<void> {
+    const id = clientId.trim();
+    if (!id || !(ttlSec > 0)) return;
+    const key = `${this.keyPrefix}:client_scenario:${id}`;
+    const current = await this.kv.get(key);
+    if (typeof current !== 'string' || !current.trim()) return;
+    await this.kv.set(key, current.trim(), 'EX', Math.floor(ttlSec));
   }
 
   async getLaneOverrideGroup(clientId: string): Promise<string | null> {

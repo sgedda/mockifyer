@@ -12,8 +12,47 @@ import {
 import type { NetworkEvent } from '@sgedda/mockifyer-core';
 import { getDashboardContext } from '../utils/dashboard-context';
 import { createNetworkLogStore } from '../utils/network-log-store';
+import { createDashboardMockStore } from '../utils/create-dashboard-mock-store';
+import { isCentralizedDashboardProvider } from '../utils/dashboard-provider';
 import { hydrateResponsePreviewsForDashboard } from '../utils/network-event-response-hydration';
 import { getAtlasStore, mergeNetworkEventsWithAtlasUsage } from '../utils/atlas-store';
+
+/**
+ * Resolve which network-log scenario bucket(s) to read.
+ * - With `clientId`: use the lane's mapped scenario (so lane traffic is visible even when the
+ *   header picker is still on `_scratch` / global).
+ * - Without `clientId`: keep the header scenario, and also merge in every active lane scenario
+ *   so the Network page is not limited to global/scratch traffic.
+ */
+async function resolveNetworkListScenarios(
+  config: ReturnType<typeof getDashboardContext>['config'],
+  mockDataPath: string,
+  headerScenario: string,
+  clientId: string | undefined
+): Promise<{ scenario: string; additionalScenarios: string[] }> {
+  if (!isCentralizedDashboardProvider(config.provider)) {
+    return { scenario: headerScenario, additionalScenarios: [] };
+  }
+  const mockStore = createDashboardMockStore(config, mockDataPath);
+  try {
+    const lane = clientId?.trim();
+    if (lane) {
+      const resolved = await mockStore.getResolvedScenario(undefined, lane);
+      return { scenario: resolved, additionalScenarios: [] };
+    }
+    const lanes = await mockStore.listClientLanes().catch(() => [] as Array<{ scenario: string }>);
+    const additionalScenarios = [
+      ...new Set(
+        lanes
+          .map((l) => (typeof l.scenario === 'string' ? l.scenario.trim() : ''))
+          .filter((s) => Boolean(s) && s !== headerScenario)
+      ),
+    ];
+    return { scenario: headerScenario, additionalScenarios };
+  } finally {
+    await mockStore.close().catch(() => undefined);
+  }
+}
 
 const router = express.Router();
 
@@ -197,15 +236,21 @@ router.get('/explain', async (req: Request, res: Response) => {
 
 router.get('/', async (req: Request, res: Response) => {
   const { mockDataPath, config } = getDashboardContext(req);
-  const scenario = resolveScenario(req, mockDataPath);
+  const headerScenario = resolveScenario(req, mockDataPath);
   const clientId = typeof req.query.clientId === 'string' ? req.query.clientId : undefined;
   const since = typeof req.query.since === 'string' ? req.query.since : undefined;
   const limit = parseLimit(req.query.limit);
 
   const store = createNetworkLogStore(config);
   try {
+    const { scenario, additionalScenarios } = await resolveNetworkListScenarios(
+      config,
+      mockDataPath,
+      headerScenario,
+      clientId
+    );
     const [{ events, ephemeral }, networkLogConfig] = await Promise.all([
-      store.list({ scenario, clientId, limit, since }),
+      store.list({ scenario, clientId, limit, since, additionalScenarios }),
       store.getConfig(scenario),
     ]);
     const hydrated = await hydrateResponsePreviewsForDashboard(events, config, mockDataPath, scenario, {
@@ -214,6 +259,8 @@ router.get('/', async (req: Request, res: Response) => {
     const withUsage = mergeNetworkEventsWithAtlasUsage(scenario, hydrated).map(polishNetworkEventBodies);
     return res.json({
       scenario,
+      headerScenario,
+      includedScenarios: [scenario, ...additionalScenarios],
       provider: config.provider,
       ephemeral,
       networkLogConfig,

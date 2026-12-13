@@ -13,6 +13,7 @@ jobs:
   quality:
     name: Quality Check
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -24,12 +25,36 @@ jobs:
 
       # Root tests import dashboard source (createServer, Redis store, proxy).
       # Those files resolve `express` / `undici` from the dashboard package, not root.
+      # Use lockfiles + --ignore-scripts: mockifyer-web postinstall runs a full site
+      # build (Playwright prerender) and puppeteer postinstall downloads Chromium —
+      # that has hung this step for hours with no output (see docs/HOSTED_DASHBOARD.md).
       - name: Install dashboard dependencies (for tests)
+        timeout-minutes: 10
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "1"
         run: |
-          npm --prefix packages/mockifyer-core install
-          npm --prefix packages/mockifyer-generator install
-          npm --prefix packages/mockifyer-dashboard install
-          npm --prefix mockifyer-web install
+          npm --prefix packages/mockifyer-core ci --ignore-scripts
+          npm --prefix packages/mockifyer-generator ci --ignore-scripts
+          npm --prefix packages/mockifyer-dashboard ci --ignore-scripts
+          # No package-lock.json; --ignore-scripts skips postinstall→build + browser downloads
+          npm --prefix mockifyer-web install --ignore-scripts --no-audit --no-fund --legacy-peer-deps
+
+      # --ignore-scripts skips better-sqlite3's install script (native prebuild /
+      # compile). Root tests that spin up the sqlite dashboard need the .node
+      # binding. Rebuild only that package — do not run package lifecycle scripts
+      # that would trigger mockifyer-web postinstall or browser downloads.
+      - name: Rebuild better-sqlite3 native bindings
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "1"
+        run: |
+          npm --prefix packages/mockifyer-dashboard rebuild better-sqlite3
+          if [ -d node_modules/better-sqlite3 ]; then
+            npm rebuild better-sqlite3
+          fi
 
       - name: Build packages
         run: npm run build
@@ -41,6 +66,7 @@ jobs:
     name: Publish to npm and GitHub Packages
     needs: quality
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
       packages: write

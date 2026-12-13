@@ -2,6 +2,14 @@ import { omitProxyUpstreamRequestHeaders } from '@sgedda/mockifyer-core';
 import { Agent, fetch as undiciFetch, type RequestInit as UndiciRequestInit } from 'undici';
 import { wrapProxyUpstreamFetchError } from './proxy-upstream-error';
 import { rewriteEmulatorLoopbackUrl } from './rewrite-emulator-loopback-url';
+import {
+  evaluateProxyUpstreamUrl,
+  isProxyUpstreamGuardActive,
+  PROXY_UPSTREAM_MAX_REDIRECTS,
+  type DnsLookupFn,
+  type ProxyUpstreamGuardOptions,
+  type ProxyUpstreamGuardResult,
+} from './proxy-upstream-guard';
 
 let insecureDispatcher: Agent | undefined;
 
@@ -133,4 +141,121 @@ export async function fetchProxyUpstreamAndReadText(
     if (debug) console.log(`[ProxyUpstream] response.text() failed after ${errorDuration}ms total: ${error instanceof Error ? error.message : String(error)}`);
     throw wrapProxyUpstreamFetchError(init.method, url, error);
   }
+}
+
+export type GuardedProxyUpstreamFetchResult =
+  | { ok: true; response: Response; rawText: string }
+  | { ok: false; block: ProxyUpstreamGuardResult };
+
+function isRedirectStatus(status: number): boolean {
+  return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
+}
+
+/**
+ * Like {@link fetchProxyUpstreamAndReadText}, but when the SSRF guard is active:
+ * validates the target (and every redirect hop) before connecting, and never
+ * auto-follows redirects to blocked hosts.
+ */
+export async function fetchProxyUpstreamAndReadTextGuarded(
+  url: string,
+  init: RequestInit,
+  tlsInsecure: boolean,
+  guard: ProxyUpstreamGuardOptions,
+  dnsLookup?: DnsLookupFn
+): Promise<GuardedProxyUpstreamFetchResult> {
+  if (!isProxyUpstreamGuardActive(guard)) {
+    const result = await fetchProxyUpstreamAndReadText(url, init, tlsInsecure);
+    return { ok: true, ...result };
+  }
+
+  let currentUrl = rewriteEmulatorLoopbackUrl(url);
+  let currentInit: RequestInit = { ...init, redirect: 'manual' };
+  // Drop hop-by-body methods' body after 303 / after GET conversion on 301/302.
+  const originalMethod = String(init.method || 'GET').toUpperCase();
+
+  for (let hop = 0; hop <= PROXY_UPSTREAM_MAX_REDIRECTS; hop++) {
+    const verdict = await evaluateProxyUpstreamUrl(currentUrl, guard, dnsLookup);
+    if (!verdict.allowed) {
+      return {
+        ok: false,
+        block:
+          hop === 0
+            ? verdict
+            : {
+                ...verdict,
+                reason: verdict.reason === 'invalid_url' ? verdict.reason : 'redirect_blocked',
+                message:
+                  verdict.reason === 'invalid_url'
+                    ? verdict.message
+                    : `Redirect hop blocked: ${verdict.message || 'upstream target not allowed.'}`,
+              },
+      };
+    }
+
+    const { response, rawText } = await fetchProxyUpstreamAndReadText(
+      currentUrl,
+      currentInit,
+      tlsInsecure
+    );
+
+    if (!isRedirectStatus(response.status)) {
+      return { ok: true, response, rawText };
+    }
+
+    const location = response.headers.get('location');
+    if (!location) {
+      return { ok: true, response, rawText };
+    }
+
+    if (hop === PROXY_UPSTREAM_MAX_REDIRECTS) {
+      return {
+        ok: false,
+        block: {
+          allowed: false,
+          reason: 'too_many_redirects',
+          message: `Upstream redirected more than ${PROXY_UPSTREAM_MAX_REDIRECTS} times.`,
+        },
+      };
+    }
+
+    let nextUrl: string;
+    try {
+      nextUrl = new URL(location, currentUrl).toString();
+    } catch {
+      return {
+        ok: false,
+        block: {
+          allowed: false,
+          reason: 'redirect_blocked',
+          message: `Upstream returned an invalid redirect Location: ${location}`,
+        },
+      };
+    }
+
+    const nextMethod =
+      response.status === 303
+        ? 'GET'
+        : response.status === 301 || response.status === 302
+          ? originalMethod === 'POST'
+            ? 'GET'
+            : originalMethod
+          : originalMethod;
+
+    currentUrl = rewriteEmulatorLoopbackUrl(nextUrl);
+    currentInit = {
+      ...currentInit,
+      method: nextMethod,
+      redirect: 'manual',
+      ...(nextMethod === 'GET' || nextMethod === 'HEAD' ? { body: undefined } : {}),
+    };
+  }
+
+  return {
+    ok: false,
+    block: {
+      allowed: false,
+      reason: 'too_many_redirects',
+      message: `Upstream redirected more than ${PROXY_UPSTREAM_MAX_REDIRECTS} times.`,
+    },
+  };
 }

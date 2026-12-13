@@ -1,3 +1,6 @@
+import type { ProxyRequestMatching } from './proxy-request-matching';
+import { buildProxyRequestMatching } from './proxy-request-matching';
+
 export function buildDashboardProxyEnvelope(params: {
   url: string;
   method: string;
@@ -14,6 +17,18 @@ export function buildDashboardProxyEnvelope(params: {
   recordResponses: boolean | Array<string | RegExp>;
   strictLaneScenario: boolean;
   upstreamTlsInsecure: boolean;
+  /**
+   * Client request-matching options (e.g. `ignoreQueryParams`) so dashboard mock lookup
+   * matches local memory/filesystem providers. Optional / absent → exact URL hash (legacy).
+   */
+  requestMatching?: {
+    ignoreQueryParams?: Array<string | RegExp>;
+  };
+  /**
+   * Pre-serialized {@link ProxyRequestMatching}. When set, used as-is (takes precedence over
+   * {@link requestMatching} for the envelope field).
+   */
+  proxyRequestMatching?: ProxyRequestMatching;
 }): Record<string, unknown> {
   const {
     url,
@@ -30,6 +45,8 @@ export function buildDashboardProxyEnvelope(params: {
     recordResponses,
     strictLaneScenario,
     upstreamTlsInsecure,
+    requestMatching,
+    proxyRequestMatching,
   } = params;
   
   // Resolve recordResponses to boolean for the proxy envelope using URL-aware matching
@@ -42,6 +59,8 @@ export function buildDashboardProxyEnvelope(params: {
     resolvedRecordResponses = shouldRecordResponseForUrl(url, recordResponses);
   }
   
+  const trimmedScenario =
+    typeof scenario === 'string' && scenario.trim() ? scenario.trim() : undefined;
   const envelope: Record<string, unknown> = {
     url,
     method,
@@ -51,7 +70,10 @@ export function buildDashboardProxyEnvelope(params: {
     parentRequestId,
     headers,
     body,
-    scenario,
+    scenario: trimmedScenario,
+    // SDK only puts scenario on the envelope when the caller opted in (proxyScenario /
+    // MOCKIFYER_SCENARIO / launch scenario). Signal that so a mapped lane does not win.
+    ...(trimmedScenario ? { clientBodyScenarioOverride: true } : {}),
     recordResponses: resolvedRecordResponses,
     strictLaneScenario,
     upstreamTlsInsecure,
@@ -65,6 +87,14 @@ export function buildDashboardProxyEnvelope(params: {
   }
   if (typeof recordOnMiss === 'boolean') {
     envelope.record = recordOnMiss;
+  }
+  const matching =
+    proxyRequestMatching ??
+    buildProxyRequestMatching({
+      ignoreQueryParams: requestMatching?.ignoreQueryParams,
+    });
+  if (matching) {
+    envelope.requestMatching = matching;
   }
   return envelope;
 }

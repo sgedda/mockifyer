@@ -5,6 +5,7 @@ import { supportsDashboardProxy } from '../utils/dashboard-provider';
 import { RedisMockStore } from '../utils/redis-mock-store';
 import {
   findMockOnDiskByRequestHash,
+  findMockOnDiskWithMatchingConfig,
   mirrorRecordedMockToDisk,
   mirroredMockRelativePath,
 } from '../utils/redis-disk-mirror';
@@ -41,15 +42,21 @@ import {
   resolveOverrideGroupIdForServe,
   MOCKIFYER_OVERRIDE_GROUP_HEADER,
   getScenarioFolderPath,
+  parseProxyRequestMatching,
   type MockData,
 } from '@sgedda/mockifyer-core';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { wrapProxyUpstreamFetchError } from '../utils/proxy-upstream-error';
-import { fetchProxyUpstreamAndReadText } from '../utils/proxy-upstream-fetch';
+import { fetchProxyUpstreamAndReadTextGuarded } from '../utils/proxy-upstream-fetch';
 import { shouldWriteNewProxyRecording } from '../utils/proxy-record-existing';
 import { rewriteEmulatorLoopbackUrl } from '../utils/rewrite-emulator-loopback-url';
+import {
+  proxyUpstreamBlockedErrorMessage,
+  resolveProxyUpstreamGuardOptions,
+  type ProxyUpstreamGuardResult,
+} from '../utils/proxy-upstream-guard';
 import { loadMergedOverrideGroupState } from '../utils/override-group-persist';
 import {
   appendProxyNetworkEvent,
@@ -134,9 +141,56 @@ function proxyTraceResponseFields(
   return trace;
 }
 
+function sendProxyUpstreamBlocked(
+  res: Response,
+  args: {
+    block: ProxyUpstreamGuardResult;
+    hash: string;
+    clientId?: string;
+    deviceId?: string;
+    scenarioResolution?: unknown;
+    logNetworkEvent: (partial: Parameters<typeof appendProxyNetworkEvent>[1]) => void;
+    upperMethod: string;
+    url: string;
+    headers: unknown;
+    body: unknown;
+  }
+): Response {
+  const error = proxyUpstreamBlockedErrorMessage(args.block);
+  args.logNetworkEvent({
+    method: args.upperMethod,
+    url: args.url,
+    clientId: args.clientId || null,
+    deviceId: args.deviceId || null,
+    source: 'blocked',
+    status: 403,
+    requestHash: args.hash,
+    requestHeaders: toRecordStringHeaders(args.headers),
+    ...proxyNetworkBodyFields(args.body),
+    errorMessage: error,
+  });
+  return res.status(403).json({
+    proxied: false,
+    source: 'blocked',
+    reason: args.block.reason,
+    hash: args.hash,
+    clientId: args.clientId || null,
+    deviceId: args.deviceId || null,
+    error,
+    ...(args.scenarioResolution !== undefined
+      ? { scenarioResolution: args.scenarioResolution }
+      : {}),
+    ...(args.block.hostname ? { blockedHost: args.block.hostname } : {}),
+  });
+}
+
 router.post('/', async (req: Request, res: Response) => {
   const { mockDataPath, config } = getDashboardContext(req);
   const debugProxy = process.env.MOCKIFYER_PROXY_DEBUG === 'true';
+  const proxyUpstreamGuard = resolveProxyUpstreamGuardOptions({
+    demoMode: config.demoMode === true,
+    proxyAllowedHosts: config.proxyAllowedHosts,
+  });
 
   if (!supportsDashboardProxy(config.provider)) {
     return res.status(400).json({ error: "Proxy requires dashboard provider 'redis' or 'sqlite'." });
@@ -195,8 +249,16 @@ router.post('/', async (req: Request, res: Response) => {
     register: false,
   });
   const bodyScenario = typeof scenario === 'string' && scenario.trim() ? scenario.trim() : undefined;
+  const clientBodyScenarioOverride =
+    req.body?.clientBodyScenarioOverride === true ||
+    req.body?.clientBodyScenarioOverride === 'true' ||
+    req.body?.clientBodyScenarioOverride === 1;
 
   const normalizedRequestBody = normalizeProxyBodyForRequestKey(body);
+  const proxyRequestMatching = parseProxyRequestMatching(req.body?.requestMatching);
+  const matchingConfig = proxyRequestMatching?.ignoreQueryParams?.length
+    ? { ignoreQueryParams: proxyRequestMatching.ignoreQueryParams }
+    : undefined;
 
   const storedRequest = {
     method: upperMethod,
@@ -206,7 +268,7 @@ router.post('/', async (req: Request, res: Response) => {
     queryParams: undefined as any,
   };
 
-  const requestKey = generateRequestKey(storedRequest as any);
+  const requestKey = generateRequestKey(storedRequest as any, matchingConfig);
   const hash = sha256Hex(requestKey);
 
   const store = createDashboardMockStore(config, mockDataPath);
@@ -235,11 +297,19 @@ router.post('/', async (req: Request, res: Response) => {
   try {
     if (clientId) {
       runInBackground(store.recordLaneSeen(clientId));
+      const laneTtl =
+        typeof config.clientLaneTtlSec === 'number' && config.clientLaneTtlSec > 0
+          ? config.clientLaneTtlSec
+          : 0;
+      if (laneTtl > 0) {
+        runInBackground(store.touchLaneScenarioTtl(clientId, laneTtl));
+      }
     }
     if (clientId && deviceId) runInBackground(store.recordLaneDeviceSeen(clientId, deviceId));
 
     const resolution = await store.resolveProxyScenario(bodyScenario, clientId, {
       strictLaneScenario: requestStrictLane,
+      clientBodyScenarioOverride,
     });
 
     if (resolution.scenario !== null) {
@@ -305,11 +375,27 @@ router.post('/', async (req: Request, res: Response) => {
         init.body = upstreamBody.body as RequestInit['body'];
       }
 
-      const { response: upstreamRes, rawText } = await fetchProxyUpstreamAndReadText(
+      const guarded = await fetchProxyUpstreamAndReadTextGuarded(
         url,
         init,
-        upstreamTlsInsecure
+        upstreamTlsInsecure,
+        proxyUpstreamGuard
       );
+      if (!guarded.ok) {
+        return sendProxyUpstreamBlocked(res, {
+          block: guarded.block,
+          hash,
+          clientId,
+          deviceId,
+          scenarioResolution: resolution,
+          logNetworkEvent,
+          upperMethod,
+          url,
+          headers,
+          body,
+        });
+      }
+      const { response: upstreamRes, rawText } = guarded;
       const contentType = upstreamRes.headers.get('content-type') || '';
 
       let data: any = rawText;
@@ -371,6 +457,10 @@ router.post('/', async (req: Request, res: Response) => {
         store.getDomainPathRules(resolvedScenarioName),
       ]);
     effectiveRecord = typeof record === 'boolean' ? record : proxyConfig?.recordOnMiss ?? true;
+    // Hosted demo: never persist new mocks from visitor traffic.
+    if (config.demoMode === true) {
+      effectiveRecord = false;
+    }
     const proxyRecordingExclusions = parseRecordingExclusionsEnv();
     if (
       effectiveRecord &&
@@ -396,6 +486,8 @@ router.post('/', async (req: Request, res: Response) => {
     mock = storedMock;
     let mockSource: 'redis' | 'disk' = 'redis';
     let mockFilename = mirroredMockRelativePath(hash);
+    /** When ignore-list scan finds a fixture, prefer that fixture's stored hash for logs/filenames. */
+    let matchedHash = hash;
 
     const overrideGroupHydrate = {
       clientId,
@@ -407,12 +499,41 @@ router.post('/', async (req: Request, res: Response) => {
     const overrideGroupId = resolveOverrideGroupIdForServe(scenarioPath, overrideGroupHydrate);
     ensureOverrideGroupRuntimeForScenarioPath(scenarioPath, overrideGroupHydrate);
 
+    // Exact hash can miss when the client ignores query params that were present when the mock
+    // was recorded (different lat/lon, utm_*, etc.). Scan with the same matching config as local providers.
+    if (!mock && matchingConfig) {
+      const configHit = await store.findExactMatchWithConfigInScenario(
+        requestKey,
+        resolvedScenarioName,
+        matchingConfig
+      );
+      if (configHit) {
+        mock = configHit.mockData;
+        matchedHash = configHit.hash;
+        mockFilename = mirroredMockRelativePath(matchedHash);
+        mockSource = 'redis';
+      }
+    }
+
     if (!mock && redisDisk.readFallback) {
       const diskHit = findMockOnDiskByRequestHash(mockDataPath, resolvedScenarioName, hash);
       if (diskHit) {
         mock = diskHit.mockData;
         mockFilename = diskHit.filename;
         mockSource = 'disk';
+      } else if (matchingConfig) {
+        const diskConfigHit = findMockOnDiskWithMatchingConfig(
+          mockDataPath,
+          resolvedScenarioName,
+          requestKey,
+          matchingConfig
+        );
+        if (diskConfigHit) {
+          mock = diskConfigHit.mockData;
+          mockFilename = diskConfigHit.filename;
+          matchedHash = diskConfigHit.hash;
+          mockSource = 'disk';
+        }
       }
     }
 
@@ -507,6 +628,9 @@ router.post('/', async (req: Request, res: Response) => {
     const shouldPersistLiveCapture = mock
       ? resolveShouldPersistLiveCapture(mock as MockData, {})
       : false;
+    // Passthrough / refresh modes may still return the live body to this caller.
+    // Demo mode must not write that body back over the shared catalog.
+    const persistLiveCapture = shouldPersistLiveCapture && config.demoMode !== true;
     const refreshPassthrough = resolveRefreshPassthroughRecordings({});
     const existingSnapshot = mock != null && mockHasCapturableResponse(mock as MockData);
     if (
@@ -525,7 +649,11 @@ router.post('/', async (req: Request, res: Response) => {
     }
 
     const mockNeedsUpstream = !mock || mockRequiresUpstreamFetch(mock as MockData);
+    // recordResponses can turn recording back on after the demo gate above.
+    // Hosted demo must stay read-only even when the client, a path rule, or the
+    // scenario proxy config asks to store response bodies.
     if (
+      config.demoMode !== true &&
       recordResolution.recordResponses &&
       mockNeedsUpstream &&
       shouldWriteNewProxyRecording(mock as MockData | null)
@@ -587,11 +715,29 @@ router.post('/', async (req: Request, res: Response) => {
       init.body = upstreamBody.body as RequestInit['body'];
     }
 
-    const { response: upstreamRes, rawText } = await fetchProxyUpstreamAndReadText(
+    // Host allow-list / private-IP checks run only for real upstream fetches.
+    // Mock hits above already returned — mocked responses for any host still work.
+    const guarded = await fetchProxyUpstreamAndReadTextGuarded(
       url,
       init,
-      upstreamTlsInsecure
+      upstreamTlsInsecure,
+      proxyUpstreamGuard
     );
+    if (!guarded.ok) {
+      return sendProxyUpstreamBlocked(res, {
+        block: guarded.block,
+        hash,
+        clientId,
+        deviceId,
+        scenarioResolution: resolution,
+        logNetworkEvent,
+        upperMethod,
+        url,
+        headers,
+        body,
+      });
+    }
+    const { response: upstreamRes, rawText } = guarded;
     const contentType = upstreamRes.headers.get('content-type') || '';
 
     let data: any = rawText;
@@ -615,7 +761,7 @@ router.post('/', async (req: Request, res: Response) => {
     };
 
     let persistedLiveCapture = false;
-    if (mock && shouldPersistLiveCapture) {
+    if (mock && persistLiveCapture) {
       const updatedMock = buildMockDataAfterLiveCapture(mock as MockData, response);
       // Re-read immediately before write to minimize race window with concurrent callers
       const latestRow = await readLatestRowForCallerMerge(store, hash, resolvedScenarioName, mock as MockData);
@@ -752,7 +898,7 @@ router.post('/', async (req: Request, res: Response) => {
       ...proxyDateFields,
       ...proxyTraceResponseFields(res, networkLogCtx, hopIdentity),
       ...(storedMockForClient ? { storedMock: storedMockForClient } : {}),
-      ...(shouldPersistLiveCapture ? { refreshedStoredMock: true } : {}),
+      ...(persistLiveCapture ? { refreshedStoredMock: true } : {}),
     });
   } catch (error: any) {
     console.error('[ProxyRoute] Error:', error);

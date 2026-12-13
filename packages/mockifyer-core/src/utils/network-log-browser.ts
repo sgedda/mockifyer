@@ -11,6 +11,7 @@ import {
 import type { NetworkEvent, NetworkEventTransport } from './network-event-types';
 import type { MockifyerConfig } from '../types';
 import { getRegisteredHopContext } from './hop-context';
+import { resolveWebDashboardUrl } from './web-runtime-config';
 
 export interface EmitMockifyerNetworkEventParams {
   config: Pick<MockifyerConfig, 'networkLog' | 'proxy'>;
@@ -27,7 +28,9 @@ export interface EmitMockifyerNetworkEventParams {
 }
 
 /**
- * Resolve dashboard URL from config (browser-safe, no process.env dynamic lookups).
+ * Resolve dashboard URL from config, then web runtime sources (meta / config.json /
+ * localStorage / env). Env alone is insufficient in Expo production web exports
+ * because `EXPO_PUBLIC_*` is not inlined for `node_modules`.
  */
 function resolveNetworkLogDashboardUrl(
   config: Pick<MockifyerConfig, 'networkLog' | 'proxy'>
@@ -37,7 +40,11 @@ function resolveNetworkLogDashboardUrl(
   if (fromConfig) return fromConfig;
   const fromProxy = config.proxy?.baseUrl?.trim();
   if (fromProxy) return fromProxy;
-  return undefined;
+  try {
+    return resolveWebDashboardUrl();
+  } catch {
+    return undefined;
+  }
 }
 
 /**

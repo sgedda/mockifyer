@@ -85,6 +85,9 @@ export class FetchHTTPClient extends BaseHTTPClient<any, HTTPResponse<any>> {
   private getExplicitProxyScenarioContext?: () => boolean;
   private getShouldRecordStreams?: () => boolean;
   private getStreamRecordCaps?: () => StreamRecordCaps;
+  private getRequestMatching?: () =>
+    | { ignoreQueryParams?: Array<string | RegExp> }
+    | undefined;
   private clientIdSnapshot?: string;
   private deviceId?: string;
 
@@ -108,6 +111,10 @@ export class FetchHTTPClient extends BaseHTTPClient<any, HTTPResponse<any>> {
     /** When true, tee streaming bodies and capture chunk timelines while recording. */
     getShouldRecordStreams?: () => boolean;
     getStreamRecordCaps?: () => StreamRecordCaps;
+    /** Live `requestMatching` for dashboard `/api/proxy` mock lookup parity. */
+    getRequestMatching?: () =>
+      | { ignoreQueryParams?: Array<string | RegExp> }
+      | undefined;
     deviceId?: string;
   }) {
     super();
@@ -116,6 +123,7 @@ export class FetchHTTPClient extends BaseHTTPClient<any, HTTPResponse<any>> {
     this.proxyBaseUrl = config?.proxy?.baseUrl;
     this.proxyScenario = config?.proxy?.scenario;
     this.proxyRecordOnMiss = config?.proxy?.recordOnMiss;
+    this.getRequestMatching = config?.getRequestMatching;
     // Pass recordResponses through (boolean or array) - envelope handles URL matching
     this.proxyRecordResponses = config?.proxy?.recordResponses ?? false;
     this.getClientId = config?.getClientId;
@@ -224,6 +232,7 @@ export class FetchHTTPClient extends BaseHTTPClient<any, HTTPResponse<any>> {
         recordResponses: this.proxyRecordResponses,
         strictLaneScenario: this.getStrictLaneScenario?.() ?? true,
         upstreamTlsInsecure: this.getUpstreamTlsInsecure?.() ?? false,
+        requestMatching: this.getRequestMatching?.(),
         config,
         fetchFn,
         logTag: 'Mockifyer-Fetch',

@@ -225,7 +225,29 @@ module.exports = {
 - **Fixtures must be static imports** or preloaded JSON. No dynamic `fs.readFileSync()` in the browser.
 - **No local filesystem recording**. Record through the dashboard proxy or in Node.
 
-**Dashboard proxy in the browser:** Set `proxy.baseUrl` (for example `http://localhost:3002`) in `setupMockifyer`. The browser build sends requests to the dashboard's `/api/proxy` using `fetch`, so you can record and replay through the dashboard without Node. `initMockifyerForDashboardProxy` and `initMockifyerForDashboardProxyClients` are not available in browser builds, so use `setupMockifyer` from the browser entry.
+**Dashboard proxy in the browser:** Set `proxyBaseUrl` / `proxy.baseUrl` (for example `http://localhost:3002`) in `setupMockifyerForWeb`. The browser build POSTs to the dashboard's `/api/proxy` with `X-Mockifyer-Client-Id` and resolves lanes via `clientId`, `?mockifyerClientId=`, or `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID`. For a remote HTTPS dashboard and per-visitor isolation, see [HOSTED_DASHBOARD.md](./HOSTED_DASHBOARD.md).
+
+## Time travel (`getCurrentDate`) in the browser
+
+Mockifyer does **not** patch global `Date`. Apps that care about time should use one clock helper:
+
+```ts
+import { getCurrentDate } from '@sgedda/mockifyer-core';
+
+/** Prefer this everywhere time matters (countdowns, “today”, sorting). */
+export function appNow(): Date {
+  // When Mockifyer is off / not set up, getCurrentDate() === new Date()
+  return getCurrentDate();
+}
+```
+
+With `setupMockifyerForWeb({ proxyBaseUrl, clientId, … })`:
+
+1. Setup syncs Date Config from `GET /api/date-config?clientId=…` and starts a light poll.
+2. Each `/api/proxy` response can refresh the runtime date payload (lane date wins over scenario).
+3. Dashboard **Date Config** (`/date-config`) edits the scenario; open `/date-config?clientId=<lane>` (or **Settings → Client lanes**) to set a **per-lane** fixed date. In **demo mode**, global Date Config is read-only; visitors may only change their own lane date.
+
+`fixedDate` freezes the instant; `offset` (scenario Date Config) keeps ticking as `Date.now() + offset`. Optional `timezone` follows the same model as Node.
 
 ## Troubleshooting
 

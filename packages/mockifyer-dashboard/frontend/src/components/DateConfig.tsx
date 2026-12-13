@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -7,9 +8,12 @@ import {
   getDateConfig,
   updateDateConfig,
   getScenarioConfig,
+  getDashboardHealth,
+  setClientLaneFixedDate,
   type DateConfig,
 } from '@/lib/api'
 import { isoToDatetimeLocalValue, datetimeLocalValueToIso } from '@/lib/datetime-local'
+import { clientLaneSettingsPath, DASHBOARD_Q } from '@/lib/dashboard-urls'
 import { Calendar, Clock, Globe, RotateCcw } from 'lucide-react'
 
 // Comprehensive list of IANA timezones
@@ -103,6 +107,9 @@ const IANA_TIMEZONES = [
 ].sort()
 
 export default function DateConfig() {
+  const [searchParams] = useSearchParams()
+  const scopedClientId = (searchParams.get(DASHBOARD_Q.clientId) ?? '').trim()
+  const laneScoped = scopedClientId.length > 0
   const [fixedDate, setFixedDate] = useState('')
   const [offset, setOffset] = useState('')
   const [offsetDays, setOffsetDays] = useState('')
@@ -121,11 +128,14 @@ export default function DateConfig() {
   const [configSource, setConfigSource] = useState<DateConfig['configSource']>()
   const [dateStorage, setDateStorage] = useState<DateConfig['storage']>()
   const [redisKey, setRedisKey] = useState<string | undefined>()
+  const [demoMode, setDemoMode] = useState(false)
   const [mode, setMode] = useState<'fixed' | 'offset' | 'timezone' | 'none'>('none')
   const { toast } = useToast()
   const isEditingRef = useRef(false)
   const timezoneInputRef = useRef<HTMLInputElement>(null)
   const timezoneDropdownRef = useRef<HTMLDivElement>(null)
+  /** Demo mode blocks global scenario date writes; lane-scoped edits stay allowed. */
+  const globalDateWritesBlocked = demoMode && !laneScoped
 
   // Convert offset components to milliseconds
   function calculateOffsetFromComponents(): number {
@@ -179,10 +189,14 @@ export default function DateConfig() {
   useEffect(() => {
     void (async () => {
       try {
-        const sc = await getScenarioConfig()
+        const [sc, health] = await Promise.all([
+          getScenarioConfig(),
+          getDashboardHealth().catch(() => null),
+        ])
         setAvailableScenarios(sc.availableScenarios)
         setScenarioLocks(sc.scenarioLocks ?? {})
         setSelectedScenario(sc.currentScenario)
+        setDemoMode(health?.demoMode === true)
       } catch (e) {
         console.error('Failed to load scenarios:', e)
       }
@@ -192,11 +206,17 @@ export default function DateConfig() {
   const loadDateConfig = useCallback(async () => {
     try {
       setLoading(true)
-      const config = await getDateConfig(selectedScenario)
+      const config = await getDateConfig(
+        laneScoped ? undefined : selectedScenario,
+        laneScoped ? scopedClientId : undefined
+      )
       setCurrentDate(config.currentDate)
       setConfigSource(config.configSource)
       setDateStorage(config.storage)
       setRedisKey(config.redisKey)
+      if (config.scenario && laneScoped) {
+        setSelectedScenario(config.scenario)
+      }
 
       // Only update form fields if user is not currently editing
       if (!isEditingRef.current) {
@@ -208,16 +228,17 @@ export default function DateConfig() {
           if (dm.fixedDate != null && String(dm.fixedDate).trim() !== '') {
             setFixedDate(dm.fixedDate)
             setMode('fixed')
-          } else if (dm.offset !== undefined && dm.offset !== null) {
+          } else if (!laneScoped && dm.offset !== undefined && dm.offset !== null) {
             const offsetMs = dm.offset
             setOffset(String(offsetMs))
             setOffsetFromMilliseconds(offsetMs)
             setMode('offset')
           }
-          if (dm.timezone != null && String(dm.timezone).trim() !== '') {
+          if (!laneScoped && dm.timezone != null && String(dm.timezone).trim() !== '') {
             setTimezone(dm.timezone)
           }
           if (
+            !laneScoped &&
             dm.timezone != null &&
             String(dm.timezone).trim() !== '' &&
             !(dm.fixedDate != null && String(dm.fixedDate).trim() !== '') &&
@@ -237,17 +258,17 @@ export default function DateConfig() {
     } finally {
       setLoading(false)
     }
-  }, [selectedScenario, toast])
+  }, [selectedScenario, scopedClientId, laneScoped, toast])
 
   useEffect(() => {
-    if (!selectedScenario) {
+    if (!laneScoped && !selectedScenario) {
       return
     }
     void loadDateConfig()
-  }, [selectedScenario, loadDateConfig])
+  }, [selectedScenario, laneScoped, scopedClientId, loadDateConfig])
 
   useEffect(() => {
-    if (!selectedScenario) {
+    if (!laneScoped && !selectedScenario) {
       return
     }
     const interval = setInterval(() => {
@@ -256,11 +277,14 @@ export default function DateConfig() {
       }
     }, 1000)
     return () => clearInterval(interval)
-  }, [selectedScenario])
+  }, [selectedScenario, laneScoped, scopedClientId])
 
   async function updateCurrentDate() {
     try {
-      const config = await getDateConfig(selectedScenario)
+      const config = await getDateConfig(
+        laneScoped ? undefined : selectedScenario,
+        laneScoped ? scopedClientId : undefined
+      )
       setCurrentDate(config.currentDate)
     } catch (error) {
       // Silently fail - don't show error toast for background updates
@@ -269,7 +293,15 @@ export default function DateConfig() {
   }
 
   async function handleSave() {
-    if (scenarioLocks[selectedScenario] === true) {
+    if (globalDateWritesBlocked) {
+      toast({
+        title: 'Demo mode',
+        description: 'Global Date Config is read-only. Open this page with ?clientId=… to set your lane date.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (!laneScoped && scenarioLocks[selectedScenario] === true) {
       toast({
         title: 'Scenario locked',
         description: 'Unlock this scenario in Settings to change date manipulation.',
@@ -279,9 +311,37 @@ export default function DateConfig() {
     }
     try {
       setSaving(true)
-      
-      let updateData: any = {}
-      
+
+      if (laneScoped) {
+        const nextIso =
+          mode === 'fixed' && fixedDate.trim()
+            ? fixedDate.trim()
+            : mode === 'none' || !fixedDate.trim()
+              ? null
+              : fixedDate.trim() || null
+        if (mode === 'offset' || mode === 'timezone') {
+          throw new Error(
+            'Client lanes support a fixed current date only. Clear offset/timezone modes or edit the scenario Date Config without ?clientId=.'
+          )
+        }
+        await setClientLaneFixedDate(scopedClientId, nextIso)
+        isEditingRef.current = false
+        toast({
+          title: 'Success',
+          description: nextIso
+            ? `Lane "${scopedClientId}" current date saved (overrides scenario Date Config for this lane).`
+            : `Cleared lane date for "${scopedClientId}".`,
+        })
+        await loadDateConfig()
+        return
+      }
+
+      let updateData: {
+        fixedDate?: string | null
+        offset?: number | null
+        timezone?: string | null
+      } = {}
+
       if (mode === 'fixed') {
         if (fixedDate.trim()) {
           updateData.fixedDate = fixedDate.trim()
@@ -339,7 +399,15 @@ export default function DateConfig() {
   }
 
   async function handleClear() {
-    if (scenarioLocks[selectedScenario] === true) {
+    if (globalDateWritesBlocked) {
+      toast({
+        title: 'Demo mode',
+        description: 'Global Date Config is read-only. Open this page with ?clientId=… to clear your lane date.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (!laneScoped && scenarioLocks[selectedScenario] === true) {
       toast({
         title: 'Scenario locked',
         description: 'Unlock this scenario in Settings to clear date manipulation.',
@@ -349,6 +417,25 @@ export default function DateConfig() {
     }
     try {
       setSaving(true)
+      if (laneScoped) {
+        await setClientLaneFixedDate(scopedClientId, null)
+        setConfigSource('none')
+        setFixedDate('')
+        setOffset('')
+        setOffsetDays('')
+        setOffsetHours('')
+        setOffsetMinutes('')
+        setOffsetSeconds('')
+        setTimezone('')
+        setTimezoneSearch('')
+        setMode('none')
+        toast({
+          title: 'Success',
+          description: `Cleared lane date for "${scopedClientId}".`,
+        })
+        await loadDateConfig()
+        return
+      }
       const cleared = await updateDateConfig({
         fixedDate: null,
         offset: null,
@@ -393,7 +480,7 @@ export default function DateConfig() {
     }
   }
 
-  if (!selectedScenario || loading) {
+  if ((!laneScoped && !selectedScenario) || loading) {
     return (
       <Card>
         <CardContent className="p-6">
@@ -403,8 +490,8 @@ export default function DateConfig() {
     )
   }
 
-  const selectedScenarioLocked = scenarioLocks[selectedScenario] === true
-  const formDisabled = saving || selectedScenarioLocked
+  const selectedScenarioLocked = !laneScoped && scenarioLocks[selectedScenario] === true
+  const formDisabled = saving || selectedScenarioLocked || globalDateWritesBlocked
 
   return (
     <div className="space-y-6">
@@ -412,26 +499,76 @@ export default function DateConfig() {
         <CardHeader>
           <CardTitle>Date Manipulation</CardTitle>
           <CardDescription>
-            Manipulate dates returned by <code className="text-xs bg-muted px-1 py-0.5 rounded">getCurrentDate()</code> for testing time-dependent functionality. Settings apply to the <strong className="font-medium text-foreground">selected scenario</strong> only. A current date set on a <strong className="font-medium text-foreground">client lane</strong> overrides this scenario date for that lane&apos;s proxied requests. With the Redis provider, the active scenario comes from Redis; otherwise from{' '}
-            <code className="text-xs bg-muted px-1 py-0.5 rounded">scenario-config.json</code>.
+            {laneScoped ? (
+              <>
+                Editing the <strong className="font-medium text-foreground">client lane</strong>{' '}
+                <code className="text-xs bg-muted px-1 py-0.5 rounded">{scopedClientId}</code> current
+                date (overrides scenario Date Config for that lane&apos;s{' '}
+                <code className="text-xs bg-muted px-1 py-0.5 rounded">getCurrentDate()</code> /
+                proxied traffic). Also available under{' '}
+                <Link className="underline underline-offset-2" to={clientLaneSettingsPath(scopedClientId)}>
+                  Settings → Client lanes
+                </Link>
+                .
+              </>
+            ) : (
+              <>
+                Manipulate dates returned by{' '}
+                <code className="text-xs bg-muted px-1 py-0.5 rounded">getCurrentDate()</code> for
+                testing time-dependent functionality. Settings apply to the{' '}
+                <strong className="font-medium text-foreground">selected scenario</strong> only. A
+                current date set on a{' '}
+                <strong className="font-medium text-foreground">client lane</strong> overrides this
+                scenario date for that lane&apos;s proxied requests. Open{' '}
+                <code className="text-xs bg-muted px-1 py-0.5 rounded">/date-config?clientId=…</code>{' '}
+                to edit a lane here. With the Redis provider, the active scenario comes from Redis;
+                otherwise from{' '}
+                <code className="text-xs bg-muted px-1 py-0.5 rounded">scenario-config.json</code>.
+              </>
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
+          {globalDateWritesBlocked && (
+            <p className="text-sm rounded-md border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-amber-950 dark:text-amber-100">
+              Demo mode: scenario Date Config is read-only. Set a date for your visitor lane via{' '}
+              <code className="rounded bg-muted px-1 py-0.5 text-xs">?clientId=…</code> on this page
+              or{' '}
+              <Link className="underline underline-offset-2" to={clientLaneSettingsPath()}>
+                Settings → Client lanes
+              </Link>
+              .
+            </p>
+          )}
           {selectedScenarioLocked && (
             <p className="text-sm rounded-md border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-amber-950 dark:text-amber-100">
               This scenario is locked. Date changes cannot be saved until you unlock it in Settings.
             </p>
           )}
+          {laneScoped && (
+            <p className="text-sm rounded-md border border-primary/25 bg-primary/5 px-3 py-2">
+              Lane scope active
+              {configSource === 'lane' ? ' — showing this lane\'s fixed date.' : null}
+              {configSource !== 'lane' ? ' — no lane override yet; preview follows the resolved scenario date.' : null}
+              {selectedScenario ? (
+                <>
+                  {' '}
+                  Resolved scenario:{' '}
+                  <code className="rounded bg-muted px-1 py-0.5 text-xs">{selectedScenario}</code>.
+                </>
+              ) : null}
+            </p>
+          )}
           <div className="space-y-2">
             <label htmlFor="date-scenario" className="text-sm font-medium">
-              Edit dates for scenario
+              {laneScoped ? 'Resolved scenario (read-only)' : 'Edit dates for scenario'}
             </label>
             <select
               id="date-scenario"
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               value={selectedScenario}
               onChange={(e) => setSelectedScenario(e.target.value)}
-              disabled={formDisabled}
+              disabled={formDisabled || laneScoped}
             >
               {availableScenarios.map((s) => (
                 <option key={s} value={s}>
@@ -549,7 +686,8 @@ export default function DateConfig() {
             </p>
           </div>
 
-          {/* Offset */}
+          {/* Offset — scenario Date Config only (lanes support fixedDate) */}
+          {!laneScoped && (
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <RotateCcw className="h-4 w-4" />
@@ -805,8 +943,10 @@ export default function DateConfig() {
               Add or subtract time from the current date. Use negative values for days to subtract time.
             </p>
           </div>
+          )}
 
-          {/* Timezone */}
+          {/* Timezone — scenario Date Config only */}
+          {!laneScoped && (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <Globe className="h-4 w-4" />
@@ -914,6 +1054,7 @@ export default function DateConfig() {
               Set a timezone for date calculations. Uses IANA timezone database names.
             </p>
           </div>
+          )}
 
           {/* Actions */}
           <div className="flex gap-2 pt-4 border-t">
@@ -921,14 +1062,14 @@ export default function DateConfig() {
               onClick={handleSave}
               disabled={formDisabled}
             >
-              {saving ? 'Saving...' : 'Save Configuration'}
+              {saving ? 'Saving...' : laneScoped ? 'Save Lane Date' : 'Save Configuration'}
             </Button>
             <Button
               variant="outline"
               onClick={handleClear}
               disabled={formDisabled || mode === 'none'}
             >
-              Clear Date Manipulation
+              {laneScoped ? 'Clear Lane Date' : 'Clear Date Manipulation'}
             </Button>
           </div>
         </CardContent>

@@ -119,4 +119,32 @@ describe('mockifyer-fetch React Native entry', () => {
     expect(typeof shouldActivateMockifyerForReactNative).toBe('function');
     expect(typeof tryGetScenarioFromLaunchArguments).toBe('function');
   });
+
+  it('keeps MockifyerDevMenu on the opt-in ./dev-menu subpath (not the RN barrel)', () => {
+    const fetchPkg = JSON.parse(
+      fs.readFileSync(
+        path.join(__dirname, '../packages/mockifyer-fetch/package.json'),
+        'utf8'
+      )
+    ) as {
+      exports: Record<string, unknown>;
+      'react-native'?: Record<string, string>;
+    };
+    expect(fetchPkg.exports['./dev-menu']).toBeDefined();
+    expect(fetchPkg['react-native']?.['./dev-menu']).toBe('./src/dev-menu/index.ts');
+
+    const rnBarrel = fs.readFileSync(
+      path.join(__dirname, '../packages/mockifyer-fetch/src/react-native.ts'),
+      'utf8'
+    );
+    expect(rnBarrel).not.toMatch(/dev-menu/);
+
+    const apiSource = fs.readFileSync(
+      path.join(__dirname, '../packages/mockifyer-fetch/src/dev-menu/api.ts'),
+      'utf8'
+    );
+    expect(apiSource).toContain('setLaneScenario');
+    expect(apiSource).toContain('setLaneFixedDate');
+    expect(apiSource).toContain('client-lanes');
+  });
 });

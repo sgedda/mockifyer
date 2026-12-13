@@ -4,12 +4,18 @@
  */
 
 import type { HTTPRequestConfig, HTTPResponse, MockifyerProxyRecordingMeta } from '../types/http-client';
+import { MOCKIFYER_CLIENT_ID_HEADER, MOCKIFYER_DEVICE_ID_HEADER } from './activation-mode';
 import { buildDashboardProxyEnvelope } from './dashboard-proxy-envelope';
 import { joinProxyDashboardApiUrl } from './join-proxy-dashboard-api-url';
 import { mapProxyPayloadSourceToNetworkSource } from './inline-trace';
 import { resolveMockifyerTraceFromProxyPayload } from './mockifyer-trace';
+import { applyRuntimeDateManipulationFromProxyPayload } from './runtime-date-sync';
 import type { MockData } from '../types';
 import type { ProxySerializedBody } from './proxy-request-body-types';
+
+/** Keep header names inline — do not import request-correlation (Node-only graph). */
+const MOCKIFYER_REQUEST_ID_HEADER = 'x-mockifyer-request-id';
+const MOCKIFYER_PARENT_REQUEST_ID_HEADER = 'x-mockifyer-parent-request-id';
 
 const MOCKIFYER_ORIGINAL_FETCH_KEY = '__mockifyer_original_fetch';
 
@@ -100,6 +106,10 @@ export interface PerformDashboardProxyRequestParams {
   recordResponses: boolean;
   strictLaneScenario: boolean;
   upstreamTlsInsecure: boolean;
+  /** Forwarded as `requestMatching` on the proxy body (ignoreQueryParams, etc.). */
+  requestMatching?: {
+    ignoreQueryParams?: Array<string | RegExp>;
+  };
   config: HTTPRequestConfig;
   fetchFn?: typeof fetch;
   logTag?: string;
@@ -126,6 +136,7 @@ export async function performDashboardProxyRequest(
     recordResponses,
     strictLaneScenario,
     upstreamTlsInsecure,
+    requestMatching,
     config,
     fetchFn,
   } = params;
@@ -146,6 +157,7 @@ export async function performDashboardProxyRequest(
     recordResponses,
     strictLaneScenario,
     upstreamTlsInsecure,
+    requestMatching,
   });
 
   const useFetch = resolveDashboardProxyFetchFn(fetchFn);
@@ -155,6 +167,10 @@ export async function performDashboardProxyRequest(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...(lane ? { [MOCKIFYER_CLIENT_ID_HEADER]: lane } : {}),
+        ...(deviceId ? { [MOCKIFYER_DEVICE_ID_HEADER]: deviceId } : {}),
+        ...(requestId ? { [MOCKIFYER_REQUEST_ID_HEADER]: requestId } : {}),
+        ...(parentRequestId ? { [MOCKIFYER_PARENT_REQUEST_ID_HEADER]: parentRequestId } : {}),
       },
       body: JSON.stringify(envelope),
     });
@@ -166,6 +182,9 @@ export async function performDashboardProxyRequest(
     }
 
     const payload = await response.json();
+    applyRuntimeDateManipulationFromProxyPayload(
+      payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : undefined
+    );
 
     const outerProxyHeaders: Record<string, string> = {};
     response.headers.forEach((value: string, key: string) => {

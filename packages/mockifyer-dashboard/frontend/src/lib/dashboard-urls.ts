@@ -107,6 +107,17 @@ export function fixturePoolPath(extras?: QueryUpdates): string {
 /** Settings Client lanes card (`#client-lanes`). */
 export const CLIENT_LANES_SECTION_ID = 'client-lanes'
 
+/**
+ * Open Settings → Client lanes, optionally scoped to one visitor lane.
+ * Example: `/settings?clientId=visitor-abc#client-lanes`
+ */
+export function clientLaneSettingsPath(clientId?: string, extras?: QueryUpdates): string {
+  return `/settings${buildSearch({
+    ...extras,
+    ...(clientId?.trim() ? { [DASHBOARD_Q.clientId]: clientId.trim() } : {}),
+  })}#${CLIENT_LANES_SECTION_ID}`
+}
+
 export function pickPreservedQuery(
   params: URLSearchParams,
   keys: readonly string[]

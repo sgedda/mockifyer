@@ -6,6 +6,7 @@ test.describe('Page Layout', () => {
     '/date-config',
     '/comparisons',
     '/contact',
+    '/about',
     '/e2e-tutorial',
     '/packages',
     '/faq',

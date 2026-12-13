@@ -43,10 +43,18 @@ if (isUsingLocalPackages) {
     path.resolve(__dirname, '../../../../packages/mockifyer-fetch'),
     sharedMockDataPath,
   ];
+  // Force a single React / RN copy so opt-in UI packages (e.g. /dev-menu) never
+  // resolve hooks against packages/*/node_modules/react (dual-React → useMemo null).
+  const appReact = path.resolve(__dirname, 'node_modules/react');
+  const appReactNative = path.resolve(__dirname, 'node_modules/react-native');
   config.resolver.extraNodeModules = {
     ...(config.resolver.extraNodeModules || {}),
     '@sgedda/mockifyer-core': path.resolve(__dirname, '../../../../packages/mockifyer-core'),
     '@sgedda/mockifyer-fetch': path.resolve(__dirname, '../../../../packages/mockifyer-fetch'),
+    react: appReact,
+    'react-native': appReactNative,
+    'react/jsx-runtime': path.join(appReact, 'jsx-runtime.js'),
+    'react/jsx-dev-runtime': path.join(appReact, 'jsx-dev-runtime.js'),
   };
   config.resolver.nodeModulesPaths = [
     path.resolve(__dirname, 'node_modules'),
@@ -77,6 +85,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     const packagePath = getMockifyerFetchPath();
     const subpathMap = {
       'react-native': 'dist/react-native.js',
+      'dev-menu': 'src/dev-menu/index.ts',
       'metro-config': 'dist/metro-config.js',
       'metro-sync-middleware': 'dist/metro-sync-middleware.js',
     };

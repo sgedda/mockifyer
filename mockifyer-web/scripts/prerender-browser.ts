@@ -18,6 +18,7 @@ import {
   formatPageTitle,
   type PageSeoConfig,
 } from '../frontend/src/lib/seo-config';
+import { AUTHOR_SAME_AS } from '../frontend/src/lib/seo';
 import { getRouteJsonLd } from '../frontend/src/lib/prerender-content';
 import {
   absoluteHtmlPathForRoute,
@@ -266,6 +267,7 @@ export function finalizeCapturedHtml(
         '@type': 'Person',
         name: 'Sebastian Gedda',
         url: 'https://github.com/sgedda',
+        sameAs: [...AUTHOR_SAME_AS],
       },
       codeRepository: 'https://github.com/sgedda/mockifyer',
     };

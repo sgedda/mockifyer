@@ -61,5 +61,6 @@ describe('setupMockifyerForReactNative launch scenario (no lane)', () => {
     expect(proxyCall).toBeDefined();
     const envelope = JSON.parse(String((proxyCall![1] as RequestInit).body));
     expect(envelope.scenario).toBe(LAUNCH_SCENARIO);
+    expect(envelope.clientBodyScenarioOverride).toBe(true);
   });
 });

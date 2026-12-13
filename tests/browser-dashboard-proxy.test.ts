@@ -71,7 +71,12 @@ describe('browser dashboard proxy', () => {
         'http://localhost:3002/api/proxy',
         expect.objectContaining({
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: expect.objectContaining({
+            'Content-Type': 'application/json',
+            'x-mockifyer-client-id': 'test-lane',
+            'x-mockifyer-device-id': 'device-123',
+            'x-mockifyer-request-id': 'req-456',
+          }),
           body: expect.stringContaining('"url":"https://api.example.com/data"'),
         })
       );

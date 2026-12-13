@@ -147,10 +147,12 @@ router.get('/', async (req: Request, res: Response) => {
       const store = openCentralStore(mockDataPath, config);
       try {
         const clientId = resolveRequestClientId(req);
-        const scenario =
-          clientId && !scenarioParam
-            ? await store.getResolvedScenario(undefined, clientId)
-            : await resolveScenarioForRoute(mockDataPath, config.provider, scenarioParam, store);
+        // Prefer clientId (lane) over ?scenario= so a stale/implicit body scenario from the
+        // app (e.g. scenario=default) cannot pin Date Config away from the lane mapping.
+        // Dashboard UI that edits a scenario without a lane still uses ?scenario= alone.
+        const scenario = clientId
+          ? await store.getResolvedScenario(undefined, clientId)
+          : await resolveScenarioForRoute(mockDataPath, config.provider, scenarioParam, store);
         const redisDoc = await store.getDateConfig(scenario);
         const laneDateDoc = clientId
           ? await store.getLaneDateConfig(clientId).catch(() => null)
