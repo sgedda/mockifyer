@@ -104,7 +104,7 @@ export default function GettingStarted() {
                   <Badge variant="outline" className="font-normal text-xs">Optional</Badge>
                 </h3>
                 <p className="text-sm text-muted-foreground mb-3">
-                  Self-contained record/replay in ~10 seconds: records one call to a local server, then replays with 0 network calls.
+                  Self-contained record/replay in ~10 seconds: records one call, replays offline, and keeps a visible ./mockifyer-try/ folder (edit the JSON and run node mockifyer-try/replay.mjs). Use --clean for a temporary dir.
                 </p>
                 <CodeBlock code="npx -p @sgedda/mockifyer-core mockifyer try" language="bash" />
               </div>

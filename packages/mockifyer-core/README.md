@@ -12,9 +12,10 @@ npx -p @sgedda/mockifyer-core mockifyer init
 
 # 2. Try the demo (self-contained record/replay in ~10 seconds)
 npx -p @sgedda/mockifyer-core mockifyer try
+# keeps ./mockifyer-try/ (mock-data, replay.mjs, README). Use --clean for a temp dir.
 
 # 3. Browse/activate mocks (requires separate dashboard package)
-npx -p @sgedda/mockifyer-dashboard mockifyer-dashboard
+npx @sgedda/mockifyer-dashboard --path ./mockifyer-try/mock-data
 ```
 
 Or after installing core:
@@ -27,13 +28,13 @@ npx mockifyer try
 
 **What you'll see:**
 - `init` detects your HTTP client and prints setup code with **selective recording** defaults
-- `try` makes one real request, records it, then replays it with the network blocked
-- `mockifyer-dashboard` lets you browse recorded requests and activate the ones you want to mock
+- `try` records one local request into a visible `./mockifyer-try/` folder, then replays it with the network blocked; edit the JSON and run `node mockifyer-try/replay.mjs`
+- `mockifyer-dashboard --path ./mockifyer-try/mock-data` lets you browse that demo's mocks (and activate stubs in a real app)
 
 **Selective recording by default:**
-- Requests land as request-only stubs in `_scratch/` and keep hitting the live API
+- In a real app, requests land as request-only stubs in `_scratch/` and keep hitting the live API
 - Use the dashboard to activate mocks (untick "Always use live API") or add domain-path rules
-- No responses recorded until you activate them
+- The `try` demo intentionally saves one full response so offline replay works immediately; it does not mean Mockifyer auto-records all responses
 
 ## Overview
 

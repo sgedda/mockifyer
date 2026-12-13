@@ -2,9 +2,12 @@
 
 /**
  * Mockifyer Try CLI - Core-only version
- * 
+ *
  * Self-contained demo using only @sgedda/mockifyer-core (no fetch/axios dependencies).
  * Uses Node's http module with core's FilesystemProvider directly.
+ *
+ * By default keeps a visible `./mockifyer-try/` folder (mock-data, replay.mjs, README).
+ * Pass `--clean` for a temporary hidden dir that is deleted at the end.
  */
 
 import http from 'http';
@@ -14,7 +17,12 @@ import { FilesystemProvider } from '../providers/filesystem-provider';
 import { generateRequestKey } from '../utils/mock-matcher';
 import type { MockData, StoredRequest } from '../types';
 
+const MARKER_FILE_NAME = '.mockifyer-try';
+const DEFAULT_DIR_BASENAME = 'mockifyer-try';
+const CLEAN_TMP_DIR_NAME = '.mockifyer-try-demo';
+
 interface ParsedArgs {
+  clean: boolean;
   keep: boolean;
   help: boolean;
 }
@@ -22,6 +30,7 @@ interface ParsedArgs {
 function parseArgs(): ParsedArgs {
   const args = process.argv.slice(2);
   const parsed: ParsedArgs = {
+    clean: false,
     keep: false,
     help: false,
   };
@@ -30,7 +39,10 @@ function parseArgs(): ParsedArgs {
     const arg = args[i];
     if (arg === '--help' || arg === '-h') {
       parsed.help = true;
+    } else if (arg === '--clean' || arg === '-c') {
+      parsed.clean = true;
     } else if (arg === '--keep' || arg === '-k') {
+      // Kept for backwards compatibility; default behavior already keeps a visible folder.
       parsed.keep = true;
     }
   }
@@ -46,31 +58,35 @@ USAGE
   npx mockifyer try [options]
 
 DESCRIPTION
-  Demonstrates record/replay without touching your real API:
-  
+  Demonstrates selective record/replay without touching your real API:
+
   1. Starts a tiny local HTTP server
-  2. Makes one GET request and records it into _scratch
+  2. Records one GET /hello into mock-data/_scratch (full response for this demo)
   3. Stops the server
   4. Replays the request from the mock (0 network calls)
-  
-  Takes ~10 seconds. Cleans up temporary files unless --keep.
+
+  By default keeps a visible folder (./mockifyer-try/) with mock-data/,
+  replay.mjs, and README.md. Pass --clean to use a temporary directory
+  and delete it at the end.
 
 OPTIONS
-  -k, --keep     Keep temporary files (mock data, test server code)
+  -c, --clean    Temporary dir (.mockifyer-try-demo); delete after the demo
+  -k, --keep     No-op (kept for compatibility; default already keeps files)
   -h, --help     Show this help
 
 NEXT STEPS
   After seeing the demo:
-    1. Add setupMockifyer to your app (see 'npx mockifyer init')
-    2. Run your app normally (requests land in _scratch/)
-    3. Open the dashboard to activate mocks: npx mockifyer-dashboard
+    1. Edit the JSON mock and run: node mockifyer-try/replay.mjs
+    2. Add setupMockifyer to your app (see 'npx mockifyer init')
+    3. Open the dashboard on the demo mocks:
+       npx @sgedda/mockifyer-dashboard --path ./mockifyer-try/mock-data
 
 EXAMPLES
-  # Run the demo
+  # Run the demo (keeps ./mockifyer-try/)
   npx mockifyer try
 
-  # Keep artifacts for inspection
-  npx mockifyer try --keep
+  # Temporary demo (deletes artifacts)
+  npx mockifyer try --clean
 `;
   console.log(help);
 }
@@ -158,22 +174,245 @@ function withoutCallerScenario<T>(run: () => Promise<T>): Promise<T> {
   });
 }
 
-async function runDemo(keep: boolean): Promise<void> {
-  await withoutCallerScenario(() => runIsolatedDemo(keep));
+function isDirectoryEmpty(dirPath: string): boolean {
+  if (!fs.existsSync(dirPath)) {
+    return true;
+  }
+  return fs.readdirSync(dirPath).length === 0;
 }
 
-async function runIsolatedDemo(keep: boolean) {
+function hasTryMarker(dirPath: string): boolean {
+  return fs.existsSync(path.join(dirPath, MARKER_FILE_NAME));
+}
+
+/**
+ * Pick a visible demo folder under cwd.
+ * Reuses mockifyer-try (or mockifyer-try-N) when empty or marked; otherwise increments.
+ */
+function resolveKeptDemoDir(cwd: string): string {
+  let index = 1;
+  while (true) {
+    const name = index === 1 ? DEFAULT_DIR_BASENAME : `${DEFAULT_DIR_BASENAME}-${index}`;
+    const dirPath = path.join(cwd, name);
+    if (!fs.existsSync(dirPath) || isDirectoryEmpty(dirPath) || hasTryMarker(dirPath)) {
+      return dirPath;
+    }
+    index += 1;
+  }
+}
+
+/**
+ * Resolve @sgedda/mockifyer-fetch entry for the generated replay.mjs.
+ * Prefer a sibling package (monorepo / local checkout), then Node module resolution.
+ */
+function resolveFetchPackageEntry(): string | null {
+  // From packages/mockifyer-core/{src,dist}/cli → packages/mockifyer-fetch/dist/index.js
+  const siblingDist = path.resolve(__dirname, '../../../mockifyer-fetch/dist/index.js');
+  if (fs.existsSync(siblingDist)) {
+    return siblingDist;
+  }
+
+  try {
+    return require.resolve('@sgedda/mockifyer-fetch', {
+      paths: [process.cwd(), path.resolve(__dirname, '../..'), path.resolve(__dirname, '../../..')],
+    });
+  } catch {
+    return null;
+  }
+}
+
+function writeMarker(demoDir: string): void {
+  fs.writeFileSync(
+    path.join(demoDir, MARKER_FILE_NAME),
+    'Created by `npx mockifyer try`. Safe to delete this folder.\n',
+    'utf8'
+  );
+}
+
+function writeReadme(demoDir: string, relativeDemoDir: string, dashboardCommand: string): void {
+  const readme = `# Mockifyer try demo
+
+What just happened: \`mockifyer try\` started a tiny local server, recorded **one**
+GET /hello into \`mock-data/_scratch/\`, stopped the server, and replayed that mock
+with 0 network calls.
+
+This demo saves a full response so replay works immediately. In a real app,
+Mockifyer recording is **selective** (request stubs / allowlists) — it does **not**
+auto-record every response. Use \`npx mockifyer init\` and the dashboard to choose
+what to capture and activate.
+
+## Try this
+
+1. Edit the response body in the JSON under \`mock-data/_scratch/\`.
+2. Run: \`node replay.mjs\`
+3. See your edited response printed (still offline — no server).
+
+\`replay.mjs\` uses \`setupMockifyer({ useGlobalFetch: true })\` from
+\`@sgedda/mockifyer-fetch\`. It resolves the package the try command found when
+this folder was created (sibling monorepo build or \`node_modules\`). If resolve
+fails, run: \`npm i @sgedda/mockifyer-core @sgedda/mockifyer-fetch\` then
+\`node replay.mjs\` again.
+
+## Next steps
+
+- \`npx mockifyer init\`
+- Open the dashboard on this folder's mocks:
+  \`${dashboardCommand}\`
+- Or from inside this folder: \`npx @sgedda/mockifyer-dashboard --path ./mock-data\`
+`;
+  fs.writeFileSync(path.join(demoDir, 'README.md'), readme, 'utf8');
+}
+
+function writeReplayScript(options: {
+  demoDir: string;
+  testUrl: string;
+  fetchEntry: string | null;
+}): void {
+  const { demoDir, testUrl, fetchEntry } = options;
+  const bakedFetch =
+    fetchEntry != null
+      ? JSON.stringify(fetchEntry)
+      : 'null';
+
+  const script = `#!/usr/bin/env node
+/**
+ * Generated by \`mockifyer try\`.
+ * Replays GET ${testUrl} from ./mock-data with the server stopped.
+ *
+ * Package resolution: uses the @sgedda/mockifyer-fetch entry baked in when
+ * the demo ran (sibling monorepo build or require.resolve). Falls back to
+ * createRequire('@sgedda/mockifyer-fetch') from this folder / cwd. If that fails:
+ *   npm i @sgedda/mockifyer-core @sgedda/mockifyer-fetch
+ *   node replay.mjs
+ */
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const requireFromHere = createRequire(import.meta.url);
+const BAKED_FETCH_ENTRY = ${bakedFetch};
+const MOCK_DATA_PATH = path.join(__dirname, 'mock-data');
+const TEST_URL = ${JSON.stringify(testUrl)};
+
+function loadSetupMockifyer() {
+  const errors = [];
+  const candidates = [];
+  if (BAKED_FETCH_ENTRY) {
+    candidates.push(BAKED_FETCH_ENTRY);
+  }
+  candidates.push('@sgedda/mockifyer-fetch');
+  candidates.push(path.join(__dirname, 'node_modules', '@sgedda', 'mockifyer-fetch'));
+  candidates.push(path.join(process.cwd(), 'node_modules', '@sgedda', 'mockifyer-fetch'));
+
+  for (const candidate of candidates) {
+    try {
+      const mod = requireFromHere(candidate);
+      if (mod && typeof mod.setupMockifyer === 'function') {
+        return mod.setupMockifyer;
+      }
+      errors.push(candidate + ': no setupMockifyer export');
+    } catch (err) {
+      errors.push(candidate + ': ' + (err && err.message ? err.message : String(err)));
+    }
+  }
+
+  console.error('Could not load @sgedda/mockifyer-fetch for replay.');
+  console.error('Install packages, then retry:');
+  console.error('  npm i @sgedda/mockifyer-core @sgedda/mockifyer-fetch');
+  console.error('  node replay.mjs');
+  console.error('');
+  console.error('Resolve attempts:');
+  for (const line of errors) {
+    console.error('  - ' + line);
+  }
+  process.exit(1);
+}
+
+async function main() {
+  // Match the scenario folder the try command wrote into.
+  delete process.env.MOCKIFYER_SCENARIO;
+
+  const setupMockifyer = loadSetupMockifyer();
+  setupMockifyer({
+    mockDataPath: MOCK_DATA_PATH,
+    useGlobalFetch: true,
+    recordMode: false,
+    failOnMissingMock: true,
+    // Demo mocks are not gated by domain-path allowlists.
+    domainPathRulesMode: 'off',
+    logging: 'error',
+  });
+
+  const response = await fetch(TEST_URL);
+  const body = await response.json();
+  console.log('Status:', response.status);
+  console.log('Response:', JSON.stringify(body, null, 2));
+}
+
+main().catch((err) => {
+  console.error('Replay failed:', err && err.message ? err.message : err);
+  process.exit(1);
+});
+`;
+
+  fs.writeFileSync(path.join(demoDir, 'replay.mjs'), script, 'utf8');
+}
+
+function prepareDemoDir(clean: boolean): { demoDir: string; relativeDemoDir: string } {
+  const cwd = process.cwd();
+
+  if (clean) {
+    const demoDir = path.join(cwd, CLEAN_TMP_DIR_NAME);
+    if (fs.existsSync(demoDir)) {
+      fs.rmSync(demoDir, { recursive: true, force: true });
+    }
+    fs.mkdirSync(demoDir, { recursive: true });
+    return { demoDir, relativeDemoDir: CLEAN_TMP_DIR_NAME };
+  }
+
+  const demoDir = resolveKeptDemoDir(cwd);
+  if (fs.existsSync(demoDir)) {
+    // Refresh contents of a marked/empty folder; keep the directory itself.
+    for (const entry of fs.readdirSync(demoDir)) {
+      fs.rmSync(path.join(demoDir, entry), { recursive: true, force: true });
+    }
+  } else {
+    fs.mkdirSync(demoDir, { recursive: true });
+  }
+
+  return { demoDir, relativeDemoDir: path.relative(cwd, demoDir) || DEFAULT_DIR_BASENAME };
+}
+
+function findMockFile(mockDataPath: string): string | null {
+  const scratchDir = path.join(mockDataPath, '_scratch');
+  if (!fs.existsSync(scratchDir)) {
+    return null;
+  }
+  const mockFiles = fs
+    .readdirSync(scratchDir, { recursive: true })
+    .filter((f) => typeof f === 'string' && f.endsWith('.json'));
+  if (mockFiles.length === 0) {
+    return null;
+  }
+  return path.join(scratchDir, mockFiles[0] as string);
+}
+
+async function runDemo(clean: boolean): Promise<void> {
+  await withoutCallerScenario(() => runIsolatedDemo(clean));
+}
+
+async function runIsolatedDemo(clean: boolean) {
   console.log('');
   console.log(bold('Mockifyer Try - Self-contained demo'));
   console.log('');
 
-  const tmpDir = path.join(process.cwd(), '.mockifyer-try-demo');
-  const mockDataPath = path.join(tmpDir, 'mock-data');
+  const { demoDir, relativeDemoDir } = prepareDemoDir(clean);
+  const mockDataPath = path.join(demoDir, 'mock-data');
+  fs.mkdirSync(mockDataPath, { recursive: true });
 
-  if (fs.existsSync(tmpDir)) {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-  fs.mkdirSync(tmpDir, { recursive: true });
+  const dashboardCommand = `npx @sgedda/mockifyer-dashboard --path ./${relativeDemoDir}/mock-data`;
 
   console.log(dim('Step 1: Starting test server...'));
   const httpServer = await startTestServer();
@@ -183,19 +422,16 @@ async function runIsolatedDemo(keep: boolean) {
 
   console.log(dim('Step 2: Recording request...'));
 
-  // Initialize provider for recording
   const recordProvider = new FilesystemProvider({
     path: mockDataPath,
     options: {},
   });
   recordProvider.initialize();
 
-  // Make request and record
   let recordResult: any;
   try {
     recordResult = await makeHttpRequest(testUrl);
-    
-    // Save as mock
+
     const mockData: MockData = {
       request: {
         method: 'GET',
@@ -209,13 +445,13 @@ async function runIsolatedDemo(keep: boolean) {
       },
       timestamp: new Date().toISOString(),
     };
-    
+
     recordProvider.save(mockData, { scenario: '_scratch' });
   } catch (error: any) {
     console.error('Failed to record:', error.message);
     await stopServer(httpServer);
-    if (!keep) {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
+    if (clean) {
+      fs.rmSync(demoDir, { recursive: true, force: true });
     }
     process.exit(1);
   }
@@ -224,18 +460,18 @@ async function runIsolatedDemo(keep: boolean) {
   console.log('  Response: ' + JSON.stringify(recordResult.body));
   console.log('');
 
-  const scratchDir = path.join(mockDataPath, '_scratch');
-  const mockFiles = fs.existsSync(scratchDir)
-    ? fs.readdirSync(scratchDir, { recursive: true })
-        .filter((f) => typeof f === 'string' && f.endsWith('.json'))
-    : [];
-  const mockFilePath = mockFiles.length > 0 
-    ? path.join(scratchDir, mockFiles[0] as string)
-    : null;
+  const mockFilePath = findMockFile(mockDataPath);
 
   if (mockFilePath) {
     console.log(dim('Mock saved: ' + path.relative(process.cwd(), mockFilePath)));
     console.log('');
+  }
+
+  if (!clean) {
+    writeMarker(demoDir);
+    const fetchEntry = resolveFetchPackageEntry();
+    writeReplayScript({ demoDir, testUrl, fetchEntry });
+    writeReadme(demoDir, relativeDemoDir, dashboardCommand);
   }
 
   console.log(dim('Step 3: Stopping server...'));
@@ -245,7 +481,6 @@ async function runIsolatedDemo(keep: boolean) {
 
   console.log(dim('Step 4: Replaying from mock...'));
 
-  // Initialize provider for replay
   const replayProvider = new FilesystemProvider({
     path: mockDataPath,
     options: {},
@@ -261,8 +496,8 @@ async function runIsolatedDemo(keep: boolean) {
 
   if (!cached) {
     console.error('Failed to find mock for replay');
-    if (!keep) {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
+    if (clean) {
+      fs.rmSync(demoDir, { recursive: true, force: true });
     }
     process.exit(1);
   }
@@ -279,18 +514,25 @@ async function runIsolatedDemo(keep: boolean) {
   console.log('  Replay: ' + green('SUCCESS') + ' (server was stopped, mock served response)');
   console.log('');
 
-  if (!keep) {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+  if (clean) {
+    fs.rmSync(demoDir, { recursive: true, force: true });
     console.log(dim('Cleaned up temporary files'));
   } else {
-    console.log(yellow('⚠') + ' Kept temporary files in: ' + tmpDir);
+    const absDemoDir = path.resolve(demoDir);
+    const absMockFile = mockFilePath ? path.resolve(mockFilePath) : null;
+    console.log(green('✓') + ' Kept demo folder: ' + absDemoDir);
+    if (absMockFile) {
+      console.log('  Mock file: ' + absMockFile);
+    }
+    console.log('  Try: edit the JSON and run ' + bold(`node ${relativeDemoDir}/replay.mjs`));
+    console.log('  Dashboard: ' + bold(dashboardCommand));
   }
   console.log('');
 
   console.log(dim('Next steps:'));
   console.log('  1. Add setupMockifyer to your app (see: ' + bold('npx mockifyer init') + ')');
-  console.log('  2. Run your app (requests land in _scratch/)');
-  console.log('  3. Activate mocks: ' + bold('npx mockifyer-dashboard'));
+  console.log('  2. Run your app (selective recording → request stubs in _scratch/ until activated)');
+  console.log('  3. Activate mocks: ' + bold(dashboardCommand));
   console.log('');
 }
 
@@ -303,7 +545,8 @@ async function main() {
   }
 
   try {
-    await runDemo(args.keep);
+    // --clean wins over --keep when both are passed.
+    await runDemo(args.clean);
   } catch (error: any) {
     console.error('');
     console.error('Error:', error.message);
@@ -319,4 +562,4 @@ if (require.main === module) {
   });
 }
 
-export { main };
+export { main, resolveKeptDemoDir, resolveFetchPackageEntry };

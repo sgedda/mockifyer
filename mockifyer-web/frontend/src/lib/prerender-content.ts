@@ -365,7 +365,7 @@ function buildGettingStartedBody(): PrerenderBodyContent {
       {
         heading: 'Quick Start',
         paragraphs: [
-          'Optional: run npx -p @sgedda/mockifyer-core mockifyer try for a self-contained record/replay in about 10 seconds (one local call, then replay with 0 network calls).',
+          'Optional: run npx -p @sgedda/mockifyer-core mockifyer try for a self-contained record/replay in about 10 seconds (one local call, then offline replay; keeps ./mockifyer-try/ — use --clean for a temp dir).',
           'Install @sgedda/mockifyer-axios or @sgedda/mockifyer-fetch, then call setupMockifyer with selective defaults (recordNewMocksAsPassthrough: true, recordResponses: false). Or run npx -p @sgedda/mockifyer-core mockifyer init. Run your app with recording on. Requests land as request-only stubs in mock-data/_scratch/ and stay on the live API until you activate a mock in the dashboard (untick Always use live API) or via domain-path rules. Capture-all settings are an optional heavy shortcut for tiny demos.',
           'No API yet? Use the free Mock Data Generator to create fake JSON and types in your browser, then return here to record the real API when it exists.',
         ],
@@ -485,7 +485,7 @@ function buildHomeBody(): PrerenderBodyContent {
       {
         heading: 'Ready to get started?',
         paragraphs: [
-          'Install Mockifyer and start building deterministic tests in minutes. No account required, no cloud service—everything runs locally. Or try npx -p @sgedda/mockifyer-core mockifyer try for a self-contained record/replay demo in about 10 seconds.',
+          'Install Mockifyer and start building deterministic tests in minutes. No account required, no cloud service—everything runs locally. Or try npx -p @sgedda/mockifyer-core mockifyer try for a self-contained record/replay demo that keeps ./mockifyer-try/ (~10 seconds).',
         ],
       },
     ],
