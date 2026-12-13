@@ -56,6 +56,9 @@ export interface DashboardProxyAxiosAdapterOptions {
   deviceId?: string;
   baseUrl?: string;
   getClientId?: () => string | undefined;
+  getRequestMatching?: () =>
+    | { ignoreQueryParams?: Array<string | RegExp> }
+    | undefined;
 }
 
 /**
@@ -234,6 +237,7 @@ export function attachDashboardProxyAxiosAdapter(
       recordResponses: options.proxyRecordResponses,
       strictLaneScenario: options.strictLaneScenario,
       upstreamTlsInsecure: options.upstreamTlsInsecure,
+      requestMatching: options.getRequestMatching?.(),
       config: adapterConfig as HTTPRequestConfig,
       logTag: 'Mockifyer-Axios',
     });

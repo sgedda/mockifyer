@@ -1,6 +1,21 @@
 import type { MockifyerConfig, RecordingExclusion } from '../types';
 
 /**
+ * True when `rawUrl` has no scheme (e.g. `/api/weather` or `api/weather`) and is not
+ * a protocol-relative URL (`//host/...`).
+ */
+export function isRelativeRequestUrl(rawUrl: string | null | undefined): boolean {
+  const raw = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+  if (!raw) {
+    return false;
+  }
+  if (raw.startsWith('//')) {
+    return false;
+  }
+  return !/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(raw);
+}
+
+/**
  * Resolves a full URL string for recording checks when the client URL may be relative.
  * Absolute URLs (`https://…`) resolve without base; relative paths need `baseUrl`.
  */

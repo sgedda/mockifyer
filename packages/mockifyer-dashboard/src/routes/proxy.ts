@@ -5,6 +5,7 @@ import { supportsDashboardProxy } from '../utils/dashboard-provider';
 import { RedisMockStore } from '../utils/redis-mock-store';
 import {
   findMockOnDiskByRequestHash,
+  findMockOnDiskWithMatchingConfig,
   mirrorRecordedMockToDisk,
   mirroredMockRelativePath,
 } from '../utils/redis-disk-mirror';
@@ -41,6 +42,7 @@ import {
   resolveOverrideGroupIdForServe,
   MOCKIFYER_OVERRIDE_GROUP_HEADER,
   getScenarioFolderPath,
+  parseProxyRequestMatching,
   type MockData,
 } from '@sgedda/mockifyer-core';
 import * as crypto from 'crypto';
@@ -253,6 +255,10 @@ router.post('/', async (req: Request, res: Response) => {
     req.body?.clientBodyScenarioOverride === 1;
 
   const normalizedRequestBody = normalizeProxyBodyForRequestKey(body);
+  const proxyRequestMatching = parseProxyRequestMatching(req.body?.requestMatching);
+  const matchingConfig = proxyRequestMatching?.ignoreQueryParams?.length
+    ? { ignoreQueryParams: proxyRequestMatching.ignoreQueryParams }
+    : undefined;
 
   const storedRequest = {
     method: upperMethod,
@@ -262,7 +268,7 @@ router.post('/', async (req: Request, res: Response) => {
     queryParams: undefined as any,
   };
 
-  const requestKey = generateRequestKey(storedRequest as any);
+  const requestKey = generateRequestKey(storedRequest as any, matchingConfig);
   const hash = sha256Hex(requestKey);
 
   const store = createDashboardMockStore(config, mockDataPath);
@@ -480,6 +486,8 @@ router.post('/', async (req: Request, res: Response) => {
     mock = storedMock;
     let mockSource: 'redis' | 'disk' = 'redis';
     let mockFilename = mirroredMockRelativePath(hash);
+    /** When ignore-list scan finds a fixture, prefer that fixture's stored hash for logs/filenames. */
+    let matchedHash = hash;
 
     const overrideGroupHydrate = {
       clientId,
@@ -491,12 +499,41 @@ router.post('/', async (req: Request, res: Response) => {
     const overrideGroupId = resolveOverrideGroupIdForServe(scenarioPath, overrideGroupHydrate);
     ensureOverrideGroupRuntimeForScenarioPath(scenarioPath, overrideGroupHydrate);
 
+    // Exact hash can miss when the client ignores query params that were present when the mock
+    // was recorded (different lat/lon, utm_*, etc.). Scan with the same matching config as local providers.
+    if (!mock && matchingConfig) {
+      const configHit = await store.findExactMatchWithConfigInScenario(
+        requestKey,
+        resolvedScenarioName,
+        matchingConfig
+      );
+      if (configHit) {
+        mock = configHit.mockData;
+        matchedHash = configHit.hash;
+        mockFilename = mirroredMockRelativePath(matchedHash);
+        mockSource = 'redis';
+      }
+    }
+
     if (!mock && redisDisk.readFallback) {
       const diskHit = findMockOnDiskByRequestHash(mockDataPath, resolvedScenarioName, hash);
       if (diskHit) {
         mock = diskHit.mockData;
         mockFilename = diskHit.filename;
         mockSource = 'disk';
+      } else if (matchingConfig) {
+        const diskConfigHit = findMockOnDiskWithMatchingConfig(
+          mockDataPath,
+          resolvedScenarioName,
+          requestKey,
+          matchingConfig
+        );
+        if (diskConfigHit) {
+          mock = diskConfigHit.mockData;
+          mockFilename = diskConfigHit.filename;
+          matchedHash = diskConfigHit.hash;
+          mockSource = 'disk';
+        }
       }
     }
 

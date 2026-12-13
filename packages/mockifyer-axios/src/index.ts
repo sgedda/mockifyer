@@ -204,6 +204,10 @@ class MockifyerClass {
       deviceId: (this.config as MockifyerConfig & { deviceId?: string }).deviceId,
       baseUrl: this.config.baseUrl,
       getClientId: () => this.config.clientId,
+      getRequestMatching: () =>
+        this.config.requestMatching?.ignoreQueryParams?.length
+          ? { ignoreQueryParams: this.config.requestMatching.ignoreQueryParams }
+          : undefined,
     });
   }
 
@@ -579,6 +583,10 @@ class MockifyerClass {
       getStrictLaneScenario: () => resolveProxyStrictLaneScenario(this.config),
       getUpstreamTlsInsecure: () => resolveProxyUpstreamTlsInsecure(this.config),
       getExplicitProxyScenarioContext: () => isExplicitProxyScenarioContext(this.config),
+      getRequestMatching: () =>
+        this.config.requestMatching?.ignoreQueryParams?.length
+          ? { ignoreQueryParams: this.config.requestMatching.ignoreQueryParams }
+          : undefined,
       deviceId: (this.config as MockifyerConfig & { deviceId?: string }).deviceId,
     });
 

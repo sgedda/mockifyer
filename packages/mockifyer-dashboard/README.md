@@ -142,6 +142,8 @@ app.use('/mockifyer', createServer(publicDir, mockDataPath, config))
 
 **Proxy recording on upstream failure:** when recording is on and the upstream request fails (e.g. a timeout), `/api/proxy` still saves a request-only placeholder (`alwaysUseRealApi: true`). The hop shows up in **Hops**, you can open it in the editor, and **Use saved mock** captures the response on the next retry.
 
+**Proxy `requestMatching`:** optional body field `requestMatching.ignoreQueryParams` (string names or `"/pattern/flags"`). When present, mock lookup for the resolved lane/global scenario uses the same ignore rules as local `@sgedda/mockifyer-core` matching, so e.g. weather mocks recorded at one `lat`/`lon` can still hit for other coordinates. Absent → exact URL hash (unchanged).
+
 ## Path Detection
 
 The dashboard automatically detects your mock data path by:
