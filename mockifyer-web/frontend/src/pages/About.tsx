@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, ExternalLink, Github } from 'lucide-react'
-import { AUTHOR_DEVTO, AUTHOR_GITHUB, AUTHOR_NAME } from '@/lib/seo'
+import { AUTHOR_DEVTO, AUTHOR_GITHUB, AUTHOR_LINKEDIN, AUTHOR_NAME } from '@/lib/seo'
 
 const GITHUB_REPO = 'https://github.com/sgedda/mockifyer'
 
@@ -29,7 +29,8 @@ export default function About() {
           based in Stockholm, Sweden. He builds mobile apps with React Native and Expo, and
           backends with Node.js and .NET. As a consultant he has also built identity and login
           integrations with OIDC and passkeys. Mockifyer is his open-source project for
-          recording and replaying HTTP API mocks in React Native, Expo and Node apps.
+          recording and replaying HTTP API mocks. It is primarily for React Native and Expo,
+          and also works for web and Node apps.
         </p>
         <p>
           Outside of work he loves coding, sports and tech, follows investing and startups, and
@@ -40,9 +41,12 @@ export default function About() {
       <section className="space-y-4 max-w-3xl">
         <h2 className="text-2xl font-semibold tracking-tight">About the project</h2>
         <p className="text-muted-foreground leading-relaxed">
-          Mockifyer records real HTTP responses and replays them as deterministic mocks for
-          React Native, Expo, and Node. Explore the source on GitHub, browse the npm packages,
-          follow Getting Started, or reach out via Contact.
+          Mockifyer is primarily for React Native and Expo, and also works for web and Node.
+          It intercepts fetch and axios in the JavaScript runtime, so it runs on simulators and
+          real devices without a service worker or native proxy setup. The local dashboard can
+          switch scenarios on a running device or simulator, and date control helps keep Maestro
+          E2E runs stable. Explore the source on GitHub, browse the npm packages, follow Getting
+          Started, or reach out via Contact.
         </p>
         <ul className="space-y-2 text-muted-foreground">
           <li>
@@ -97,6 +101,17 @@ export default function About() {
               className="text-primary hover:underline inline-flex items-center gap-1"
             >
               dev.to
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </li>
+          <li>
+            <a
+              href={AUTHOR_LINKEDIN}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline inline-flex items-center gap-1"
+            >
+              LinkedIn
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </li>

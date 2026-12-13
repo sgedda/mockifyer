@@ -681,7 +681,7 @@ function buildAboutBody(): PrerenderBodyContent {
   return {
     h1: 'About Mockifyer and its creator',
     summary:
-      'Mockifyer is built and maintained by Sebastian Gedda, a full-stack software engineer based in Stockholm, Sweden. He builds mobile apps with React Native and Expo, and backends with Node.js and .NET. As a consultant he has also built identity and login integrations with OIDC and passkeys. Mockifyer is his open-source project for recording and replaying HTTP API mocks in React Native, Expo and Node apps.',
+      'Mockifyer is built and maintained by Sebastian Gedda, a full-stack software engineer based in Stockholm, Sweden. He builds mobile apps with React Native and Expo, and backends with Node.js and .NET. As a consultant he has also built identity and login integrations with OIDC and passkeys. Mockifyer is his open-source project for recording and replaying HTTP API mocks. It is primarily for React Native and Expo, and also works for web and Node apps.',
     sections: [
       {
         heading: 'Outside of work',
@@ -692,14 +692,14 @@ function buildAboutBody(): PrerenderBodyContent {
       {
         heading: 'About the project',
         paragraphs: [
-          'Mockifyer records real HTTP responses and replays them as deterministic mocks for React Native, Expo, and Node. Explore the source on GitHub, browse the npm packages page, follow Getting Started to install and record your first mock, or reach out through Contact with questions and feedback.',
-          'The project is open source under the MIT license. Use it locally with no account, no cloud, and no telemetry — mocks stay in your repository so scenarios and drift checks travel with your code.',
+          'Mockifyer is primarily for React Native and Expo, and also works for web and Node. It intercepts fetch and axios in the JavaScript runtime, so it runs on simulators and real devices without a service worker or native proxy setup. The local dashboard can switch scenarios on a running device or simulator, and date control helps keep Maestro E2E runs stable.',
+          'Explore the source on GitHub, browse the npm packages page, follow Getting Started, or reach out through Contact with questions and feedback. The project is open source under the MIT license. Use it locally with no account, no cloud, and no telemetry — mocks stay in your repository so scenarios and drift checks travel with your code.',
         ],
       },
       {
         heading: 'Find Sebastian online',
         paragraphs: [
-          'Find Sebastian Gedda on GitHub at https://github.com/sgedda and on dev.to at https://dev.to/sgedda. The About page links those profiles next to the Mockifyer repository and documentation.',
+          'Find Sebastian Gedda on GitHub at https://github.com/sgedda, on LinkedIn at https://www.linkedin.com/in/sgedda/, and on dev.to at https://dev.to/sgedda. The About page links those profiles next to the Mockifyer repository and documentation.',
         ],
       },
     ],
@@ -900,7 +900,11 @@ export function buildTechArticleJsonLd(seo: PageSeoConfig): Record<string, unkno
       '@type': 'Person',
       name: 'Sebastian Gedda',
       url: 'https://github.com/sgedda',
-      sameAs: ['https://github.com/sgedda', 'https://dev.to/sgedda'],
+      sameAs: [
+        'https://github.com/sgedda',
+        'https://dev.to/sgedda',
+        'https://www.linkedin.com/in/sgedda/',
+      ],
     },
     publisher: {
       '@type': 'Organization',

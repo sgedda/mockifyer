@@ -64,7 +64,7 @@ export const PAGE_SEO: Record<string, PageSeoConfig> = {
   '/about': {
     title: 'About Mockifyer and its creator | Mockifyer',
     description:
-      'Meet Sebastian Gedda in Stockholm, creator of Mockifyer — open-source HTTP API mock record and replay for React Native, Expo, and Node apps.',
+      'Meet Sebastian Gedda in Stockholm, creator of Mockifyer — primarily for React Native and Expo, also web and Node HTTP mocks.',
     path: '/about',
   },
   '/e2e-tutorial': {

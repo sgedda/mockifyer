@@ -266,7 +266,11 @@ export function finalizeCapturedHtml(
         '@type': 'Person',
         name: 'Sebastian Gedda',
         url: 'https://github.com/sgedda',
-        sameAs: ['https://github.com/sgedda', 'https://dev.to/sgedda'],
+        sameAs: [
+          'https://github.com/sgedda',
+          'https://dev.to/sgedda',
+          'https://www.linkedin.com/in/sgedda/',
+        ],
       },
       codeRepository: 'https://github.com/sgedda/mockifyer',
     };

@@ -41,8 +41,12 @@ export const TWITTER_HANDLE = '@sgedda'
 export const AUTHOR_NAME = 'Sebastian Gedda'
 export const AUTHOR_GITHUB = 'https://github.com/sgedda'
 export const AUTHOR_DEVTO = 'https://dev.to/sgedda'
-export const AUTHOR_SAME_AS = [AUTHOR_GITHUB, AUTHOR_DEVTO] as const
+export const AUTHOR_LINKEDIN = 'https://www.linkedin.com/in/sgedda/'
+export const AUTHOR_SAME_AS = [AUTHOR_GITHUB, AUTHOR_DEVTO, AUTHOR_LINKEDIN] as const
 export const AUTHOR_JOB_TITLE = 'Full-stack Software Engineer'
+/** Short Person description for /about JSON-LD (RN/Expo-first positioning). */
+export const AUTHOR_PERSON_DESCRIPTION =
+  'Full-stack software engineer in Stockholm. Builds and maintains Mockifyer, primarily for React Native and Expo, also for web and Node.'
 
 export const OG_IMAGE_URL = `${SITE_URL}/og-image.png`
 
@@ -105,6 +109,7 @@ export function buildCreatorPersonJsonLd(): Record<string, unknown> {
       includeJobTitle: true,
       includeHomeLocation: true,
     }),
+    description: AUTHOR_PERSON_DESCRIPTION,
   }
 }
 
