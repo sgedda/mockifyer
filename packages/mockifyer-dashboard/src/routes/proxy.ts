@@ -247,6 +247,10 @@ router.post('/', async (req: Request, res: Response) => {
     register: false,
   });
   const bodyScenario = typeof scenario === 'string' && scenario.trim() ? scenario.trim() : undefined;
+  const clientBodyScenarioOverride =
+    req.body?.clientBodyScenarioOverride === true ||
+    req.body?.clientBodyScenarioOverride === 'true' ||
+    req.body?.clientBodyScenarioOverride === 1;
 
   const normalizedRequestBody = normalizeProxyBodyForRequestKey(body);
 
@@ -299,6 +303,7 @@ router.post('/', async (req: Request, res: Response) => {
 
     const resolution = await store.resolveProxyScenario(bodyScenario, clientId, {
       strictLaneScenario: requestStrictLane,
+      clientBodyScenarioOverride,
     });
 
     if (resolution.scenario !== null) {

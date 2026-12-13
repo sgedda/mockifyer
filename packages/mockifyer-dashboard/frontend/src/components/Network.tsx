@@ -519,9 +519,10 @@ export default function Network({ scenario }: NetworkProps) {
                           ⚠ {ev.anomalyFlags.join(', ')}
                         </div>
                       ) : null}
-                      {ev.clientId && (
-                        <div className="text-[10px] text-muted-foreground mt-0.5">
-                          lane: {ev.clientId}
+                      {(ev.scenario || ev.clientId) && (
+                        <div className="text-[10px] text-muted-foreground mt-0.5 flex flex-wrap gap-x-2">
+                          {ev.scenario ? <span>scenario: {ev.scenario}</span> : null}
+                          {ev.clientId ? <span>lane: {ev.clientId}</span> : null}
                         </div>
                       )}
                       {usageList(ev.usage).length > 0 && (
