@@ -7,6 +7,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [core 1.15.0 / fetch 1.13.0 / axios 1.13.0 / dashboard 1.6.0] - 2026-12-13
+
+Batched minor release. Versions follow honest semver (behavior changes = minor).
+
+### @sgedda/mockifyer-core 1.15.0
+
+#### Added
+- The dashboard proxy envelope can now carry `requestMatching.ignoreQueryParams`, so the dashboard looks up mocks with the same ignore rules as local providers. `RegExp` patterns are sent as `"/pattern/flags"` strings. New helpers for this are exported: `buildProxyRequestMatching`, `parseProxyRequestMatching`, `serializeIgnoreQueryParamPattern` and `serializeIgnoreQueryParamsForProxy`. When no ignore list is sent, lookup stays an exact URL hash as before. [#653](https://github.com/sgedda/mockifyer/pull/653)
+- New web resolver `resolveWebRelativeBaseUrl` for the virtual API origin used by relative `fetch` URLs. Precedence: explicit `baseUrl` / `relativeUrlBase` / `config.baseUrl`, then `<meta name="mockifyer-relative-base-url">`, then `mockifyer.config.json` (`baseUrl` or `relativeBaseUrl`), then `localStorage['mockifyer-relative-base-url']`, then env (`EXPO_PUBLIC_MOCKIFYER_RELATIVE_BASE_URL`, `MOCKIFYER_RELATIVE_BASE_URL` and the `…_BASE_URL` variants). New `isRelativeRequestUrl` helper. [#653](https://github.com/sgedda/mockifyer/pull/653)
+
+#### Changed
+- ⚠️ Behavior change: `mockifyer try` now keeps a visible `./mockifyer-try/` folder by default, containing `mock-data/`, a `replay.mjs` script that replays the saved `/hello` mock offline, and a short README. Before, it wrote to a hidden `.mockifyer-try-demo/` folder and deleted it at the end unless `--keep` was passed. `--keep` is now a no-op kept for compatibility, and `--clean` gives the old temporary, deleted-at-the-end behaviour. If `mockifyer-try/` already holds other files, the demo uses `mockifyer-try-2` and so on instead of overwriting it. The command prints the folder path, the replay command and the dashboard command for the demo mocks. [#656](https://github.com/sgedda/mockifyer/pull/656)
+
+#### Documentation
+- `docs/HOSTED_DASHBOARD.md` documents the relative API base precedence and proxy `requestMatching.ignoreQueryParams`. [#653](https://github.com/sgedda/mockifyer/pull/653)
+- The core README and the `mockifyer` CLI help describe the new `mockifyer try` folder and `--clean`. [#656](https://github.com/sgedda/mockifyer/pull/656)
+
+#### Fixed
+- `node mockifyer-try/replay.mjs`, written by `mockifyer try`, now works in an empty folder where only `@sgedda/mockifyer-core` was run with `npx`. Before, it needed `@sgedda/mockifyer-fetch` and failed when that package was not installed. The script now keeps the path to the core package that ran `mockifyer try`. It still uses `setupMockifyer` from `@sgedda/mockifyer-fetch` when that package can be found, and otherwise replays the saved mock with core's `FilesystemProvider`. [#658](https://github.com/sgedda/mockifyer/pull/658)
+
+### @sgedda/mockifyer-fetch 1.13.0
+
+#### Fixed
+- When the client sends requests through the dashboard `POST /api/proxy`, `requestMatching.ignoreQueryParams` is now forwarded on the proxy request. Before, the dashboard hashed the raw URL, so a mock recorded with different ignored values (for example other `lat`/`lon` coordinates) could be missed. Needs dashboard 1.6.0. [#653](https://github.com/sgedda/mockifyer/pull/653)
+- `setupMockifyerForWeb` now also resolves the relative URL base from `<meta name="mockifyer-relative-base-url">`, `mockifyer.config.json`, `localStorage` or env when no explicit `baseUrl` / `relativeUrlBase` is set. Relative calls such as `fetch('/api/weather')` are then rewritten to an absolute URL before they reach the dashboard proxy, which otherwise rejects them as `invalid_url`. An explicit option still wins. [#653](https://github.com/sgedda/mockifyer/pull/653)
+- If a relative URL is sent to the dashboard proxy and no relative base is configured, a one-time warning is logged in non-production builds. [#653](https://github.com/sgedda/mockifyer/pull/653)
+
+### @sgedda/mockifyer-axios 1.13.0
+
+#### Fixed
+- When axios requests go through the dashboard `POST /api/proxy`, `requestMatching.ignoreQueryParams` is now forwarded on the proxy request, both from the axios HTTP client and from the global dashboard proxy adapter. Before, the dashboard hashed the raw URL, so a mock recorded with different ignored values could be missed. Needs dashboard 1.6.0. [#653](https://github.com/sgedda/mockifyer/pull/653)
+
+### @sgedda/mockifyer-dashboard 1.6.0
+
+First dashboard release since 1.5.100.
+
+#### Added
+- Hosted demo mode (`--demo` or `MOCKIFYER_DASHBOARD_DEMO_MODE`). Mock catalog, scenario import and global scenario writes are blocked, while per-lane scenario and lane date selection stay allowed. The proxy replays mocks but does not record new ones from visitor traffic. [#638](https://github.com/sgedda/mockifyer/pull/638)
+- CORS allow-list with `--cors-origins` / `MOCKIFYER_DASHBOARD_CORS_ORIGINS`. Unset keeps the previous `*` default. [#638](https://github.com/sgedda/mockifyer/pull/638)
+- Client lane TTL with `--client-lane-ttl` / `MOCKIFYER_CLIENT_LANE_TTL_SEC`. Demo default is 7200 seconds. [#638](https://github.com/sgedda/mockifyer/pull/638)
+- Per-IP rate limit for `/api/*` with `--rate-limit-rpm` / `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM`. Demo default is 120 requests per minute. [#638](https://github.com/sgedda/mockifyer/pull/638)
+- `/settings?clientId=<lane-id>#client-lanes` opens Settings → Client lanes scoped to one lane. [#638](https://github.com/sgedda/mockifyer/pull/638)
+- Date Config can be scoped to a lane with `/date-config?clientId=<lane>`. In demo mode, global Date Config is read-only while lane dates stay editable. [#640](https://github.com/sgedda/mockifyer/pull/640)
+- New dashboard-only Docker image at `packages/mockifyer-dashboard/Dockerfile` (sqlite, `--host 0.0.0.0`, port from `$PORT`, demo mode on). [#644](https://github.com/sgedda/mockifyer/pull/644)
+
+#### Changed
+- 🔒 Security: `/api/proxy` real upstream fetches can now be restricted with an allow-list (`MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS` or `--proxy-allowed-hosts`). Mock replay is not gated. When demo mode is on or an allow-list is set, private, loopback, link-local and metadata targets are blocked after DNS lookup, and each redirect hop is checked. [#646](https://github.com/sgedda/mockifyer/pull/646)
+- ⚠️ Behavior change: in demo mode with no allow-list configured, `/api/proxy` refuses all real upstream fetches and only serves mocks. [#646](https://github.com/sgedda/mockifyer/pull/646)
+- ⚠️ Behavior change: on `POST /api/proxy`, a mapped client lane now wins over a body `scenario` unless the client marks it as an explicit override (`clientBodyScenarioOverride`). Clients without lanes behave as before. [#650](https://github.com/sgedda/mockifyer/pull/650)
+- ⚠️ Behavior change: `GET /api/date-config` now prefers `clientId` over `?scenario=` when both are present. [#650](https://github.com/sgedda/mockifyer/pull/650)
+- The Docker image no longer declares `VOLUME ["/data"]`, which Railway rejected. Mount a volume at `/data` to persist data. [#645](https://github.com/sgedda/mockifyer/pull/645)
+
+#### Fixed
+- `/api/proxy` now applies `requestMatching.ignoreQueryParams` sent by the client, for the resolved lane or global scenario, including the disk fallback. If several fixtures match, the newest is used. Requests without `requestMatching` keep exact URL hashing. [#653](https://github.com/sgedda/mockifyer/pull/653)
+- The Network page now shows client lane traffic: the lane's resolved scenario with `?clientId=`, or the header scenario merged with all active lane scenarios without it. Each event shows its scenario and lane. [#650](https://github.com/sgedda/mockifyer/pull/650)
+- The Docker entrypoint no longer double-wraps a full start command, and `MOCKIFYER_DASHBOARD_DEMO_MODE=false` now turns demo mode off in the image. [#645](https://github.com/sgedda/mockifyer/pull/645)
+- In demo mode, `/api/proxy` no longer writes to the shared mock catalog. Before, a `recordResponses` setting from the client, a path rule or the scenario proxy config could turn recording back on, and mocks set to always refresh from live were overwritten with the live body. Demo mode still returns the live upstream body to the caller when upstream is allowed. Outside demo mode, recording is unchanged. [#651](https://github.com/sgedda/mockifyer/pull/651)
+
+#### Documentation
+- The dashboard README documents the new demo, CORS, lane TTL, rate limit and proxy allow-list options, and proxy `requestMatching`. [#638](https://github.com/sgedda/mockifyer/pull/638), [#653](https://github.com/sgedda/mockifyer/pull/653)
+
+### Already released in core 1.14.1 / fetch 1.12.1 (13 Dec 2026)
+
+Listed here for completeness; see the release pages: [core 1.14.1](https://github.com/sgedda/mockifyer/releases/tag/core-v1.14.1) and [fetch 1.12.1](https://github.com/sgedda/mockifyer/releases/tag/fetch-v1.12.1).
+
+#### @sgedda/mockifyer-core 1.14.1
+- Web runtime config: in exported Expo web builds, `EXPO_PUBLIC_*` is not inlined inside `node_modules`, so the dashboard URL and client id can now come from `<meta name="mockifyer-dashboard-url">` / `<meta name="mockifyer-client-id">`, a same-origin `mockifyer.config.json`, or `localStorage`, besides explicit options. The client id can still come from `?mockifyerClientId=`. There is no query param for the dashboard URL. [#649](https://github.com/sgedda/mockifyer/pull/649)
+- ⚠️ Behavior change: on web, an explicit `clientId` now wins over `?mockifyerClientId=` and env. Before, env vars were checked first. [#649](https://github.com/sgedda/mockifyer/pull/649)
+- Proxy envelopes now set `clientBodyScenarioOverride` when the SDK sends a scenario on purpose. [#650](https://github.com/sgedda/mockifyer/pull/650)
+
+#### @sgedda/mockifyer-fetch 1.12.1
+- `setupMockifyerForWeb` and the web Dev Menu resolve the dashboard URL and client id from the web runtime config sources above. The `mockifyer.config.json` fetch is skipped when explicit options or meta tags already supply both, is resolved against `document.baseURI` / `<base href>`, and treats an HTML response as no config. [#649](https://github.com/sgedda/mockifyer/pull/649)
+- `setupMockifyerForWeb` only sends `proxy.scenario` when the caller set one, so it no longer overrides the client lane. [#649](https://github.com/sgedda/mockifyer/pull/649), [#650](https://github.com/sgedda/mockifyer/pull/650)
+
+### mockifyer.dev (site, not a package release)
+- Static prerender now writes full page bodies with internal links for sitemap routes that were nearly empty (`/`, `/features`, `/packages`, `/dashboard`, `/config-reference`, `/contact`, `/guides/resfeber-e2e`), and the production build now fails if prerendered pages are too thin. [#654](https://github.com/sgedda/mockifyer/pull/654)
+- New `/about` page, and a "Built by" credit in the site footer. [#655](https://github.com/sgedda/mockifyer/pull/655)
+- The `/about` page shows Sebastian Gedda's portrait next to the bio, and the Person structured data includes the photo. [#659](https://github.com/sgedda/mockifyer/pull/659)
+- The `/about` page links Sebastian's Medium profile, also listed in the Person structured data. [#660](https://github.com/sgedda/mockifyer/pull/660)
+
+### Repo / tooling
+- No CI or tooling changes in this batch. The version bump in #652 (core 1.14.1, fetch 1.12.1) is release housekeeping only. [#652](https://github.com/sgedda/mockifyer/pull/652)
+
 ## [core 1.14.0 / fetch 1.12.0] - 2026-12-12
 
 Batched minor release. Versions follow honest semver (behavior changes = minor).
