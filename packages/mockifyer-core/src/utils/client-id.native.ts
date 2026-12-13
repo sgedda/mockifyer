@@ -33,7 +33,7 @@ function firstNonEmpty(...values: Array<string | undefined | null>): string | un
  * Do not refactor this to a dynamic key or shared env-map lookup.
  */
 function readExpoPublicClientId(): string | undefined {
-  if (typeof process === 'undefined') {
+  if (typeof process === 'undefined' || !process.env) {
     return undefined;
   }
   return firstNonEmpty(process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID);

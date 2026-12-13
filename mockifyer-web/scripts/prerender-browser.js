@@ -212,7 +212,12 @@ function finalizeCapturedHtml(routePath, seoConfig, capturedHtml) {
       author: {
         "@type": "Person",
         name: "Sebastian Gedda",
-        url: "https://github.com/sgedda"
+        url: "https://github.com/sgedda",
+        sameAs: [
+          "https://github.com/sgedda",
+          "https://dev.to/sgedda",
+          "https://www.linkedin.com/in/sgedda/"
+        ]
       },
       codeRepository: "https://github.com/sgedda/mockifyer"
     };

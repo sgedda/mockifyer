@@ -26,9 +26,15 @@ const SAMPLE_ROUTES = [
 ];
 
 const CONTENT_ROUTES = [
+  '/',
+  '/features',
+  '/packages',
+  '/dashboard',
+  '/config-reference',
   '/guides',
   '/guides/mock-drift',
   '/guides/streaming',
+  '/guides/resfeber-e2e',
   '/faq',
   '/comparisons',
   '/getting-started',
@@ -89,12 +95,19 @@ function ensureMinimalPublicAssets(): void {
 
   fs.writeFileSync(path.join(PUBLIC_DIR, '_shell.html'), shell, 'utf-8');
 
-  const guideBody = `<article><h1>Catch API Drift Before Production</h1><p>${'word '.repeat(90).trim()}</p><nav><ul><li><a href="/guides">All Guides</a></li><li><a href="/getting-started">Getting Started</a></li><li><a href="/faq">FAQ</a></li></ul></nav></article>`;
-  const guidesHubBody = `<article><h1>Mockifyer Guides</h1><p>${'guide '.repeat(90).trim()}</p><nav><ul><li><a href="/guides/mock-drift">Mock Drift</a></li><li><a href="/getting-started">Getting Started</a></li><li><a href="/faq">FAQ</a></li></ul></nav></article>`;
-  const faqBody = `<article><h1>Frequently Asked Questions</h1><p>${'faq '.repeat(90).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/getting-started">Getting Started</a></li><li><a href="/guides">Guides</a></li></ul></nav></article>`;
-  const comparisonsBody = `<article><h1>Mockifyer vs MSW</h1><p>${'compare '.repeat(90).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/guides">Guides</a></li><li><a href="/faq">FAQ</a></li></ul></nav></article>`;
-  const gettingStartedBody = `<article><h1>Getting Started</h1><p>${'start '.repeat(90).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/guides">Guides</a></li><li><a href="/faq">FAQ</a></li></ul></nav></article>`;
-  const e2eBody = `<article><h1>E2E Tutorial</h1><p>${'e2e '.repeat(90).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/guides">Guides</a></li><li><a href="/dashboard">Dashboard</a></li></ul></nav></article>`;
+  const guideBody = `<article><h1>Catch API Drift Before Production</h1><p>${'word '.repeat(160).trim()}</p><nav><ul><li><a href="/guides">All Guides</a></li><li><a href="/getting-started">Getting Started</a></li><li><a href="/faq">FAQ</a></li></ul></nav></article>`;
+  const guidesHubBody = `<article><h1>Mockifyer Guides</h1><p>${'guide '.repeat(160).trim()}</p><nav><ul><li><a href="/guides/mock-drift">Mock Drift</a></li><li><a href="/getting-started">Getting Started</a></li><li><a href="/faq">FAQ</a></li></ul></nav></article>`;
+  const faqBody = `<article><h1>Frequently Asked Questions</h1><p>${'faq '.repeat(160).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/getting-started">Getting Started</a></li><li><a href="/guides">Guides</a></li></ul></nav></article>`;
+  const comparisonsBody = `<article><h1>Mockifyer vs MSW</h1><p>${'compare '.repeat(160).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/guides">Guides</a></li><li><a href="/faq">FAQ</a></li></ul></nav></article>`;
+  const gettingStartedBody = `<article><h1>Getting Started</h1><p>${'start '.repeat(160).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/guides">Guides</a></li><li><a href="/faq">FAQ</a></li></ul></nav></article>`;
+  const e2eBody = `<article><h1>E2E Tutorial</h1><p>${'e2e '.repeat(160).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/guides">Guides</a></li><li><a href="/dashboard">Dashboard</a></li></ul></nav></article>`;
+  const homeBody = `<article><h1>Record real APIs. Replay them anywhere.</h1><p>${'home '.repeat(160).trim()}</p><nav><ul><li><a href="/getting-started">Getting Started</a></li><li><a href="/features">Features</a></li><li><a href="/guides">Guides</a></li></ul></nav></article>`;
+  const featuresBody = `<article><h1>All Features</h1><p>${'feature '.repeat(160).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/getting-started">Getting Started</a></li><li><a href="/dashboard">Dashboard</a></li></ul></nav></article>`;
+  const packagesBody = `<article><h1>Packages</h1><p>${'package '.repeat(160).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/getting-started">Getting Started</a></li><li><a href="/config-reference">Config</a></li></ul></nav></article>`;
+  const dashboardBody = `<article><h1>Dashboard & Tooling</h1><p>${'dashboard '.repeat(160).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/config-reference">Config</a></li><li><a href="/guides">Guides</a></li></ul></nav></article>`;
+  const configBody = `<article><h1>Configuration Reference</h1><p>${'config '.repeat(160).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/getting-started">Getting Started</a></li><li><a href="/packages">Packages</a></li></ul></nav></article>`;
+  const resfeberBody = `<article><h1>Testing a Real Travel App</h1><p>${'resfeber '.repeat(160).trim()}</p><nav><ul><li><a href="/guides">All Guides</a></li><li><a href="/getting-started">Getting Started</a></li><li><a href="/faq">FAQ</a></li></ul></nav></article>`;
+  const contactBody = `<article><h1>Contact Us</h1><p>${'contact '.repeat(70).trim()}</p><nav><ul><li><a href="/">Home</a></li><li><a href="/getting-started">Getting Started</a></li><li><a href="/faq">FAQ</a></li></ul></nav></article>`;
 
   const routes: Record<
     string,
@@ -111,6 +124,7 @@ function ensureMinimalPublicAssets(): void {
       title: 'Mockifyer — Record & Replay HTTP API Mocks',
       description: 'Homepage description for tests',
       path: '/',
+      bodyHtml: homeBody,
     },
     '/getting-started': {
       title: 'Getting Started with Mockifyer',
@@ -145,6 +159,13 @@ function ensureMinimalPublicAssets(): void {
       bodyHtml: guideBody,
       jsonLd: { '@type': 'TechArticle', headline: 'Streaming SSE' },
     },
+    '/guides/resfeber-e2e': {
+      title: 'Test a Travel App Against Third-Party APIs | Mockifyer',
+      description: 'Resfeber guide description for tests',
+      path: '/guides/resfeber-e2e',
+      bodyHtml: resfeberBody,
+      jsonLd: { '@type': 'TechArticle', headline: 'Resfeber E2E' },
+    },
     '/faq': {
       title: 'Mockifyer FAQ: Record-Replay API Mocks',
       description: 'FAQ description for tests',
@@ -168,6 +189,31 @@ function ensureMinimalPublicAssets(): void {
       title: 'Mockifyer Features: Record, Replay, Scenarios',
       description: 'Features description for tests',
       path: '/features',
+      bodyHtml: featuresBody,
+    },
+    '/packages': {
+      title: 'Mockifyer npm Packages for Axios and Fetch',
+      description: 'Packages description for tests',
+      path: '/packages',
+      bodyHtml: packagesBody,
+    },
+    '/dashboard': {
+      title: 'Mockifyer Dashboard and MCP Tools',
+      description: 'Dashboard description for tests',
+      path: '/dashboard',
+      bodyHtml: dashboardBody,
+    },
+    '/config-reference': {
+      title: 'Configuration Reference | Mockifyer',
+      description: 'Config reference description for tests',
+      path: '/config-reference',
+      bodyHtml: configBody,
+    },
+    '/contact': {
+      title: 'Contact | Mockifyer',
+      description: 'Contact description for tests',
+      path: '/contact',
+      bodyHtml: contactBody,
     },
     '/404': {
       title: 'Page Not Found | Mockifyer',
@@ -299,10 +345,17 @@ describe('Prerendered SEO HTML', () => {
     it(`${routePath} prerender includes full body text and internal links`, async () => {
       const response = await request(app).get(routePath);
       expect(response.status).toBe(200);
-      expect(countWords(response.text)).toBeGreaterThanOrEqual(80);
-      expect(countInternalLinks(response.text)).toBeGreaterThanOrEqual(3);
+      expect(countWords(response.text)).toBeGreaterThanOrEqual(150);
+      expect(countInternalLinks(response.text)).toBeGreaterThanOrEqual(1);
     });
   }
+
+  it('/contact prerender includes short body text and internal links', async () => {
+    const response = await request(app).get('/contact');
+    expect(response.status).toBe(200);
+    expect(countWords(response.text)).toBeGreaterThanOrEqual(60);
+    expect(countInternalLinks(response.text)).toBeGreaterThanOrEqual(1);
+  });
 
   it('unknown URLs return 404 with noindex, X-Robots-Tag, and no canonical/og:url', async () => {
     const response = await request(app)

@@ -63,6 +63,7 @@ const ROUTE_CONFIG = {
   "/atlas/wanderweird": { priority: "0.7", changefreq: "monthly" },
   "/atlas/resfeber": { priority: "0.7", changefreq: "monthly" },
   "/contact": { priority: "0.5", changefreq: "yearly" },
+  "/about": { priority: "0.5", changefreq: "yearly" },
   "/tools/mock-data-generator": { priority: "0.8", changefreq: "monthly" }
 };
 const STATIC_CONTENT_ROUTES = [

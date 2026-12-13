@@ -27,8 +27,9 @@ export * from './utils/request-only-mock';
 // export * from './utils/inbound-parent-stub';
 export * from './utils/domain-path-rules';
 export * from './utils/record-passthrough-config';
-// Web resolver: ?mockifyerClientId=, EXPO_PUBLIC_MOCKIFYER_CLIENT_ID, localStorage
+// Web resolver: explicit → ?mockifyerClientId= → meta → /mockifyer.config.json → localStorage → env
 export * from './utils/client-id.web';
+export * from './utils/web-runtime-config';
 export * from './utils/runtime-client-id';
 export * from './utils/launch-arguments-client-id';
 export * from './utils/launch-arguments-scenario';
@@ -51,6 +52,7 @@ export * from './utils/proxy-record-on-miss-env';
 export * from './utils/join-proxy-dashboard-api-url';
 export * from './utils/dashboard-central-proxy-health';
 export * from './utils/dashboard-proxy-envelope';
+export * from './utils/proxy-request-matching';
 // perform-dashboard-proxy-request imports request-correlation + serialize-proxy-request-body - EXCLUDED
 // export * from './utils/perform-dashboard-proxy-request';
 export * from './utils/apply-proxy-record-on-miss-env';

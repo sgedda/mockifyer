@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Github } from 'lucide-react'
 import { GUIDE_ITEMS } from '@/lib/product-docs'
+import { AUTHOR_GITHUB, AUTHOR_NAME } from '@/lib/seo'
 
 export default function Footer() {
   return (
@@ -86,6 +87,11 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/about" className="hover:text-foreground transition-colors">
+                  About
+                </Link>
+              </li>
+              <li>
                 <Link to="/contact" className="hover:text-foreground transition-colors">
                   Contact
                 </Link>
@@ -108,7 +114,24 @@ export default function Footer() {
           </div>
         </div>
         
-        <div className="mt-12 pt-8 border-t border-border text-center text-sm text-muted-foreground">
+        <div className="mt-12 pt-8 border-t border-border text-center text-sm text-muted-foreground space-y-2">
+          <p className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+            <span>
+              Built by{' '}
+              <Link to="/about" className="hover:text-foreground transition-colors underline-offset-4 hover:underline">
+                {AUTHOR_NAME}
+              </Link>
+            </span>
+            <a
+              href={AUTHOR_GITHUB}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-foreground transition-colors inline-flex items-center"
+              aria-label={`${AUTHOR_NAME} on GitHub`}
+            >
+              <Github className="h-4 w-4" />
+            </a>
+          </p>
           <p>No account, no cloud, no telemetry — everything runs locally</p>
         </div>
       </div>

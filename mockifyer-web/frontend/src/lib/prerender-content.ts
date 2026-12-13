@@ -5,13 +5,28 @@
  */
 
 import { HOME_FAQ } from './faq'
-import { GUIDE_ITEMS } from './product-docs'
+import {
+  ACTIVATION_MODE_DOCS,
+  ENV_VAR_DOCS,
+  GUIDE_ITEMS,
+  KEY_FEATURES,
+  MCP_TOOLS,
+  PUBLISHED_PACKAGES,
+  REPO_ONLY_PACKAGES,
+} from './product-docs'
 import { RN_GUIDE_FAQ } from './rn-guide-faq'
 import {
   GENERATOR_FAQ,
   buildGeneratorJsonLdGraph,
 } from './mock-data-generator/seo-content'
-import { PAGE_SEO, SITE_NAME, SITE_URL, type PageSeoConfig } from './seo-config'
+import {
+  PAGE_SEO,
+  RESFEBER_ATLAS_SHOWCASE,
+  SITE_NAME,
+  SITE_URL,
+  type PageSeoConfig,
+} from './seo-config'
+import { buildCreatorPersonJsonLd } from './seo'
 
 export interface PrerenderLink {
   href: string
@@ -30,8 +45,19 @@ export interface PrerenderBodyContent {
   links: PrerenderLink[]
 }
 
-/** Routes that get full article/hub body HTML (not just H1 + description). */
+/**
+ * Sitemap SPA routes that get full article/hub body HTML in the static
+ * prerender fallback (H1 + page text + internal links), not just meta description.
+ * Atlas static assets and noIndex app routes stay out of this set.
+ */
 export const CONTENT_ROUTES_WITH_FULL_BODY = new Set([
+  '/',
+  '/features',
+  '/packages',
+  '/dashboard',
+  '/config-reference',
+  '/contact',
+  '/about',
   '/guides',
   '/guides/mock-at-the-network-edge',
   '/guides/how-to-mock-api-calls-in-react-native',
@@ -44,12 +70,21 @@ export const CONTENT_ROUTES_WITH_FULL_BODY = new Set([
   '/guides/atlas-from-playwright',
   '/guides/how-atlas-works',
   '/guides/streaming',
+  '/guides/resfeber-e2e',
   '/comparisons',
   '/faq',
   '/getting-started',
   '/e2e-tutorial',
   '/tools/mock-data-generator',
 ])
+
+/**
+ * Genuinely short pages: lower word threshold for verify:prerender.
+ * Keys must also be in CONTENT_ROUTES_WITH_FULL_BODY (still need internal links).
+ */
+export const SHORT_BODY_WORD_ALLOWLIST: Readonly<Record<string, number>> = {
+  '/contact': 60,
+}
 
 const NAV_LINKS: PrerenderLink[] = [
   { href: '/', label: 'Home' },
@@ -61,6 +96,7 @@ const NAV_LINKS: PrerenderLink[] = [
   { href: '/packages', label: 'Packages' },
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/e2e-tutorial', label: 'E2E Tutorial' },
+  { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
   { href: '/tools/mock-data-generator', label: 'Mock Data Generator' },
 ]
@@ -258,6 +294,35 @@ const GUIDE_BODIES: Record<string, Omit<PrerenderBodyContent, 'links'>> = {
       },
     ],
   },
+  '/guides/resfeber-e2e': {
+    h1: 'Testing a Real Travel App Against Recorded Third-Party APIs',
+    summary:
+      'How Resfeber uses Mockifyer to develop and test against 9 third-party APIs without keys in fixtures',
+    sections: [
+      {
+        heading: 'Overview',
+        paragraphs: [
+          'Resfeber (resfeber.app) is a travel companion Expo app with a web build that depends on multiple third-party APIs for weather, exchange rates, points of interest, and events.',
+          'APIs are recorded once with real keys, then stripped for public fixtures. Six scenarios replay different states: normal conditions (istanbul-rain, kl-arrival), failure modes (weather-down, rates-down, slow-sights), and edge cases (events-empty).',
+          'Recorded assertions lock real values so tests fail when APIs change. Playwright runs against the Expo web build. Mockifyer stays out of production via devDependencies and build-time gating.',
+        ],
+      },
+      {
+        heading: 'The 9 Third-Party APIs',
+        paragraphs: [
+          'Resfeber integrates with api.open-meteo.com, api.frankfurter.dev, en.wikipedia.org, www.wikidata.org, api.geoapify.com, app.ticketmaster.com, places.googleapis.com, api.worldbank.org, and api.liteapi.travel.',
+          'Keyless fixtures live in mock-data/scenarios/. Keyed recordings live in mock-data/private/ with API keys stripped.',
+        ],
+      },
+      {
+        heading: 'Atlas from observed traffic',
+        paragraphs: [
+          `The Resfeber Atlas showcase maps ${RESFEBER_ATLAS_SHOWCASE.totalRequests} observed requests across ${RESFEBER_ATLAS_SHOWCASE.scenarios} scenarios (${RESFEBER_ATLAS_SHOWCASE.observedEndpoints} endpoints, ${RESFEBER_ATLAS_SHOWCASE.hops} hops, run ${RESFEBER_ATLAS_SHOWCASE.runDate}).`,
+          'Open the interactive Atlas map to inspect hosts, request chains, and mocked versus live flows from the E2E run.',
+        ],
+      },
+    ],
+  },
 }
 
 function buildGuidesHub(): PrerenderBodyContent {
@@ -303,7 +368,7 @@ function buildGettingStartedBody(): PrerenderBodyContent {
       {
         heading: 'Quick Start',
         paragraphs: [
-          'Optional: run npx -p @sgedda/mockifyer-core mockifyer try for a self-contained record/replay in about 10 seconds (one local call, then replay with 0 network calls).',
+          'Optional: run npx -p @sgedda/mockifyer-core mockifyer try for a self-contained record/replay in about 10 seconds (one local call, then offline replay; keeps ./mockifyer-try/ — use --clean for a temp dir).',
           'Install @sgedda/mockifyer-axios or @sgedda/mockifyer-fetch, then call setupMockifyer with selective defaults (recordNewMocksAsPassthrough: true, recordResponses: false). Or run npx -p @sgedda/mockifyer-core mockifyer init. Run your app with recording on. Requests land as request-only stubs in mock-data/_scratch/ and stay on the live API until you activate a mock in the dashboard (untick Always use live API) or via domain-path rules. Capture-all settings are an optional heavy shortcut for tiny demos.',
           'No API yet? Use the free Mock Data Generator to create fake JSON and types in your browser, then return here to record the real API when it exists.',
         ],
@@ -371,6 +436,7 @@ function buildE2ETutorialBody(): PrerenderBodyContent {
         heading: 'What You Will Learn',
         paragraphs: [
           'How to lock a multi-service graph into a known mock world, inspect nested outbound calls, and keep E2E runs deterministic when upstream APIs would otherwise flake.',
+          'Follow the on-page clips and Atlas maps to see request chains across services, then apply the same pattern in your own stack.',
         ],
       },
     ],
@@ -379,6 +445,274 @@ function buildE2ETutorialBody(): PrerenderBodyContent {
       { href: '/guides/reproduce-tester-bugs', label: 'Reproduce Tester Bugs' },
       { href: '/guides/stable-react-native-e2e', label: 'Stable React Native E2E' },
       { href: '/guides/mockifyer-atlas', label: 'Mockifyer Atlas' },
+    ],
+  }
+}
+
+function navLinksExcluding(currentPath: string): PrerenderLink[] {
+  return NAV_LINKS.filter((link) => link.href !== currentPath)
+}
+
+/** Homepage copy aligned with Introduction.tsx hero and section text. */
+function buildHomeBody(): PrerenderBodyContent {
+  return {
+    h1: 'Record real APIs. Replay them anywhere.',
+    summary:
+      'Record real traffic from fetch, axios and React Native, then manage it: switch scenarios in a dashboard, catch API drift, and run stable offline E2E. No account, no cloud—mocks are JSON in your repo.',
+    sections: [
+      {
+        heading: 'Problems Mockifyer solves',
+        paragraphs: [
+          'Build and test against real API shapes without waiting on backends, flakes, or fragile live data.',
+          'API is not ready yet: record a sample once, then develop against stable mocks while the backend is still being built.',
+          'Hard-to-reproduce states: errors, empty lists, slowness, or a fixed date you cannot force in a live API—switch scenarios in the dashboard.',
+          'Deterministic offline E2E: lock a mock world for Maestro and Playwright so the same state runs every time—no flakes, no network.',
+          'React Native and Expo: record and replay on device or simulator, switch scenarios from your dev menu, and keep mocks as JSON in the repo.',
+        ],
+      },
+      {
+        heading: 'How it works',
+        paragraphs: [
+          '1. Initialize: run npx mockifyer init. Detects axios/fetch/React Native and writes selective recording defaults. Requests land as stubs in _scratch/ and keep hitting the live API.',
+          '2. Activate mocks: launch npx mockifyer-dashboard. Browse recorded requests, activate the ones you want to mock, edit responses, and create scenarios.',
+          '3. Replay in tests: lock the scenario with launch arguments (React Native), MOCKIFYER_SCENARIO, or a client-id header—same state every run.',
+        ],
+      },
+      {
+        heading: 'How is this different from HAR or MSW?',
+        paragraphs: [
+          'Playwright HAR replays recorded traffic, but only inside Playwright browser tests. MSW is great interception, but you write every handler by hand.',
+          'Mockifyer records from your real app and replays everywhere it runs: dev mode, React Native on a device, demos and E2E. Manage it in a dashboard, with drift checks.',
+        ],
+      },
+      {
+        heading: 'Ready to get started?',
+        paragraphs: [
+          'Install Mockifyer and start building deterministic tests in minutes. No account required, no cloud service—everything runs locally. Or try npx -p @sgedda/mockifyer-core mockifyer try for a self-contained record/replay demo that keeps ./mockifyer-try/ (~10 seconds).',
+        ],
+      },
+    ],
+    links: [
+      ...navLinksExcluding('/'),
+      { href: '/guides/how-to-mock-api-calls-in-react-native', label: 'How to Mock API Calls in React Native' },
+      { href: '/config-reference', label: 'Configuration Reference' },
+    ],
+  }
+}
+
+function buildFeaturesBody(): PrerenderBodyContent {
+  return {
+    h1: 'All Features',
+    summary:
+      "Complete list of Mockifyer's capabilities for deterministic API mocking and testing",
+    sections: [
+      {
+        heading: 'Capabilities',
+        paragraphs: KEY_FEATURES.map(
+          (feature) => `${feature.title}: ${feature.description}`
+        ),
+      },
+      {
+        heading: 'Learn More',
+        paragraphs: [
+          'Explore Getting Started for installation, the E2E Tutorial for multi-service walks, and the Dashboard page for MCP tooling and Network view.',
+        ],
+      },
+    ],
+    links: [
+      ...navLinksExcluding('/features'),
+      { href: '/config-reference', label: 'Configuration Reference' },
+      ...GUIDE_ITEMS.slice(0, 4).map((guide) => ({ href: guide.href, label: guide.label })),
+    ],
+  }
+}
+
+function buildPackagesBody(): PrerenderBodyContent {
+  return {
+    h1: 'Packages',
+    summary: 'npm packages and repo-only tools',
+    sections: [
+      {
+        heading: 'Published packages',
+        paragraphs: [
+          'Install the core library plus axios or fetch for your stack. Optional dashboard and MCP packages add UI and AI tooling.',
+          ...PUBLISHED_PACKAGES.map((pkg) => {
+            const install = pkg.install ? ` Install: ${pkg.install}.` : ''
+            return `${pkg.name} (v${pkg.version}): ${pkg.role}.${install}`
+          }),
+        ],
+      },
+      {
+        heading: 'Not Published to npm',
+        paragraphs: [
+          'These packages are only available by building from source in the monorepo.',
+          ...REPO_ONLY_PACKAGES.map(
+            (pkg) =>
+              `${pkg.name} (v${pkg.version}): ${pkg.role}. Build from source: cd ${pkg.buildPath} && npm install && npm run build.`
+          ),
+        ],
+      },
+    ],
+    links: [
+      ...navLinksExcluding('/packages'),
+      { href: '/config-reference', label: 'Configuration Reference' },
+      { href: '/getting-started', label: 'Getting Started' },
+    ],
+  }
+}
+
+function buildDashboardBody(): PrerenderBodyContent {
+  return {
+    h1: 'Dashboard & Tooling',
+    summary:
+      'Optional tooling on top of the core libraries: Dashboard UI, Atlas tracing, and MCP integration',
+    sections: [
+      {
+        heading: 'Dashboard UI',
+        paragraphs: [
+          '@sgedda/mockifyer-dashboard runs locally to manage scenarios, client lanes, network hops, and Date Config. With Redis or SQLite, it proxies traffic so each device/app has its own isolated mock world.',
+          'Active scenario and client lane management. Browse and edit JSON mocks for each world. Network view: live hops filtered by lane. Date Config: per-scenario date overrides. Domain-path rules: control which endpoints to record/mock.',
+          'Start with: npx @sgedda/mockifyer-dashboard --path ./mock-data',
+        ],
+      },
+      {
+        heading: 'Network View',
+        paragraphs: [
+          "The dashboard's Network page shows every HTTP request in real-time, with filtering by client ID and scenario. View the status, duration, and whether each request was a hit (served from mock) or miss (called the real API).",
+          'Filter by client ID to see one device traffic. Filter by scenario to isolate a test world. Click any request to view full request/response details. Export requests as curl commands from the mock editor.',
+        ],
+      },
+      {
+        heading: 'Atlas: Live Tracing with the t Key',
+        paragraphs: [
+          'When running React Native with Metro, press t to start Atlas capture. A browser opens showing a live stream of correlated, nested HTTP calls as an expandable tree: app → BFF → downstream services.',
+          "View request/response payloads with inline search. Trace error chains across multiple hops. Press t again to stop and render searchable HTML docs. Atlas maps an entire captured session; the Network tab shows live traffic hop-by-hop.",
+        ],
+      },
+      {
+        heading: 'MCP Integration',
+        paragraphs: [
+          '@sgedda/mockifyer-mcp exposes dashboard APIs to Cursor and Claude Desktop via Model Context Protocol. Tell your AI: set my lane to trips-empty or override booking status to CONFIRMED.',
+          ...MCP_TOOLS.map((tool) => tool),
+        ],
+      },
+    ],
+    links: [
+      ...navLinksExcluding('/dashboard'),
+      { href: '/config-reference', label: 'Configuration Reference' },
+      { href: '/guides/mockifyer-atlas', label: 'Mockifyer Atlas' },
+      { href: '/guides/how-atlas-works', label: 'How Atlas Works' },
+    ],
+  }
+}
+
+function buildConfigReferenceBody(): PrerenderBodyContent {
+  return {
+    h1: 'Configuration Reference',
+    summary:
+      'setupMockifyer options, environment variables, activation modes, and optional tooling',
+    sections: [
+      {
+        heading: 'Packages',
+        paragraphs: [
+          'Published @sgedda libraries — versions match the current monorepo release.',
+          ...PUBLISHED_PACKAGES.map((pkg) => `${pkg.name}: ${pkg.role}`),
+        ],
+      },
+      {
+        heading: 'Setup options',
+        paragraphs: [
+          'Pass these to setupMockifyer() from @sgedda/mockifyer-axios or @sgedda/mockifyer-fetch. React Native uses setupMockifyerForReactNative plus MOCKIFYER_MODE for startup gating.',
+          'Key options include mockDataPath, recordMode, activationMode, clientId, useGlobalAxios/useGlobalFetch, recordNewMocksAsPassthrough, useSimilarMatch, defaultScenario, dateManipulation, and proxy settings for the dashboard Redis proxy.',
+        ],
+      },
+      {
+        heading: 'Environment variables',
+        paragraphs: ENV_VAR_DOCS.map((env) => {
+          const values = env.values ? ` Values: ${env.values}.` : ''
+          return `${env.name}: ${env.description}${values}`
+        }),
+      },
+      {
+        heading: 'Activation modes',
+        paragraphs: [
+          'Control whether each outbound HTTP call is intercepted. Env MOCKIFYER_ACTIVATION_MODE overrides activationMode in config. Header name: X-Mockifyer-Client-Id.',
+          ...ACTIVATION_MODE_DOCS.map((item) => `${item.mode} — ${item.description}`),
+        ],
+      },
+      {
+        heading: 'Dates and tooling',
+        paragraphs: [
+          'Use getCurrentDate() from @sgedda/mockifyer-core instead of new Date(). Priority: env vars → setupMockifyer dateManipulation → system time.',
+          'Dashboard: npx @sgedda/mockifyer-dashboard --path ./mock-data. MCP server (@sgedda/mockifyer-mcp) connects from Cursor or Claude Desktop while the dashboard is running.',
+        ],
+      },
+    ],
+    links: [
+      ...navLinksExcluding('/config-reference'),
+      { href: '/getting-started', label: 'Getting Started' },
+      { href: '/guides/how-to-mock-api-calls-in-react-native', label: 'React Native Guide' },
+    ],
+  }
+}
+
+function buildContactBody(): PrerenderBodyContent {
+  return {
+    h1: 'Contact Us',
+    summary:
+      "Have a question or feedback? We'd love to hear from you! Whether you're looking to collaborate, have questions about Mockifyer, or are interested in partnering, we're here to help.",
+    sections: [
+      {
+        heading: 'Reach out for',
+        paragraphs: [
+          'Collaboration opportunities — Working together on projects, integrations, or open-source contributions.',
+          'Questions & Support — Technical questions, feature requests, or help getting started.',
+          'Partnership inquiries — Business partnerships, integrations, or strategic alliances.',
+          'Feedback & Suggestions — Ideas for improvements, bug reports, or general feedback.',
+          'General inquiries — Anything else you would like to discuss.',
+        ],
+      },
+    ],
+    links: navLinksExcluding('/contact'),
+  }
+}
+
+function buildAboutBody(): PrerenderBodyContent {
+  return {
+    h1: 'About Mockifyer and its creator',
+    summary:
+      'Mockifyer is built and maintained by Sebastian Gedda, a full-stack software engineer based in Stockholm, Sweden. He builds mobile apps with React Native and Expo, and backends with Node.js and .NET. As a consultant he has also built identity and login integrations with OIDC and passkeys. Mockifyer is his open-source project for recording and replaying HTTP API mocks. It is primarily for React Native and Expo, and also works for web and Node apps.',
+    sections: [
+      {
+        heading: 'Outside of work',
+        paragraphs: [
+          'Outside of work he loves coding, sports and tech, follows investing and startups, and is always curious to try new things.',
+        ],
+      },
+      {
+        heading: 'About the project',
+        paragraphs: [
+          'Mockifyer is primarily for React Native and Expo, and also works for web and Node. It intercepts fetch and axios in the JavaScript runtime, so it runs on simulators and real devices without a service worker or native proxy setup. The local dashboard can switch scenarios on a running device or simulator, and date control helps keep Maestro E2E runs stable.',
+          'Explore the source on GitHub, browse the npm packages page, follow Getting Started, or reach out through Contact with questions and feedback. The project is open source under the MIT license. Use it locally with no account, no cloud, and no telemetry — mocks stay in your repository so scenarios and drift checks travel with your code.',
+        ],
+      },
+      {
+        heading: 'Find Sebastian online',
+        paragraphs: [
+          'Find Sebastian Gedda on GitHub at https://github.com/sgedda, on LinkedIn at https://www.linkedin.com/in/sgedda/, and on dev.to at https://dev.to/sgedda. The About page links those profiles next to the Mockifyer repository and documentation.',
+        ],
+      },
+    ],
+    links: [
+      { href: '/packages', label: 'npm packages' },
+      { href: '/getting-started', label: 'Getting Started' },
+      { href: '/contact', label: 'Contact' },
+      ...navLinksExcluding('/about').filter(
+        (link) =>
+          link.href !== '/packages' &&
+          link.href !== '/getting-started' &&
+          link.href !== '/contact'
+      ),
     ],
   }
 }
@@ -444,6 +778,27 @@ export function getPrerenderBodyContent(routePath: string): PrerenderBodyContent
     return null
   }
 
+  if (routePath === '/') {
+    return buildHomeBody()
+  }
+  if (routePath === '/features') {
+    return buildFeaturesBody()
+  }
+  if (routePath === '/packages') {
+    return buildPackagesBody()
+  }
+  if (routePath === '/dashboard') {
+    return buildDashboardBody()
+  }
+  if (routePath === '/config-reference') {
+    return buildConfigReferenceBody()
+  }
+  if (routePath === '/contact') {
+    return buildContactBody()
+  }
+  if (routePath === '/about') {
+    return buildAboutBody()
+  }
   if (routePath === '/guides') {
     return buildGuidesHub()
   }
@@ -545,6 +900,11 @@ export function buildTechArticleJsonLd(seo: PageSeoConfig): Record<string, unkno
       '@type': 'Person',
       name: 'Sebastian Gedda',
       url: 'https://github.com/sgedda',
+      sameAs: [
+        'https://github.com/sgedda',
+        'https://dev.to/sgedda',
+        'https://www.linkedin.com/in/sgedda/',
+      ],
     },
     publisher: {
       '@type': 'Organization',
@@ -576,6 +936,9 @@ export function buildGuideFaqPageJsonLd(
 }
 
 export function getRouteJsonLd(routePath: string): Record<string, unknown> | null {
+  if (routePath === '/about') {
+    return buildCreatorPersonJsonLd()
+  }
   if (routePath === '/faq') {
     return buildFaqPageJsonLd()
   }

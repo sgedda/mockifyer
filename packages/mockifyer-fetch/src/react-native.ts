@@ -277,7 +277,9 @@ function resolveReactNativeSetupClientId(
   }
   // Static member access — required for Expo public env inlining in native bundles.
   const fromExpo =
-    typeof process !== 'undefined' ? process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID : undefined;
+    typeof process !== 'undefined' && process.env
+      ? process.env.EXPO_PUBLIC_MOCKIFYER_CLIENT_ID
+      : undefined;
   if (typeof fromExpo === 'string' && fromExpo.trim()) {
     return fromExpo.trim();
   }

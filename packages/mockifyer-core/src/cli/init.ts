@@ -58,7 +58,7 @@ OPTIONS
 
 NEXT STEPS
   After init:
-    1. npx mockifyer try              (self-contained demo)
+    1. npx mockifyer try              (self-contained demo → ./mockifyer-try/)
     2. npx mockifyer-dashboard        (browse/activate mocks)
 
 EXAMPLES
@@ -257,7 +257,7 @@ async function main() {
   console.log('');
 
   console.log(dim('Next steps:'));
-  console.log('  ' + bold('npx mockifyer try') + '              (self-contained demo)');
+  console.log('  ' + bold('npx mockifyer try') + '              (self-contained demo → ./mockifyer-try/)');
   console.log('  ' + bold('npx mockifyer-dashboard') + '        (browse/activate mocks)');
   console.log('');
 }

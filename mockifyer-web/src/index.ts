@@ -502,6 +502,7 @@ const HTML_ROUTES_FALLBACK = [
   '/date-config',
   '/config-reference',
   '/contact',
+  '/about',
   '/e2e-tutorial',
   '/features',
   '/faq',
