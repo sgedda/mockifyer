@@ -16,11 +16,18 @@ export const MOCKIFYER_META_DASHBOARD_URL = 'mockifyer-dashboard-url';
 export const MOCKIFYER_META_CLIENT_ID = 'mockifyer-client-id';
 /** Optional override for the config file URL (must stay same-origin). */
 export const MOCKIFYER_META_CONFIG_URL = 'mockifyer-config-url';
+/**
+ * Virtual API origin for relative `fetch('/api/…')` before proxying / key generation.
+ * Same role as setup `baseUrl` / `relativeUrlBase`.
+ */
+export const MOCKIFYER_META_RELATIVE_BASE_URL = 'mockifyer-relative-base-url';
 
 /** Persisted by the in-app dev menu (and readable on later loads). */
 export const MOCKIFYER_LOCALSTORAGE_DASHBOARD_URL = 'mockifyer-dashboard-url';
 /** Same key as {@link import('./client-id.web').saveClientIdToLocalStorage}. */
 export const MOCKIFYER_LOCALSTORAGE_CLIENT_ID = 'mockifyer-client-id';
+/** Optional persisted virtual API origin for relative fetch URLs. */
+export const MOCKIFYER_LOCALSTORAGE_RELATIVE_BASE_URL = 'mockifyer-relative-base-url';
 
 /**
  * Default config filename. Resolved against `document.baseURI` / `<base href>`
@@ -41,6 +48,13 @@ export interface MockifyerWebConfigFile {
   proxyUrl?: string;
   /** Client lane id. */
   clientId?: string;
+  /**
+   * Virtual API origin for relative fetch URLs (e.g. `https://api.example.com`).
+   * Alias field: {@link relativeBaseUrl}.
+   */
+  baseUrl?: string;
+  /** Alias for {@link baseUrl}. */
+  relativeBaseUrl?: string;
 }
 
 export interface EnsureWebRuntimeConfigOptions {
@@ -280,12 +294,17 @@ function parseWebConfigJson(raw: unknown): MockifyerWebConfigFile | null {
   );
   const clientId =
     typeof record.clientId === 'string' ? firstNonEmpty(record.clientId) : undefined;
-  if (!dashboardUrl && !clientId) {
+  const relativeBaseUrl = firstNonEmpty(
+    typeof record.baseUrl === 'string' ? record.baseUrl : undefined,
+    typeof record.relativeBaseUrl === 'string' ? record.relativeBaseUrl : undefined
+  );
+  if (!dashboardUrl && !clientId && !relativeBaseUrl) {
     return null;
   }
   return {
     ...(dashboardUrl ? { dashboardUrl, proxyUrl: dashboardUrl } : {}),
     ...(clientId ? { clientId } : {}),
+    ...(relativeBaseUrl ? { baseUrl: relativeBaseUrl, relativeBaseUrl } : {}),
   };
 }
 
@@ -433,6 +452,28 @@ export function readClientIdFromProcessEnv(): string | undefined {
 }
 
 /**
+ * Env fallback for relative API base URL (Metro **dev** only for Expo exports).
+ */
+export function readRelativeBaseUrlFromProcessEnv(): string | undefined {
+  if (typeof process === 'undefined' || !process.env) {
+    return undefined;
+  }
+  return firstNonEmpty(
+    process.env.EXPO_PUBLIC_MOCKIFYER_RELATIVE_BASE_URL,
+    process.env.EXPO_PUBLIC_MOCKIFYER_BASE_URL,
+    process.env.MOCKIFYER_RELATIVE_BASE_URL,
+    process.env.MOCKIFYER_BASE_URL
+  );
+}
+
+/**
+ * Strip trailing slashes from a virtual API origin used for relative URL resolution.
+ */
+export function normalizeRelativeBaseUrl(url: string): string {
+  return url.trim().replace(/\/+$/, '');
+}
+
+/**
  * Resolve dashboard / proxy origin for web.
  *
  * Precedence:
@@ -516,4 +557,46 @@ export function resolveWebClientIdFromRuntimeSources(
   }
 
   return readClientIdFromProcessEnv();
+}
+
+/**
+ * Resolve virtual API origin for relative `fetch` / axios URLs on web.
+ *
+ * Precedence (same family as {@link resolveWebDashboardUrl}):
+ * 1. `explicit` (setup `baseUrl` / `relativeUrlBase` / `config.baseUrl`)
+ * 2. `<meta name="mockifyer-relative-base-url">`
+ * 3. Cached `mockifyer.config.json` (`baseUrl` / `relativeBaseUrl`)
+ * 4. `localStorage['mockifyer-relative-base-url']`
+ * 5. `process.env` (`EXPO_PUBLIC_*` / `MOCKIFYER_*`) — useful in Metro dev
+ */
+export function resolveWebRelativeBaseUrl(explicit?: string | null): string | undefined {
+  const fromExplicit = firstNonEmpty(explicit ?? undefined);
+  if (fromExplicit) {
+    return normalizeRelativeBaseUrl(fromExplicit);
+  }
+
+  const fromMeta = readDocumentMeta(MOCKIFYER_META_RELATIVE_BASE_URL);
+  if (fromMeta) {
+    return normalizeRelativeBaseUrl(fromMeta);
+  }
+
+  const fromFile = firstNonEmpty(
+    getCachedWebRuntimeConfig()?.baseUrl,
+    getCachedWebRuntimeConfig()?.relativeBaseUrl
+  );
+  if (fromFile) {
+    return normalizeRelativeBaseUrl(fromFile);
+  }
+
+  const fromStorage = readWebLocalStorage(MOCKIFYER_LOCALSTORAGE_RELATIVE_BASE_URL);
+  if (fromStorage) {
+    return normalizeRelativeBaseUrl(fromStorage);
+  }
+
+  const fromEnv = readRelativeBaseUrlFromProcessEnv();
+  if (fromEnv) {
+    return normalizeRelativeBaseUrl(fromEnv);
+  }
+
+  return undefined;
 }

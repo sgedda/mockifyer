@@ -23,6 +23,9 @@ export class AxiosHTTPClient extends BaseHTTPClient<any, HTTPResponse<any>> {
   private getStrictLaneScenario?: () => boolean;
   private getUpstreamTlsInsecure?: () => boolean;
   private getExplicitProxyScenarioContext?: () => boolean;
+  private getRequestMatching?: () =>
+    | { ignoreQueryParams?: Array<string | RegExp> }
+    | undefined;
   private clientIdSnapshot?: string;
   private deviceId?: string;
 
@@ -42,6 +45,9 @@ export class AxiosHTTPClient extends BaseHTTPClient<any, HTTPResponse<any>> {
       getStrictLaneScenario?: () => boolean;
       getUpstreamTlsInsecure?: () => boolean;
       getExplicitProxyScenarioContext?: () => boolean;
+      getRequestMatching?: () =>
+        | { ignoreQueryParams?: Array<string | RegExp> }
+        | undefined;
       deviceId?: string;
     }
   ) {
@@ -56,6 +62,7 @@ export class AxiosHTTPClient extends BaseHTTPClient<any, HTTPResponse<any>> {
     this.getStrictLaneScenario = config?.getStrictLaneScenario;
     this.getUpstreamTlsInsecure = config?.getUpstreamTlsInsecure;
     this.getExplicitProxyScenarioContext = config?.getExplicitProxyScenarioContext;
+    this.getRequestMatching = config?.getRequestMatching;
     this.clientIdSnapshot = config?.clientId;
     this.deviceId = config?.deviceId;
   }
@@ -143,6 +150,7 @@ export class AxiosHTTPClient extends BaseHTTPClient<any, HTTPResponse<any>> {
         recordResponses: this.proxyRecordResponses,
         strictLaneScenario: this.getStrictLaneScenario?.() ?? true,
         upstreamTlsInsecure: this.getUpstreamTlsInsecure?.() ?? false,
+        requestMatching: this.getRequestMatching?.(),
         config,
         logTag: 'Mockifyer-Axios',
       });

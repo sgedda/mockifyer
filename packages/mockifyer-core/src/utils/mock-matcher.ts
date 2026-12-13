@@ -97,7 +97,7 @@ export function graphQLQueryHashMatches(
 /**
  * Parse "/pattern/flags" string into RegExp, or return null if invalid format.
  */
-function parseStringRegex(str: string): RegExp | null {
+export function parseStringRegex(str: string): RegExp | null {
   if (typeof str !== 'string') return null;
   const match = str.match(/^\/(.+)\/([gimsuy]*)$/);
   if (!match) return null;
@@ -106,6 +106,29 @@ function parseStringRegex(str: string): RegExp | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Serialize an ignore-query-param pattern for JSON transport (dashboard `/api/proxy`).
+ * RegExp becomes `"/pattern/flags"` so {@link parseStringRegex} / {@link shouldIgnoreQueryParam} round-trip.
+ */
+export function serializeIgnoreQueryParamPattern(pattern: string | RegExp): string {
+  if (typeof pattern === 'string') {
+    return pattern;
+  }
+  return `/${pattern.source}/${pattern.flags}`;
+}
+
+/**
+ * Serialize {@link MockMatchingConfig.ignoreQueryParams} for the proxy envelope (JSON-safe strings only).
+ */
+export function serializeIgnoreQueryParamsForProxy(
+  ignoreQueryParams?: Array<string | RegExp>
+): string[] | undefined {
+  if (!ignoreQueryParams || ignoreQueryParams.length === 0) {
+    return undefined;
+  }
+  return ignoreQueryParams.map(serializeIgnoreQueryParamPattern);
 }
 
 /**

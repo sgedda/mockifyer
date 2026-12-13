@@ -1127,6 +1127,51 @@ export class RedisMockStore {
     return JSON.parse(raw) as MockData;
   }
 
+  /**
+   * Find a mock by regenerating each fixture's request key with {@link matchingConfig}
+   * (same algorithm as RedisProvider / MemoryProvider when `ignoreQueryParams` is set).
+   * Used by `/api/proxy` when the client forwards `requestMatching` and the exact hash miss.
+   */
+  async findExactMatchWithConfigInScenario(
+    requestKey: string,
+    scenarioName: string,
+    matchingConfig: { ignoreQueryParams?: Array<string | RegExp>; originRelative?: boolean }
+  ): Promise<{ mockData: MockData; hash: string } | null> {
+    const id = scenarioName.trim();
+    if (!id) return null;
+    if (!matchingConfig?.ignoreQueryParams?.length && !matchingConfig?.originRelative) {
+      return null;
+    }
+
+    const items = await this.list(id);
+    const matches: Array<{ mockData: MockData; hash: string }> = [];
+    for (const item of items) {
+      const mockData = item.mockData;
+      if (!mockData?.request) {
+        continue;
+      }
+      try {
+        const mockKey = generateRequestKey(mockData.request, matchingConfig);
+        if (mockKey === requestKey) {
+          matches.push({ mockData, hash: item.hash });
+        }
+      } catch {
+        continue;
+      }
+    }
+
+    if (matches.length === 0) {
+      return null;
+    }
+
+    matches.sort((a, b) => {
+      const timeA = new Date(a.mockData.timestamp || 0).getTime();
+      const timeB = new Date(b.mockData.timestamp || 0).getTime();
+      return timeB - timeA;
+    });
+    return matches[0] ?? null;
+  }
+
   /** Raw stored mock JSON for an already-resolved scenario (no JSON.parse). */
   async getRawByHashInScenario(hash: string, scenarioName: string): Promise<string | null> {
     const id = scenarioName.trim();

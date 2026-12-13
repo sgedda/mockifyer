@@ -6,6 +6,7 @@ import {
   ensureWebRuntimeConfigLoaded,
   resolveWebDashboardUrl,
   resolveWebClientIdFromRuntimeSources,
+  resolveWebRelativeBaseUrl,
   resetWebRuntimeConfigCacheForTests,
   saveWebDashboardUrlToLocalStorage,
   shouldSkipWebRuntimeConfigFetch,
@@ -14,8 +15,10 @@ import {
   MOCKIFYER_META_DASHBOARD_URL,
   MOCKIFYER_META_CLIENT_ID,
   MOCKIFYER_META_CONFIG_URL,
+  MOCKIFYER_META_RELATIVE_BASE_URL,
   MOCKIFYER_LOCALSTORAGE_DASHBOARD_URL,
   MOCKIFYER_LOCALSTORAGE_CLIENT_ID,
+  MOCKIFYER_LOCALSTORAGE_RELATIVE_BASE_URL,
   MOCKIFYER_WEB_CONFIG_FILENAME,
 } from '../packages/mockifyer-core/src/utils/web-runtime-config';
 
@@ -226,6 +229,49 @@ describe('web-runtime-config', () => {
       expect(resolveWebClientIdFromRuntimeSources()).toBe('node-lane');
       delete process.env.MOCKIFYER_CLIENT_ID;
       expect(resolveWebClientIdFromRuntimeSources()).toBe('expo-lane');
+    });
+  });
+
+  describe('resolveWebRelativeBaseUrl precedence', () => {
+    it('prefers explicit over meta / config / localStorage / env', async () => {
+      metaTags[MOCKIFYER_META_RELATIVE_BASE_URL] = 'https://meta-api.example';
+      storage[MOCKIFYER_LOCALSTORAGE_RELATIVE_BASE_URL] = 'https://ls-api.example';
+      process.env.EXPO_PUBLIC_MOCKIFYER_RELATIVE_BASE_URL = 'https://env-api.example';
+      global.fetch = jest.fn(async () =>
+        new Response(JSON.stringify({ relativeBaseUrl: 'https://file-api.example' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      ) as unknown as typeof fetch;
+      await ensureWebRuntimeConfigLoaded();
+
+      expect(resolveWebRelativeBaseUrl(' https://explicit-api.example/ ')).toBe(
+        'https://explicit-api.example'
+      );
+    });
+
+    it('uses meta mockifyer-relative-base-url when explicit is omitted', () => {
+      metaTags[MOCKIFYER_META_RELATIVE_BASE_URL] = 'https://meta-api.example/';
+      storage[MOCKIFYER_LOCALSTORAGE_RELATIVE_BASE_URL] = 'https://ls-api.example';
+      expect(resolveWebRelativeBaseUrl()).toBe('https://meta-api.example');
+    });
+
+    it('uses mockifyer.config.json baseUrl / relativeBaseUrl after meta', async () => {
+      storage[MOCKIFYER_LOCALSTORAGE_RELATIVE_BASE_URL] = 'https://ls-api.example';
+      process.env.EXPO_PUBLIC_MOCKIFYER_BASE_URL = 'https://env-api.example';
+      global.fetch = jest.fn(async () =>
+        new Response(JSON.stringify({ baseUrl: 'https://file-api.example/' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      ) as unknown as typeof fetch;
+      await ensureWebRuntimeConfigLoaded();
+      expect(resolveWebRelativeBaseUrl()).toBe('https://file-api.example');
+    });
+
+    it('uses env when higher sources are empty', () => {
+      process.env.MOCKIFYER_RELATIVE_BASE_URL = 'https://env-api.example/';
+      expect(resolveWebRelativeBaseUrl()).toBe('https://env-api.example');
     });
   });
 

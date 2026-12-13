@@ -50,6 +50,7 @@ export * from './utils/join-proxy-dashboard-api-url';
 export * from './utils/redis-mock-write-limits';
 export * from './utils/dashboard-central-proxy-health';
 export * from './utils/dashboard-proxy-envelope';
+export * from './utils/proxy-request-matching';
 export * from './utils/proxy-request-body';
 export * from './utils/perform-dashboard-proxy-request';
 export * from './utils/apply-proxy-record-on-miss-env';

@@ -62,6 +62,13 @@ export interface PerformDashboardProxyRequestParams {
   recordResponses: boolean | Array<string | RegExp>;
   strictLaneScenario: boolean;
   upstreamTlsInsecure: boolean;
+  /**
+   * Forwarded as `requestMatching` on the proxy body so dashboard mock lookup
+   * applies the same ignore-query-param rules as local providers.
+   */
+  requestMatching?: {
+    ignoreQueryParams?: Array<string | RegExp>;
+  };
   /** Original request config (attached to the returned response). */
   config: HTTPRequestConfig;
   /** Fetch implementation (defaults to global `fetch`). */
@@ -90,6 +97,7 @@ export async function performDashboardProxyRequest(
     recordResponses,
     strictLaneScenario,
     upstreamTlsInsecure,
+    requestMatching,
     config,
     logTag = 'Mockifyer',
   } = params;
@@ -142,6 +150,7 @@ export async function performDashboardProxyRequest(
         recordResponses,
         strictLaneScenario,
         upstreamTlsInsecure,
+        requestMatching,
       })
     ),
   });

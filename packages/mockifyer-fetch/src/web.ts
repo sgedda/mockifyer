@@ -24,6 +24,7 @@ import {
   ensureWebRuntimeConfigLoaded,
   resolveWebDashboardUrl,
   resolveWebClientIdFromRuntimeSources,
+  resolveWebRelativeBaseUrl,
   shouldSkipWebRuntimeConfigFetch,
 } from '@sgedda/mockifyer-core';
 
@@ -116,6 +117,9 @@ export interface SetupMockifyerForWebOptions {
    * Unset = leave relative URLs as-is (same as today; browser page origin is not rewritten).
    * Alias: `relativeUrlBase`.
    *
+   * Also resolved from `<meta name="mockifyer-relative-base-url">`, `mockifyer.config.json`,
+   * `localStorage`, or env when this option is omitted (same precedence family as `proxyBaseUrl`).
+   *
    * With `proxyBaseUrl` / `proxy.baseUrl`, the browser still only POSTs to the dashboard
    * `/api/proxy` — it does not send the request to this virtual origin directly.
    */
@@ -134,10 +138,10 @@ function isScenarioMap(value: WebMockFixtures): value is Record<string, MockData
 }
 
 /**
- * Resolve optional relative-URL origin for web setup.
+ * Explicit-only relative-URL origin from setup options (before meta / config.json / env).
  * Precedence: top-level `baseUrl` → `relativeUrlBase` → `config.baseUrl`.
  */
-function resolveWebRelativeUrlBase(
+function resolveExplicitWebRelativeUrlBase(
   options: Pick<SetupMockifyerForWebOptions, 'baseUrl' | 'relativeUrlBase' | 'config'>
 ): string | undefined {
   const candidates = [options.baseUrl, options.relativeUrlBase, options.config?.baseUrl];
@@ -385,7 +389,7 @@ export async function setupMockifyerForWeb(
     config: userConfig = {},
   } = options;
 
-  const resolvedRelativeUrlBase = resolveWebRelativeUrlBase(options);
+  const explicitRelativeUrlBase = resolveExplicitWebRelativeUrlBase(options);
 
   const resolvedMode = resolveMockifyerRuntimeMode({
     configMode: (runtimeMode ?? mode ?? userConfig.runtimeMode) as MockifyerRuntimeMode | undefined,
@@ -439,7 +443,8 @@ export async function setupMockifyerForWeb(
   // Expo production web exports do not inline EXPO_PUBLIC_* inside node_modules.
   // Runtime sources: explicit → meta → same-origin mockifyer.config.json (baseURI-relative) →
   // localStorage → process.env (dev). Skip the config.json fetch when explicit/meta already
-  // supply dashboard URL and client id (avoids a pointless 404 / up to ~800ms).
+  // supply dashboard URL and client id (avoids a pointless 404 / up to ~800ms). Prefer meta
+  // `mockifyer-relative-base-url` (or an explicit baseUrl) when the config fetch is skipped.
   const clientIdSeed = options.clientId ?? userConfig.clientId;
   const explicitDashboardForSkip =
     proxyBaseUrl ?? proxy?.baseUrl ?? userConfig.proxy?.baseUrl;
@@ -449,6 +454,7 @@ export async function setupMockifyerForWeb(
       explicitClientId: clientIdSeed,
     }),
   });
+  const resolvedRelativeUrlBase = resolveWebRelativeBaseUrl(explicitRelativeUrlBase);
   const resolvedProxyBaseUrl = resolveWebDashboardUrl(proxyBaseUrl);
   // Only pin proxy.scenario when the caller explicitly set one (proxyScenario / proxy.scenario).
   // Do NOT fall back to the local memory scenario / 'default' — that body override beats the

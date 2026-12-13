@@ -6,6 +6,7 @@ import {
   ensureScenarioFolder,
   shouldExcludeUrl,
   checkRequestLimit,
+  generateRequestKey,
 } from '@sgedda/mockifyer-core';
 import { RedisMockStore } from './redis-mock-store';
 import { getAllJsonFiles } from './json-files';
@@ -50,6 +51,55 @@ export function findMockOnDiskByRequestHash(
     }
   }
   return null;
+}
+
+/**
+ * Disk fallback for proxy matching when the client sent `requestMatching.ignoreQueryParams`
+ * (or originRelative). Regenerates each file's request key with the same config.
+ */
+export function findMockOnDiskWithMatchingConfig(
+  mockDataPath: string,
+  scenarioName: string,
+  requestKey: string,
+  matchingConfig: { ignoreQueryParams?: Array<string | RegExp>; originRelative?: boolean }
+): { mockData: MockData; filename: string; hash: string } | null {
+  if (!matchingConfig?.ignoreQueryParams?.length && !matchingConfig?.originRelative) {
+    return null;
+  }
+  const scenarioPath = getScenarioFolderPath(mockDataPath, scenarioName);
+  if (!fs.existsSync(scenarioPath)) {
+    return null;
+  }
+  const matches: Array<{ mockData: MockData; filename: string; hash: string }> = [];
+  for (const filePath of getAllJsonFiles(scenarioPath)) {
+    try {
+      const raw = fs.readFileSync(filePath, 'utf-8');
+      const mockData = JSON.parse(raw) as MockData;
+      if (!mockData?.request || typeof mockData.request !== 'object') {
+        continue;
+      }
+      const mockKey = generateRequestKey(mockData.request, matchingConfig);
+      if (mockKey !== requestKey) {
+        continue;
+      }
+      matches.push({
+        mockData,
+        filename: path.relative(scenarioPath, filePath).replace(/\\/g, '/'),
+        hash: RedisMockStore.hashForMock(mockData),
+      });
+    } catch {
+      continue;
+    }
+  }
+  if (matches.length === 0) {
+    return null;
+  }
+  matches.sort((a, b) => {
+    const timeA = new Date(a.mockData.timestamp || 0).getTime();
+    const timeB = new Date(b.mockData.timestamp || 0).getTime();
+    return timeB - timeA;
+  });
+  return matches[0] ?? null;
 }
 
 /**

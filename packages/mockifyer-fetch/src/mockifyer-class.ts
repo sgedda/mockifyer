@@ -37,6 +37,7 @@ import {
   resolveRecordingExclusions,
   shouldExcludeRecording,
   resolveOutboundUrl,
+  isRelativeRequestUrl,
   mockPassesThroughToRealApi,
   mockShouldServeStoredBody,
   mockShouldBeIncludedInRequestMatch,
@@ -106,6 +107,39 @@ import { mirrorProxyRecordingToClient } from './core-proxy';
 
 // Local imports
 import { FetchHTTPClient } from './clients/fetch-client';
+
+let relativeUrlWithoutBaseWarned = false;
+
+/**
+ * One-time dev warning when a relative URL is proxied without a configured virtual origin.
+ * Hosted demos often need `baseUrl` / meta `mockifyer-relative-base-url` so `/api/…` is absolute.
+ */
+function warnOnceRelativeUrlWithoutBase(url: string): void {
+  if (relativeUrlWithoutBaseWarned) {
+    return;
+  }
+  relativeUrlWithoutBaseWarned = true;
+  try {
+    const isProd =
+      typeof process !== 'undefined' && process.env?.NODE_ENV === 'production';
+    if (isProd) {
+      return;
+    }
+  } catch {
+    // continue with warn
+  }
+  logger.warn(
+    `[Mockifyer-Fetch] Relative URL "${url}" is being sent to the dashboard proxy without a ` +
+      `relative base URL. Configure setupMockifyerForWeb({ baseUrl }) / relativeUrlBase, ` +
+      `<meta name="mockifyer-relative-base-url">, mockifyer.config.json baseUrl, or ` +
+      `localStorage['mockifyer-relative-base-url'] — otherwise the proxy may reject it as invalid_url.`
+  );
+}
+
+/** Reset the relative-URL warning flag (unit tests only). */
+export function resetRelativeUrlWithoutBaseWarningForTests(): void {
+  relativeUrlWithoutBaseWarned = false;
+}
 
 export class MockifyerClass {
   private config: MockifyerConfig;
@@ -616,6 +650,10 @@ export class MockifyerClass {
         maxBytes: this.config.streamRecordMaxBytes,
         maxDurationMs: this.config.streamRecordMaxDurationMs,
       }),
+      getRequestMatching: () =>
+        this.config.requestMatching?.ignoreQueryParams?.length
+          ? { ignoreQueryParams: this.config.requestMatching.ignoreQueryParams }
+          : undefined,
       deviceId: (this.config as any).deviceId,
     });
     
@@ -1028,6 +1066,12 @@ export class MockifyerClass {
         if (absolute) {
           config.url = absolute;
         }
+      } else if (
+        typeof config.url === 'string' &&
+        isRelativeRequestUrl(config.url) &&
+        this.usesDashboardProxy()
+      ) {
+        warnOnceRelativeUrlWithoutBase(config.url);
       }
 
       // CRITICAL: Completely bypass Mockifyer interception for sync endpoints

@@ -106,6 +106,10 @@ export interface PerformDashboardProxyRequestParams {
   recordResponses: boolean;
   strictLaneScenario: boolean;
   upstreamTlsInsecure: boolean;
+  /** Forwarded as `requestMatching` on the proxy body (ignoreQueryParams, etc.). */
+  requestMatching?: {
+    ignoreQueryParams?: Array<string | RegExp>;
+  };
   config: HTTPRequestConfig;
   fetchFn?: typeof fetch;
   logTag?: string;
@@ -132,6 +136,7 @@ export async function performDashboardProxyRequest(
     recordResponses,
     strictLaneScenario,
     upstreamTlsInsecure,
+    requestMatching,
     config,
     fetchFn,
   } = params;
@@ -152,6 +157,7 @@ export async function performDashboardProxyRequest(
     recordResponses,
     strictLaneScenario,
     upstreamTlsInsecure,
+    requestMatching,
   });
 
   const useFetch = resolveDashboardProxyFetchFn(fetchFn);
