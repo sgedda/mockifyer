@@ -26,7 +26,13 @@ import {
   SITE_URL,
   type PageSeoConfig,
 } from './seo-config'
-import { buildCreatorPersonJsonLd } from './seo'
+import {
+  AUTHOR_NAME,
+  AUTHOR_PHOTO_DISPLAY_SIZE,
+  AUTHOR_PHOTO_PATH,
+  AUTHOR_PHOTO_WEBP_PATH,
+  buildCreatorPersonJsonLd,
+} from './seo'
 
 export interface PrerenderLink {
   href: string
@@ -38,11 +44,21 @@ export interface PrerenderSection {
   paragraphs: string[]
 }
 
+export interface PrerenderImage {
+  src: string
+  srcWebp?: string
+  alt: string
+  width: number
+  height: number
+}
+
 export interface PrerenderBodyContent {
   h1: string
   summary: string
   sections: PrerenderSection[]
   links: PrerenderLink[]
+  /** Optional above-the-fold portrait (included in static prerender HTML). */
+  image?: PrerenderImage
 }
 
 /**
@@ -680,6 +696,13 @@ function buildContactBody(): PrerenderBodyContent {
 function buildAboutBody(): PrerenderBodyContent {
   return {
     h1: 'About Mockifyer and its creator',
+    image: {
+      src: AUTHOR_PHOTO_PATH,
+      srcWebp: AUTHOR_PHOTO_WEBP_PATH,
+      alt: AUTHOR_NAME,
+      width: AUTHOR_PHOTO_DISPLAY_SIZE,
+      height: AUTHOR_PHOTO_DISPLAY_SIZE,
+    },
     summary:
       'Mockifyer is built and maintained by Sebastian Gedda, a full-stack software engineer based in Stockholm, Sweden. He builds mobile apps with React Native and Expo, and backends with Node.js and .NET. As a consultant he has also built identity and login integrations with OIDC and passkeys. Mockifyer is his open-source project for recording and replaying HTTP API mocks. It is primarily for React Native and Expo, and also works for web and Node apps.',
     sections: [
@@ -847,6 +870,32 @@ function escapeAttr(value: string): string {
 /**
  * Render semantic article/hub HTML for #root (crawler-visible before JS boots).
  */
+function renderPrerenderImageHtml(image: PrerenderImage): string {
+  const imgAttrs = [
+    `src="${escapeAttr(image.src)}"`,
+    `alt="${escapeAttr(image.alt)}"`,
+    `width="${image.width}"`,
+    `height="${image.height}"`,
+    'loading="eager"',
+    'decoding="async"',
+    'style="width:112px;height:112px;border-radius:9999px;object-fit:cover;border:1px solid hsl(var(--border));box-shadow:0 0 0 2px hsl(var(--ring) / 0.3)"',
+  ].join(' ')
+
+  const img = `<img ${imgAttrs} />`
+  if (!image.srcWebp) {
+    return `<figure style="margin:1rem 0">${img}</figure>`
+  }
+
+  return [
+    '<figure style="margin:1rem 0">',
+    '<picture>',
+    `<source srcset="${escapeAttr(image.srcWebp)}" type="image/webp" />`,
+    img,
+    '</picture>',
+    '</figure>',
+  ].join('')
+}
+
 export function renderPrerenderBodyHtml(content: PrerenderBodyContent): string {
   const sectionsHtml = content.sections
     .map((section) => {
@@ -861,9 +910,12 @@ export function renderPrerenderBodyHtml(content: PrerenderBodyContent): string {
     .map((link) => `<li><a href="${escapeAttr(link.href)}">${escapeHtml(link.label)}</a></li>`)
     .join('')
 
+  const imageHtml = content.image ? renderPrerenderImageHtml(content.image) : ''
+
   return [
     '<article style="max-width:1200px;margin:0 auto;padding:2rem">',
     `<h1>${escapeHtml(content.h1)}</h1>`,
+    imageHtml,
     `<p>${escapeHtml(content.summary)}</p>`,
     sectionsHtml,
     '<nav aria-label="Related pages"><h2>Related pages</h2>',

@@ -1,7 +1,15 @@
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, ExternalLink, Github } from 'lucide-react'
-import { AUTHOR_DEVTO, AUTHOR_GITHUB, AUTHOR_LINKEDIN, AUTHOR_NAME } from '@/lib/seo'
+import {
+  AUTHOR_DEVTO,
+  AUTHOR_GITHUB,
+  AUTHOR_LINKEDIN,
+  AUTHOR_NAME,
+  AUTHOR_PHOTO_DISPLAY_SIZE,
+  AUTHOR_PHOTO_PATH,
+  AUTHOR_PHOTO_WEBP_PATH,
+} from '@/lib/seo'
 
 const GITHUB_REPO = 'https://github.com/sgedda/mockifyer'
 
@@ -23,19 +31,33 @@ export default function About() {
         </p>
       </header>
 
-      <section className="space-y-4 max-w-3xl text-base leading-relaxed">
-        <p>
-          Mockifyer is built and maintained by {AUTHOR_NAME}, a full-stack software engineer
-          based in Stockholm, Sweden. He builds mobile apps with React Native and Expo, and
-          backends with Node.js and .NET. As a consultant he has also built identity and login
-          integrations with OIDC and passkeys. Mockifyer is his open-source project for
-          recording and replaying HTTP API mocks. It is primarily for React Native and Expo,
-          and also works for web and Node apps.
-        </p>
-        <p>
-          Outside of work he loves coding, sports and tech, follows investing and startups, and
-          is always curious to try new things.
-        </p>
+      <section className="flex flex-col sm:flex-row gap-6 sm:gap-8 max-w-3xl items-start">
+        <picture className="shrink-0">
+          <source srcSet={AUTHOR_PHOTO_WEBP_PATH} type="image/webp" />
+          <img
+            src={AUTHOR_PHOTO_PATH}
+            alt="Sebastian Gedda"
+            width={AUTHOR_PHOTO_DISPLAY_SIZE}
+            height={AUTHOR_PHOTO_DISPLAY_SIZE}
+            loading="eager"
+            decoding="async"
+            className="h-28 w-28 rounded-full object-cover border border-border ring-2 ring-ring/30"
+          />
+        </picture>
+        <div className="space-y-4 text-base leading-relaxed min-w-0">
+          <p>
+            Mockifyer is built and maintained by {AUTHOR_NAME}, a full-stack software engineer
+            based in Stockholm, Sweden. He builds mobile apps with React Native and Expo, and
+            backends with Node.js and .NET. As a consultant he has also built identity and login
+            integrations with OIDC and passkeys. Mockifyer is his open-source project for
+            recording and replaying HTTP API mocks. It is primarily for React Native and Expo,
+            and also works for web and Node apps.
+          </p>
+          <p>
+            Outside of work he loves coding, sports and tech, follows investing and startups, and
+            is always curious to try new things.
+          </p>
+        </div>
       </section>
 
       <section className="space-y-4 max-w-3xl">

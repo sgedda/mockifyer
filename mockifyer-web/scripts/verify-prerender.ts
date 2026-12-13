@@ -300,6 +300,28 @@ function verify(): void {
     ) {
       failures.push({ route: routePath, reason: 'missing TechArticle JSON-LD' });
     }
+    if (routePath === '/about') {
+      const rootHtml = extractRootHtml(html);
+      if (!/<img\b[^>]*\balt=["']Sebastian Gedda["']/i.test(rootHtml)) {
+        failures.push({
+          route: routePath,
+          reason: 'missing creator portrait <img alt="Sebastian Gedda"> in #root',
+        });
+      }
+      if (!/"@type"\s*:\s*"Person"/.test(html)) {
+        failures.push({ route: routePath, reason: 'missing Person JSON-LD' });
+      }
+      if (
+        !/"image"\s*:\s*"https:\/\/mockifyer\.dev\/images\/sebastian-gedda\.jpg"/.test(
+          html
+        )
+      ) {
+        failures.push({
+          route: routePath,
+          reason: 'Person JSON-LD missing absolute image URL',
+        });
+      }
+    }
   }
 
   if (failures.length > 0) {
