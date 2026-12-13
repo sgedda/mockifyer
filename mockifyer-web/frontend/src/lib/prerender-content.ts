@@ -26,6 +26,13 @@ import {
   SITE_URL,
   type PageSeoConfig,
 } from './seo-config'
+import {
+  AUTHOR_NAME,
+  AUTHOR_PHOTO_DISPLAY_SIZE,
+  AUTHOR_PHOTO_PATH,
+  AUTHOR_PHOTO_WEBP_PATH,
+  buildCreatorPersonJsonLd,
+} from './seo'
 
 export interface PrerenderLink {
   href: string
@@ -35,6 +42,15 @@ export interface PrerenderLink {
 export interface PrerenderSection {
   heading: string
   paragraphs: string[]
+  bullets?: string[]
+}
+
+export interface PrerenderImage {
+  src: string
+  srcWebp?: string
+  alt: string
+  width: number
+  height: number
 }
 
 export interface PrerenderBodyContent {
@@ -42,6 +58,8 @@ export interface PrerenderBodyContent {
   summary: string
   sections: PrerenderSection[]
   links: PrerenderLink[]
+  /** Optional above-the-fold portrait (included in static prerender HTML). */
+  image?: PrerenderImage
 }
 
 /**
@@ -56,6 +74,7 @@ export const CONTENT_ROUTES_WITH_FULL_BODY = new Set([
   '/dashboard',
   '/config-reference',
   '/contact',
+  '/about',
   '/guides',
   '/guides/mock-at-the-network-edge',
   '/guides/how-to-mock-api-calls-in-react-native',
@@ -94,6 +113,7 @@ const NAV_LINKS: PrerenderLink[] = [
   { href: '/packages', label: 'Packages' },
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/e2e-tutorial', label: 'E2E Tutorial' },
+  { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },
   { href: '/tools/mock-data-generator', label: 'Mock Data Generator' },
 ]
@@ -365,7 +385,7 @@ function buildGettingStartedBody(): PrerenderBodyContent {
       {
         heading: 'Quick Start',
         paragraphs: [
-          'Optional: run npx -p @sgedda/mockifyer-core mockifyer try for a self-contained record/replay in about 10 seconds (one local call, then replay with 0 network calls).',
+          'Optional: run npx -p @sgedda/mockifyer-core mockifyer try for a self-contained record/replay in about 10 seconds (one local call, then offline replay; keeps ./mockifyer-try/ — use --clean for a temp dir).',
           'Install @sgedda/mockifyer-axios or @sgedda/mockifyer-fetch, then call setupMockifyer with selective defaults (recordNewMocksAsPassthrough: true, recordResponses: false). Or run npx -p @sgedda/mockifyer-core mockifyer init. Run your app with recording on. Requests land as request-only stubs in mock-data/_scratch/ and stay on the live API until you activate a mock in the dashboard (untick Always use live API) or via domain-path rules. Capture-all settings are an optional heavy shortcut for tiny demos.',
           'No API yet? Use the free Mock Data Generator to create fake JSON and types in your browser, then return here to record the real API when it exists.',
         ],
@@ -485,7 +505,7 @@ function buildHomeBody(): PrerenderBodyContent {
       {
         heading: 'Ready to get started?',
         paragraphs: [
-          'Install Mockifyer and start building deterministic tests in minutes. No account required, no cloud service—everything runs locally. Or try npx -p @sgedda/mockifyer-core mockifyer try for a self-contained record/replay demo in about 10 seconds.',
+          'Install Mockifyer and start building deterministic tests in minutes. No account required, no cloud service—everything runs locally. Or try npx -p @sgedda/mockifyer-core mockifyer try for a self-contained record/replay demo that keeps ./mockifyer-try/ (~10 seconds).',
         ],
       },
     ],
@@ -674,6 +694,58 @@ function buildContactBody(): PrerenderBodyContent {
   }
 }
 
+function buildAboutBody(): PrerenderBodyContent {
+  return {
+    h1: 'About Mockifyer and its creator',
+    image: {
+      src: AUTHOR_PHOTO_PATH,
+      srcWebp: AUTHOR_PHOTO_WEBP_PATH,
+      alt: AUTHOR_NAME,
+      width: AUTHOR_PHOTO_DISPLAY_SIZE,
+      height: AUTHOR_PHOTO_DISPLAY_SIZE,
+    },
+    summary:
+      'Sebastian Gedda is a full-stack software engineer based in Stockholm, Sweden. Mockifyer is built and maintained by Sebastian Gedda. He builds mobile apps with React Native and Expo, and backends with Node.js and .NET. As a consultant he has also built identity and login integrations with OIDC and passkeys. Mockifyer is his open-source project for recording and replaying HTTP API mocks. Focus areas include React Native & Expo, Node.js, .NET, and OIDC & passkeys.',
+    sections: [
+      {
+        heading: 'Outside of work',
+        paragraphs: [
+          'Outside of work he loves coding, sports and tech, follows investing and startups, and is always curious to try new things.',
+        ],
+      },
+      {
+        heading: 'About the project',
+        paragraphs: [
+          'Mockifyer is primarily for React Native and Expo, and also works for web and Node.',
+        ],
+        bullets: [
+          'It intercepts fetch and axios in the JavaScript runtime, so it runs on simulators and real devices without a service worker or native proxy setup.',
+          'The local dashboard can switch scenarios on a running device or simulator.',
+          'Date control helps keep Maestro E2E runs stable.',
+        ],
+      },
+      {
+        heading: 'Explore and connect',
+        paragraphs: [
+          'Explore the source on GitHub, browse the npm packages page, follow Getting Started, or reach out through Contact with questions and feedback. The project is open source under the MIT license. Use it locally with no account, no cloud, and no telemetry — mocks stay in your repository so scenarios and drift checks travel with your code.',
+          'Find Sebastian Gedda on GitHub at https://github.com/sgedda, on LinkedIn at https://www.linkedin.com/in/sgedda/, and on dev.to at https://dev.to/sgedda.',
+        ],
+      },
+    ],
+    links: [
+      { href: '/packages', label: 'npm packages' },
+      { href: '/getting-started', label: 'Getting Started' },
+      { href: '/contact', label: 'Contact' },
+      ...navLinksExcluding('/about').filter(
+        (link) =>
+          link.href !== '/packages' &&
+          link.href !== '/getting-started' &&
+          link.href !== '/contact'
+      ),
+    ],
+  }
+}
+
 function buildMockDataGeneratorBody(): PrerenderBodyContent {
   const seo = seoOrThrow('/tools/mock-data-generator')
   return {
@@ -753,6 +825,9 @@ export function getPrerenderBodyContent(routePath: string): PrerenderBodyContent
   if (routePath === '/contact') {
     return buildContactBody()
   }
+  if (routePath === '/about') {
+    return buildAboutBody()
+  }
   if (routePath === '/guides') {
     return buildGuidesHub()
   }
@@ -801,13 +876,45 @@ function escapeAttr(value: string): string {
 /**
  * Render semantic article/hub HTML for #root (crawler-visible before JS boots).
  */
+function renderPrerenderImageHtml(image: PrerenderImage): string {
+  const imgAttrs = [
+    `src="${escapeAttr(image.src)}"`,
+    `alt="${escapeAttr(image.alt)}"`,
+    `width="${image.width}"`,
+    `height="${image.height}"`,
+    'loading="eager"',
+    'decoding="async"',
+    'style="width:112px;height:112px;border-radius:9999px;object-fit:cover;border:1px solid hsl(var(--border));box-shadow:0 0 0 2px hsl(var(--ring) / 0.3)"',
+  ].join(' ')
+
+  const img = `<img ${imgAttrs} />`
+  if (!image.srcWebp) {
+    return `<figure style="margin:1rem 0">${img}</figure>`
+  }
+
+  return [
+    '<figure style="margin:1rem 0">',
+    '<picture>',
+    `<source srcset="${escapeAttr(image.srcWebp)}" type="image/webp" />`,
+    img,
+    '</picture>',
+    '</figure>',
+  ].join('')
+}
+
 export function renderPrerenderBodyHtml(content: PrerenderBodyContent): string {
   const sectionsHtml = content.sections
     .map((section) => {
       const paragraphs = section.paragraphs
         .map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`)
         .join('')
-      return `<section><h2>${escapeHtml(section.heading)}</h2>${paragraphs}</section>`
+      const bullets =
+        section.bullets && section.bullets.length > 0
+          ? `<ul>${section.bullets
+              .map((bullet) => `<li>${escapeHtml(bullet)}</li>`)
+              .join('')}</ul>`
+          : ''
+      return `<section><h2>${escapeHtml(section.heading)}</h2>${paragraphs}${bullets}</section>`
     })
     .join('')
 
@@ -815,9 +922,12 @@ export function renderPrerenderBodyHtml(content: PrerenderBodyContent): string {
     .map((link) => `<li><a href="${escapeAttr(link.href)}">${escapeHtml(link.label)}</a></li>`)
     .join('')
 
+  const imageHtml = content.image ? renderPrerenderImageHtml(content.image) : ''
+
   return [
     '<article style="max-width:1200px;margin:0 auto;padding:2rem">',
     `<h1>${escapeHtml(content.h1)}</h1>`,
+    imageHtml,
     `<p>${escapeHtml(content.summary)}</p>`,
     sectionsHtml,
     '<nav aria-label="Related pages"><h2>Related pages</h2>',
@@ -854,6 +964,11 @@ export function buildTechArticleJsonLd(seo: PageSeoConfig): Record<string, unkno
       '@type': 'Person',
       name: 'Sebastian Gedda',
       url: 'https://github.com/sgedda',
+      sameAs: [
+        'https://github.com/sgedda',
+        'https://dev.to/sgedda',
+        'https://www.linkedin.com/in/sgedda/',
+      ],
     },
     publisher: {
       '@type': 'Organization',
@@ -885,6 +1000,9 @@ export function buildGuideFaqPageJsonLd(
 }
 
 export function getRouteJsonLd(routePath: string): Record<string, unknown> | null {
+  if (routePath === '/about') {
+    return buildCreatorPersonJsonLd()
+  }
   if (routePath === '/faq') {
     return buildFaqPageJsonLd()
   }

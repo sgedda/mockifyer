@@ -38,6 +38,22 @@ export const HERO_TAGLINE =
 
 export const TWITTER_HANDLE = '@sgedda'
 
+export const AUTHOR_NAME = 'Sebastian Gedda'
+export const AUTHOR_GITHUB = 'https://github.com/sgedda'
+export const AUTHOR_DEVTO = 'https://dev.to/sgedda'
+export const AUTHOR_LINKEDIN = 'https://www.linkedin.com/in/sgedda/'
+export const AUTHOR_SAME_AS = [AUTHOR_GITHUB, AUTHOR_DEVTO, AUTHOR_LINKEDIN] as const
+export const AUTHOR_JOB_TITLE = 'Full-stack Software Engineer'
+/** Short Person description for /about JSON-LD (RN/Expo-first positioning). */
+export const AUTHOR_PERSON_DESCRIPTION =
+  'Full-stack software engineer in Stockholm. Builds and maintains Mockifyer, primarily for React Native and Expo, also for web and Node.'
+
+/** Committed public portrait assets (do not hotlink GitHub avatars). */
+export const AUTHOR_PHOTO_PATH = '/images/sebastian-gedda.jpg'
+export const AUTHOR_PHOTO_WEBP_PATH = '/images/sebastian-gedda.webp'
+/** Display size for the round portrait on /about (96–128px). */
+export const AUTHOR_PHOTO_DISPLAY_SIZE = 112
+
 export const OG_IMAGE_URL = `${SITE_URL}/og-image.png`
 
 /** Google Search Console — HTML tag verification for mockifyer.dev */
@@ -62,6 +78,48 @@ export function absoluteUrl(path = '/'): string {
   return `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`
 }
 
+/** Shared Person node for SoftwareApplication.author and related schema. */
+export function buildAuthorPersonNode(options?: {
+  url?: string
+  includeJobTitle?: boolean
+  includeHomeLocation?: boolean
+}): Record<string, unknown> {
+  const person: Record<string, unknown> = {
+    '@type': 'Person',
+    name: AUTHOR_NAME,
+    url: options?.url ?? AUTHOR_GITHUB,
+    sameAs: [...AUTHOR_SAME_AS],
+  }
+  if (options?.includeJobTitle) {
+    person.jobTitle = AUTHOR_JOB_TITLE
+  }
+  if (options?.includeHomeLocation) {
+    person.homeLocation = {
+      '@type': 'Place',
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: 'Stockholm',
+        addressCountry: 'SE',
+      },
+    }
+  }
+  return person
+}
+
+/** Person JSON-LD for the /about page (creator profile). */
+export function buildCreatorPersonJsonLd(): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    ...buildAuthorPersonNode({
+      url: absoluteUrl('/about'),
+      includeJobTitle: true,
+      includeHomeLocation: true,
+    }),
+    description: AUTHOR_PERSON_DESCRIPTION,
+    image: absoluteUrl(AUTHOR_PHOTO_PATH),
+  }
+}
+
 export function buildSoftwareApplicationJsonLd(): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
@@ -77,11 +135,7 @@ export function buildSoftwareApplicationJsonLd(): Record<string, unknown> {
       price: '0',
       priceCurrency: 'USD',
     },
-    author: {
-      '@type': 'Person',
-      name: 'Sebastian Gedda',
-      url: 'https://github.com/sgedda',
-    },
+    author: buildAuthorPersonNode(),
     codeRepository: 'https://github.com/sgedda/mockifyer',
     keywords: DEFAULT_KEYWORDS,
   }
@@ -113,11 +167,7 @@ export function buildTechArticleJsonLd(config: PageSeoConfig): Record<string, un
     headline: config.title,
     description: config.description,
     url: absoluteUrl(config.path),
-    author: {
-      '@type': 'Person',
-      name: 'Sebastian Gedda',
-      url: 'https://github.com/sgedda',
-    },
+    author: buildAuthorPersonNode(),
     publisher: {
       '@type': 'Organization',
       name: SITE_NAME,

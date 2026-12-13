@@ -59,7 +59,7 @@ npm install @sgedda/mockifyer-core @sgedda/mockifyer-axios
 
 ```bash
 npx -p @sgedda/mockifyer-core mockifyer init   # detects axios/fetch/React Native, prints setup with selective recording
-npx -p @sgedda/mockifyer-core mockifyer try    # records one real request, then replays it with the network blocked
+npx -p @sgedda/mockifyer-core mockifyer try    # records one request, replays offline, keeps ./mockifyer-try/ (use --clean for temp)
 ```
 
 **AI assistants** in your app repo (editor-agnostic):
