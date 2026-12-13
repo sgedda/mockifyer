@@ -31,6 +31,7 @@ import {
   AUTHOR_PHOTO_DISPLAY_SIZE,
   AUTHOR_PHOTO_PATH,
   AUTHOR_PHOTO_WEBP_PATH,
+  AUTHOR_SAME_AS,
   buildCreatorPersonJsonLd,
 } from './seo'
 
@@ -728,7 +729,7 @@ function buildAboutBody(): PrerenderBodyContent {
         heading: 'Explore and connect',
         paragraphs: [
           'Explore the source on GitHub, browse the npm packages page, follow Getting Started, or reach out through Contact with questions and feedback. The project is open source under the MIT license. Use it locally with no account, no cloud, and no telemetry — mocks stay in your repository so scenarios and drift checks travel with your code.',
-          'Find Sebastian Gedda on GitHub at https://github.com/sgedda, on LinkedIn at https://www.linkedin.com/in/sgedda/, and on dev.to at https://dev.to/sgedda.',
+          'Find Sebastian Gedda on GitHub at https://github.com/sgedda, on LinkedIn at https://www.linkedin.com/in/sgedda/, on dev.to at https://dev.to/sgedda, and on Medium at https://medium.com/@sgedda.',
         ],
       },
     ],
@@ -964,11 +965,7 @@ export function buildTechArticleJsonLd(seo: PageSeoConfig): Record<string, unkno
       '@type': 'Person',
       name: 'Sebastian Gedda',
       url: 'https://github.com/sgedda',
-      sameAs: [
-        'https://github.com/sgedda',
-        'https://dev.to/sgedda',
-        'https://www.linkedin.com/in/sgedda/',
-      ],
+      sameAs: [...AUTHOR_SAME_AS],
     },
     publisher: {
       '@type': 'Organization',
