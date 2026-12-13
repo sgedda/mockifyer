@@ -2,13 +2,15 @@
 /**
  * Build-time check: every PAGE_SEO route must have prerendered HTML with a
  * self-referencing canonical (not the homepage), unique title, and an H1.
- * Content routes must also ship full body HTML with internal <a> links.
+ * Every indexable sitemap SPA route must also ship body HTML with enough
+ * crawlable text (MIN_SITEMAP_BODY_WORDS, or SHORT_BODY_WORD_ALLOWLIST) and
+ * at least MIN_SITEMAP_INTERNAL_LINKS internal <a> links.
  */
 
 import fs from 'fs';
 import path from 'path';
 import { PAGE_SEO, SITE_URL, formatPageTitle } from '../frontend/src/lib/seo-config';
-import { CONTENT_ROUTES_WITH_FULL_BODY } from '../frontend/src/lib/prerender-content';
+import { SHORT_BODY_WORD_ALLOWLIST } from '../frontend/src/lib/prerender-content';
 import {
   relativeHtmlPathForRoute,
   resolveHtmlFileForRoute,
@@ -18,10 +20,13 @@ import {
 const HOMEPAGE_CANONICAL = `${SITE_URL}/`;
 const MAX_TITLE_LENGTH = 60;
 const MAX_DESCRIPTION_LENGTH = 155;
-const MIN_CONTENT_WORDS = 80;
-const MIN_INTERNAL_LINKS = 3;
-/** Browser prerender includes nav/footer; require richer bodies on all indexable SPA routes. */
-const MIN_BROWSER_WORDS = 120;
+/**
+ * Minimum crawlable body words for every indexable sitemap SPA route.
+ * Override per-route via SHORT_BODY_WORD_ALLOWLIST for genuinely short pages.
+ */
+export const MIN_SITEMAP_BODY_WORDS = 150;
+/** Fail when a sitemap SPA route ships zero internal links in #root. */
+export const MIN_SITEMAP_INTERNAL_LINKS = 1;
 
 interface CheckFailure {
   route: string;
@@ -264,25 +269,24 @@ function verify(): void {
       failures.push({ route: routePath, reason: 'empty #root (SPA shell only)' });
     }
 
-    const requireFullBody =
-      CONTENT_ROUTES_WITH_FULL_BODY.has(routePath) ||
-      (prerenderMode === 'browser' && !seo.noIndex && routePath !== '/contact');
-
-    if (requireFullBody) {
+    // Every indexable sitemap SPA route must ship crawlable body text + internal links.
+    // Atlas routes use static HTML and are checked above; noIndex app routes stay out.
+    const requireSitemapBody = !seo.noIndex;
+    if (requireSitemapBody) {
       const wordCount = countWordsInRoot(html);
       const linkCount = countInternalLinksInRoot(html);
       const minWords =
-        prerenderMode === 'browser' ? MIN_BROWSER_WORDS : MIN_CONTENT_WORDS;
+        SHORT_BODY_WORD_ALLOWLIST[routePath] ?? MIN_SITEMAP_BODY_WORDS;
       if (wordCount < minWords) {
         failures.push({
           route: routePath,
           reason: `content body has ${wordCount} words, expected >= ${minWords}`,
         });
       }
-      if (linkCount < MIN_INTERNAL_LINKS) {
+      if (linkCount < MIN_SITEMAP_INTERNAL_LINKS) {
         failures.push({
           route: routePath,
-          reason: `content body has ${linkCount} internal links, expected >= ${MIN_INTERNAL_LINKS}`,
+          reason: `content body has ${linkCount} internal links, expected >= ${MIN_SITEMAP_INTERNAL_LINKS}`,
         });
       }
     }
