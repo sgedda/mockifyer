@@ -3,7 +3,6 @@ import React, {
   useCallback,
   useEffect,
   useImperativeHandle,
-  useMemo,
   useState,
 } from 'react';
 import {
@@ -21,9 +20,11 @@ import {
 import {
   DEMO_MODE_FORBIDDEN_HINT,
   DevMenuApiError,
+  ensureWebRuntimeConfigLoaded,
   loadLaneDevMenuSnapshot,
   resolveDevMenuClientId,
   resolveDevMenuDashboardBaseUrl,
+  saveWebDashboardUrlToLocalStorage,
   setLaneFixedDate,
   setLaneScenario,
   type LaneDevMenuSnapshot,
@@ -125,9 +126,8 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
       testID = 'mockifyer-dev-menu',
     } = props;
 
-    const dashboardBaseUrl = useMemo(
-      () => resolveDevMenuDashboardBaseUrl(dashboardBaseUrlProp ?? proxyBaseUrl),
-      [dashboardBaseUrlProp, proxyBaseUrl]
+    const [dashboardBaseUrl, setDashboardBaseUrl] = useState(
+      () => resolveDevMenuDashboardBaseUrl(dashboardBaseUrlProp ?? proxyBaseUrl)
     );
 
     const [open, setOpen] = useState(initiallyOpen);
@@ -141,6 +141,26 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
         resolveDevMenuClientId({ clientId: clientIdProp, getClientId }) ?? ''
     );
     const [dateInput, setDateInput] = useState('');
+
+    useEffect(() => {
+      let cancelled = false;
+      void (async () => {
+        await ensureWebRuntimeConfigLoaded();
+        if (cancelled) {
+          return;
+        }
+        const resolved = resolveDevMenuDashboardBaseUrl(
+          dashboardBaseUrlProp ?? proxyBaseUrl
+        );
+        setDashboardBaseUrl(resolved);
+        if (resolved) {
+          saveWebDashboardUrlToLocalStorage(resolved);
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [dashboardBaseUrlProp, proxyBaseUrl]);
 
     useEffect(() => {
       const resolved = resolveDevMenuClientId({ clientId: clientIdProp, getClientId });
@@ -160,13 +180,15 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
     const refresh = useCallback(async () => {
       if (!dashboardBaseUrl) {
         setError(
-          'Set dashboardBaseUrl / proxyBaseUrl (or EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL).'
+          'Set dashboardBaseUrl / proxyBaseUrl, or add <meta name="mockifyer-dashboard-url"> / /mockifyer.config.json (EXPO_PUBLIC_* inside node_modules is not inlined in Expo web exports).'
         );
         return;
       }
       const clientId = laneClientId.trim();
       if (!clientId) {
-        setError('clientId is required (prop, getClientId, or EXPO_PUBLIC_MOCKIFYER_CLIENT_ID).');
+        setError(
+          'clientId is required (prop, getClientId, meta mockifyer-client-id, or /mockifyer.config.json).'
+        );
         return;
       }
       setLoading(true);

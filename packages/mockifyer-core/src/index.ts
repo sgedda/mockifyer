@@ -28,6 +28,7 @@ export * from './utils/domain-path-rules-file';
 export * from './utils/domain-path-rules-session';
 export * from './utils/record-passthrough-config';
 export * from './utils/client-id';
+export * from './utils/web-runtime-config';
 export * from './utils/runtime-client-id';
 export * from './utils/launch-arguments-client-id';
 export * from './utils/launch-arguments-scenario';

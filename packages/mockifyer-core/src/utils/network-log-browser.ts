@@ -11,6 +11,7 @@ import {
 import type { NetworkEvent, NetworkEventTransport } from './network-event-types';
 import type { MockifyerConfig } from '../types';
 import { getRegisteredHopContext } from './hop-context';
+import { resolveWebDashboardUrl } from './web-runtime-config';
 
 export interface EmitMockifyerNetworkEventParams {
   config: Pick<MockifyerConfig, 'networkLog' | 'proxy'>;
@@ -27,8 +28,9 @@ export interface EmitMockifyerNetworkEventParams {
 }
 
 /**
- * Resolve dashboard URL from config. In Expo web / Vite, also accepts
- * `EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL` / `MOCKIFYER_DASHBOARD_URL` when the bundler inlined them.
+ * Resolve dashboard URL from config, then web runtime sources (meta / config.json /
+ * localStorage / env). Env alone is insufficient in Expo production web exports
+ * because `EXPO_PUBLIC_*` is not inlined for `node_modules`.
  */
 function resolveNetworkLogDashboardUrl(
   config: Pick<MockifyerConfig, 'networkLog' | 'proxy'>
@@ -39,19 +41,10 @@ function resolveNetworkLogDashboardUrl(
   const fromProxy = config.proxy?.baseUrl?.trim();
   if (fromProxy) return fromProxy;
   try {
-    if (typeof process !== 'undefined' && process.env) {
-      const fromEnv = (
-        process.env.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL ||
-        process.env.EXPO_PUBLIC_MOCKIFYER_PROXY_URL ||
-        process.env.MOCKIFYER_DASHBOARD_URL ||
-        ''
-      ).trim();
-      if (fromEnv) return fromEnv;
-    }
+    return resolveWebDashboardUrl();
   } catch {
-    // ignore
+    return undefined;
   }
-  return undefined;
 }
 
 /**

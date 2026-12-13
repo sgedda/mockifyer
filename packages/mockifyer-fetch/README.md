@@ -121,6 +121,40 @@ const response = await fetch('https://api.example.com/data?key=secret123');
 
 Use **`setupMockifyerForWeb`** (or the package `browser` entry) so Expo web / Vite never pull Node `fs`/`path`. Fixtures are preloaded into `MemoryProvider` (flat list or scenario-keyed map).
 
+### Expo exports: `EXPO_PUBLIC_*` inside `@sgedda/mockifyer-*` is not inlined
+
+babel-preset-expo’s env plugin is **gated off for `node_modules`** (`getInlineEnvVarsEnabled` → `!isNodeModule`). Metro’s serializer only injects a `process.env` object in **dev**. In **exported / production Expo web** builds, `process.env.EXPO_PUBLIC_*` reads inside `@sgedda/mockifyer-fetch` / `@sgedda/mockifyer-core` stay undefined — so dashboard URL and client id from env alone never reach the library.
+
+Configure the hosted dashboard / lane with one of these (resolution order):
+
+1. Explicit setup option (`proxyBaseUrl` / `clientId`)
+2. HTML meta tags: `<meta name="mockifyer-dashboard-url" content="https://…">` and `<meta name="mockifyer-client-id" content="lane">`
+3. Same-origin `mockifyer.config.json` (`{ "dashboardUrl": "https://…", "clientId": "lane" }` — fetched once, 404-tolerant, time-bounded)
+4. `localStorage['mockifyer-dashboard-url']` / `localStorage['mockifyer-client-id']` (dev menu persists the dashboard URL)
+5. `process.env` (`EXPO_PUBLIC_*` / `MOCKIFYER_*`) — still works in Metro **dev**
+6. Existing client-id build-metadata defaults
+
+**Skip fetch:** when an explicit option or meta tags already supply the dashboard URL *and* the client id (or `?mockifyerClientId=`), setup does **not** fetch `mockifyer.config.json`. That avoids a pointless 404 and up to ~800 ms of setup delay on sites that bake config into HTML.
+
+**Base path:** the default config file is resolved against `document.baseURI` / `<base href>` (not a root-absolute `/mockifyer.config.json`), so Expo apps exported under a subpath like `/app/` load `/app/mockifyer.config.json`. Override with `<meta name="mockifyer-config-url" content="…">` or a same-origin `configUrl` option. Cross-origin URLs are rejected.
+
+**SPA fallback:** if the config path returns `200` with `text/html` (common SPA rewrite), it is treated as “no config” with a single `console.debug` in non-production — not a silent JSON parse failure.
+
+`?mockifyerClientId=` remains a client-id override. There is **no** query param for the dashboard URL (a crafted link must not redirect traffic through an attacker’s proxy).
+
+```html
+<!-- index.html / Expo web template -->
+<meta name="mockifyer-dashboard-url" content="https://dashboard.example" />
+<meta name="mockifyer-client-id" content="demo-lane" />
+<!-- Optional: when the export lives under a custom path -->
+<!-- <meta name="mockifyer-config-url" content="assets/mockifyer.config.json" /> -->
+```
+
+```json
+// public/mockifyer.config.json (copied into the web export; path follows <base href>)
+{ "dashboardUrl": "https://dashboard.example", "clientId": "demo-lane" }
+```
+
 ### Requirements
 
 - Only the `memory` provider is supported (no filesystem/Redis/SQLite in browsers)
@@ -187,6 +221,8 @@ const mockifyer = setupMockifyer({
 
 ### Expo Web Example
 
+Prefer a meta tag or `mockifyer.config.json` for production exports (see above). Explicit options always win:
+
 ```javascript
 // App.js (Expo SDK 50+/web PWA)
 import { useEffect } from 'react';
@@ -201,9 +237,11 @@ export default function App() {
       mode: 'on',
       failOnMissingMock: true,
       useGlobalFetch: true,
-      // Dashboard reporting (dev/test only - undefined in production is fine):
+      // Or rely on <meta name="mockifyer-dashboard-url"> / mockifyer.config.json
+      // proxyBaseUrl: 'https://dashboard.example',
       networkLog: {
-        dashboardBaseUrl: process.env.EXPO_PUBLIC_DASHBOARD_URL,
+        // Optional; falls back to the same runtime dashboard URL sources
+        dashboardBaseUrl: undefined,
       },
     });
   }, []);

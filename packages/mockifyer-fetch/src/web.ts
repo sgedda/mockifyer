@@ -21,7 +21,10 @@ import {
   getCurrentScenario,
   resolveMockifyerRuntimeMode,
   resolveClientId,
-  resolveExplicitClientIdOnly,
+  ensureWebRuntimeConfigLoaded,
+  resolveWebDashboardUrl,
+  resolveWebClientIdFromRuntimeSources,
+  shouldSkipWebRuntimeConfigFetch,
 } from '@sgedda/mockifyer-core';
 
 import { MockifyerClass } from './mockifyer-class';
@@ -432,22 +435,35 @@ export async function setupMockifyerForWeb(
   }
 
   const effectiveRecordMode = recordMode || userConfig.recordMode === true;
-  const envDashboardUrl =
-    typeof process !== 'undefined'
-      ? (
-          process.env?.EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL ||
-          process.env?.EXPO_PUBLIC_MOCKIFYER_PROXY_URL ||
-          process.env?.MOCKIFYER_DASHBOARD_URL ||
-          ''
-        ).trim()
-      : '';
-  const resolvedProxyBaseUrl = (proxyBaseUrl || envDashboardUrl || '').trim() || undefined;
+
+  // Expo production web exports do not inline EXPO_PUBLIC_* inside node_modules.
+  // Runtime sources: explicit → meta → same-origin mockifyer.config.json (baseURI-relative) →
+  // localStorage → process.env (dev). Skip the config.json fetch when explicit/meta already
+  // supply dashboard URL and client id (avoids a pointless 404 / up to ~800ms).
+  const clientIdSeed = options.clientId ?? userConfig.clientId;
+  const explicitDashboardForSkip =
+    proxyBaseUrl ?? proxy?.baseUrl ?? userConfig.proxy?.baseUrl;
+  await ensureWebRuntimeConfigLoaded({
+    skipFetch: shouldSkipWebRuntimeConfigFetch({
+      explicitDashboardUrl: explicitDashboardForSkip,
+      explicitClientId: clientIdSeed,
+    }),
+  });
+  const resolvedProxyBaseUrl = resolveWebDashboardUrl(proxyBaseUrl);
+  // Only pin proxy.scenario when the caller explicitly set one (proxyScenario / proxy.scenario).
+  // Do NOT fall back to the local memory scenario / 'default' — that body override beats the
+  // client's Redis lane. Shape aligned with PR #650 for a clean merge.
+  const explicitProxyScenario =
+    (typeof proxyScenario === 'string' && proxyScenario.trim()) ||
+    (typeof proxy?.scenario === 'string' && proxy.scenario.trim()) ||
+    (typeof userConfig.proxy?.scenario === 'string' && userConfig.proxy.scenario.trim()) ||
+    undefined;
   const resolvedProxy =
     proxy ??
     (resolvedProxyBaseUrl
       ? {
           baseUrl: resolvedProxyBaseUrl,
-          scenario: proxyScenario ?? activeScenario,
+          ...(explicitProxyScenario ? { scenario: explicitProxyScenario } : {}),
         }
       : undefined) ??
     userConfig.proxy;
@@ -455,29 +471,29 @@ export async function setupMockifyerForWeb(
   if (effectiveRecordMode && !resolvedProxy) {
     console.warn(
       '[Mockifyer Web] recordMode=true without proxy: browser cannot persist to disk. ' +
-        'Use proxyBaseUrl (dashboard) to record, or preload fixtures for replay.'
+        'Use proxyBaseUrl, a mockifyer-dashboard-url meta tag, mockifyer.config.json, ' +
+        'or localStorage — EXPO_PUBLIC_* inside @sgedda/mockifyer-* is not inlined in Expo exports.'
     );
   }
 
   // Merge top-level options (passthroughUrls, requestMatching, networkLog, clientId) into config
   // Top-level takes precedence over config (`??` so explicit empty arrays/values win)
-  const clientIdSeed: Partial<MockifyerConfig> = {
-    clientId: options.clientId ?? userConfig.clientId,
-  };
-  // Browser / Expo web: resolve ?mockifyerClientId=, EXPO_PUBLIC_*, localStorage (via core browser barrel).
   // Prefer an explicit lane when strict proxy is on; otherwise allow build-metadata fallback.
   const strictProxy =
     Boolean(
-      (proxy ?? (proxyBaseUrl ? { baseUrl: proxyBaseUrl } : undefined) ?? userConfig.proxy)?.baseUrl
+      (proxy ?? (resolvedProxyBaseUrl ? { baseUrl: resolvedProxyBaseUrl } : undefined) ?? userConfig.proxy)
+        ?.baseUrl
     ) &&
     (userConfig.strictScenarioResolution === true ||
       (typeof process !== 'undefined' &&
         /^(1|true|yes|on)$/i.test(String(process.env?.MOCKIFYER_STRICT_SCENARIO ?? '').trim())));
+  const runtimeClientId = resolveWebClientIdFromRuntimeSources(clientIdSeed);
   const resolvedClientId = strictProxy
-    ? resolveExplicitClientIdOnly(clientIdSeed)
-    : resolveClientId({
+    ? runtimeClientId
+    : runtimeClientId ??
+      resolveClientId({
         mockDataPath,
-        ...(clientIdSeed.clientId ? { clientId: clientIdSeed.clientId } : {}),
+        ...(clientIdSeed ? { clientId: clientIdSeed } : {}),
       } as MockifyerConfig);
 
   const mergedUserConfig: Partial<MockifyerConfig> = {
@@ -489,7 +505,7 @@ export async function setupMockifyerForWeb(
     networkLog: options.networkLog !== undefined
       ? { ...(userConfig.networkLog ?? {}), ...options.networkLog }
       : userConfig.networkLog,
-    clientId: resolvedClientId ?? clientIdSeed.clientId,
+    clientId: resolvedClientId ?? clientIdSeed,
     ...(resolvedRelativeUrlBase ? { baseUrl: resolvedRelativeUrlBase } : {}),
   };
 

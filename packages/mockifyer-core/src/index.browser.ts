@@ -27,8 +27,9 @@ export * from './utils/request-only-mock';
 // export * from './utils/inbound-parent-stub';
 export * from './utils/domain-path-rules';
 export * from './utils/record-passthrough-config';
-// Web resolver: ?mockifyerClientId=, EXPO_PUBLIC_MOCKIFYER_CLIENT_ID, localStorage
+// Web resolver: explicit → ?mockifyerClientId= → meta → /mockifyer.config.json → localStorage → env
 export * from './utils/client-id.web';
+export * from './utils/web-runtime-config';
 export * from './utils/runtime-client-id';
 export * from './utils/launch-arguments-client-id';
 export * from './utils/launch-arguments-scenario';

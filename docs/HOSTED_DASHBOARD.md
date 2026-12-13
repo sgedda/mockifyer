@@ -6,7 +6,7 @@ This guide covers a **static browser / Expo web** build (no Metro, no Node) talk
 
 ## How it already works
 
-1. The app calls `setupMockifyerForWeb({ proxyBaseUrl, clientId })` (or env — see below).
+1. The app calls `setupMockifyerForWeb({ proxyBaseUrl, clientId })` (or meta / `mockifyer.config.json` / env — see below).
 2. HTTP goes to the dashboard `POST /api/proxy` with the lane id in the JSON body and the `X-Mockifyer-Client-Id` header.
 3. The dashboard resolves the scenario **per request**: body `scenario` → Redis/SQLite `client_scenario:{clientId}` → (optional) global.
 4. Changing the lane scenario in the dashboard UI immediately affects the next app request for that `clientId`. There is no WebSocket and the app does not poll for scenario.
@@ -39,24 +39,29 @@ await setupMockifyerForWeb({
 });
 ```
 
-### Env / URL options (web)
+### Runtime config (web) — Expo exports note
 
-Current web client-id precedence (unchanged):
+babel-preset-expo does **not** inline `EXPO_PUBLIC_*` for files under `node_modules`. In **exported** Expo web builds, env reads inside `@sgedda/mockifyer-*` are undefined (Metro only injects `process.env` in **dev**). Prefer an explicit option, HTML meta, or `mockifyer.config.json`.
 
-1. `MOCKIFYER_CLIENT_ID`
-2. `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID`
-3. `?mockifyerClientId=` on the app URL (persisted to `localStorage`)
-4. `localStorage['mockifyer-client-id']`
-5. `clientId` / `config.clientId`
-6. Build-metadata fallbacks (`MOCKIFYER_CLIENT_LANE`, etc.)
+**Dashboard URL precedence:** explicit `proxyBaseUrl` → `<meta name="mockifyer-dashboard-url">` → `mockifyer.config.json` → `localStorage['mockifyer-dashboard-url']` → `process.env` (`EXPO_PUBLIC_*` / `MOCKIFYER_*`). There is **no** query-param source for the dashboard URL (security).
+
+**Client id precedence:** explicit `clientId` → `?mockifyerClientId=` → `<meta name="mockifyer-client-id">` → `mockifyer.config.json` → `localStorage['mockifyer-client-id']` → `process.env` → build-metadata defaults.
+
+**Skip `mockifyer.config.json` fetch:** when explicit options or meta tags already supply the dashboard URL **and** a client id (or `?mockifyerClientId=`), setup skips the network fetch. That avoids a pointless 404 and up to ~800 ms of startup delay.
+
+**Base path / config URL:** the default file name is resolved against `document.baseURI` / `<base href>` (so an Expo export under `/app/` loads `/app/mockifyer.config.json`). Override with `<meta name="mockifyer-config-url">` or a same-origin `configUrl` option. Cross-origin URLs are rejected.
+
+**SPA HTML fallback:** a `200` response with `text/html` (or an HTML body) is treated as “no config” with one `console.debug` in non-production — not a silent parse failure.
 
 | Source | Purpose |
 |--------|---------|
-| `proxyBaseUrl` / `proxy.baseUrl` | Dashboard origin |
-| `EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL` or `EXPO_PUBLIC_MOCKIFYER_PROXY_URL` | Same, baked into Expo web |
-| `MOCKIFYER_DASHBOARD_URL` | Same when the bundler inlines it |
-| `clientId` / `MOCKIFYER_CLIENT_ID` / `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID` | Lane id |
-| `?mockifyerClientId=` on the app URL | Runtime lane override (persisted to `localStorage`) |
+| `proxyBaseUrl` / `proxy.baseUrl` | Dashboard origin (explicit) |
+| `<meta name="mockifyer-dashboard-url">` | Dashboard origin in the HTML shell |
+| `mockifyer.config.json` | Same-origin JSON (`dashboardUrl` / `clientId`); baseURI-relative |
+| `<meta name="mockifyer-config-url">` | Optional same-origin override for the config file URL |
+| `localStorage['mockifyer-dashboard-url']` | Persisted by the in-app dev menu |
+| `EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL` / `…_PROXY_URL` / `MOCKIFYER_DASHBOARD_URL` | Metro **dev** env fallback |
+| `clientId` / meta / config.json / `?mockifyerClientId=` | Lane id |
 | `baseUrl` / `relativeUrlBase` / `config.baseUrl` | Virtual API origin for relative `fetch` URLs (off when unset) |
 
 Give each visitor their own `clientId` (UUID in `sessionStorage` is a common pattern). Open the dashboard with the same id:
@@ -276,7 +281,7 @@ function AppRoot({ dashboardBaseUrl, clientId, instance }) {
 
 | Prop / API | Purpose |
 |------------|---------|
-| `dashboardBaseUrl` / `proxyBaseUrl` | Dashboard origin (falls back to `EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL` / `…_PROXY_URL`) |
+| `dashboardBaseUrl` / `proxyBaseUrl` | Dashboard origin (falls back to meta / `mockifyer.config.json` / localStorage / env) |
 | `clientId` / `getClientId` / `setClientId` | Lane id (falls back to `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID`) |
 | `badgeVisible` / `badgeGesture` / `badgePosition` | Floating `M` badge (default: long-press, bottom-right) |
 | `ref.open()` / `close()` / `refresh()` | Programmatic control |
