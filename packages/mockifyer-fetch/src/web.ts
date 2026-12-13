@@ -25,11 +25,13 @@ import {
   resolveWebDashboardUrl,
   resolveWebClientIdFromRuntimeSources,
   resolveWebRelativeBaseUrl,
+  resolveWebProxyStartScenario,
   shouldSkipWebRuntimeConfigFetch,
 } from '@sgedda/mockifyer-core';
 
 import { MockifyerClass } from './mockifyer-class';
 import { nodeCapabilities } from './node-capabilities.browser';
+import { applyProxyStartScenario } from './utils/apply-proxy-start-scenario';
 import { bodyInitForFetchResponse } from './utils/fetch-response-body';
 import { resolvePatchedFetchRequest } from './utils/resolve-patched-fetch-request';
 
@@ -100,6 +102,22 @@ export interface SetupMockifyerForWebOptions {
   proxy?: MockifyerConfig['proxy'];
   proxyBaseUrl?: string;
   proxyScenario?: string;
+  /**
+   * One-shot client-lane scenario applied once during web init via
+   * `PUT /api/client-lanes/:clientId/scenario` (before the first proxied request).
+   *
+   * Unlike {@link proxyScenario}, this does **not** put `scenario` on later proxy
+   * bodies, so dashboard / in-app lane switches keep working after load.
+   *
+   * Also resolved from `?mockifyerScenario=` (see {@link proxyStartScenarioQueryParam})
+   * and `<meta name="mockifyer-start-scenario">` when this option is omitted.
+   */
+  proxyStartScenario?: string;
+  /**
+   * URL query param name for {@link proxyStartScenario}.
+   * Default: `mockifyerScenario`. Pass `false` to ignore the query string.
+   */
+  proxyStartScenarioQueryParam?: string | false;
   /** Top-level passthrough URLs (also accepted in config.passthroughUrls). */
   passthroughUrls?: string[];
   /** Top-level request matching options (also accepted in config.requestMatching). */
@@ -386,6 +404,8 @@ export async function setupMockifyerForWeb(
     proxy,
     proxyBaseUrl,
     proxyScenario,
+    proxyStartScenario,
+    proxyStartScenarioQueryParam,
     config: userConfig = {},
   } = options;
 
@@ -548,6 +568,34 @@ export async function setupMockifyerForWeb(
       ...resolvedProxy,
       ...resolveWebProxyRecordOnMiss(resolvedProxy, effectiveRecordMode),
     };
+  }
+
+  // One-shot lane seed (link / meta / option). Never becomes proxy.scenario.
+  const startScenario = resolveWebProxyStartScenario({
+    explicit: proxyStartScenario,
+    queryParam: proxyStartScenarioQueryParam,
+  });
+  if (startScenario) {
+    const startDashboardUrl =
+      resolvedProxy?.baseUrl ??
+      resolvedProxyBaseUrl ??
+      (typeof userConfig.proxy?.baseUrl === 'string' ? userConfig.proxy.baseUrl : undefined);
+    const startClientId =
+      typeof config.clientId === 'string' && config.clientId.trim()
+        ? config.clientId.trim()
+        : undefined;
+    if (startDashboardUrl && startClientId) {
+      await applyProxyStartScenario({
+        dashboardBaseUrl: startDashboardUrl,
+        clientId: startClientId,
+        scenario: startScenario,
+        fetchImpl: getOriginalFetch(),
+      });
+    } else {
+      console.warn(
+        '[Mockifyer Web] proxyStartScenario is set but dashboard URL or clientId is missing; skipping lane PUT'
+      );
+    }
   }
 
   initializeScenario(config);

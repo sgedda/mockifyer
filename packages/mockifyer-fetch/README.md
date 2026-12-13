@@ -142,6 +142,36 @@ Configure the hosted dashboard / lane with one of these (resolution order):
 
 `?mockifyerClientId=` remains a client-id override. There is **no** query param for the dashboard URL (a crafted link must not redirect traffic through an attacker’s proxy).
 
+### Start scenario (one-shot lane seed)
+
+Use this when a shareable link should pick the visitor’s client-lane scenario **once per page load**, without pinning every proxy request (which would block live dashboard / dev-menu switching).
+
+| Source | Name |
+|--------|------|
+| Setup option | `proxyStartScenario` |
+| URL query (default) | `?mockifyerScenario=` |
+| HTML meta | `<meta name="mockifyer-start-scenario" content="…">` |
+| Custom query name | `proxyStartScenarioQueryParam` (default `mockifyerScenario`; `false` disables) |
+
+Precedence: explicit option → query → meta. When set, `setupMockifyerForWeb` awaits `PUT /api/client-lanes/:clientId/scenario` **before** returning (and before the first proxied request). Later proxy bodies still omit `scenario`, so the lane stays under dashboard control. Failures log a warning and setup continues. This is **not** `proxyScenario` / `proxy.scenario` (those pin every request via `clientBodyScenarioOverride`).
+
+```ts
+await setupMockifyerForWeb({
+  proxyBaseUrl: 'https://dashboard.example',
+  clientId: 'demo-lane',
+  // Or omit and rely on ?mockifyerScenario=heatwave / meta mockifyer-start-scenario
+  proxyStartScenario: 'heatwave',
+  mode: 'on',
+});
+```
+
+```html
+<meta name="mockifyer-dashboard-url" content="https://dashboard.example" />
+<meta name="mockifyer-client-id" content="demo-lane" />
+<meta name="mockifyer-start-scenario" content="heatwave" />
+<!-- share: https://app.example/?mockifyerScenario=rainy-weekend -->
+```
+
 ```html
 <!-- index.html / Expo web template -->
 <meta name="mockifyer-dashboard-url" content="https://dashboard.example" />
