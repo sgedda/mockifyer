@@ -187,6 +187,137 @@ describe('web hosted lanes: no implicit proxy scenario', () => {
     expect(envelope.scenario).toBe('e2e-login');
     expect(envelope.clientBodyScenarioOverride).toBe(true);
   });
+
+  it('applies proxyStartScenario once via lane PUT and leaves later proxy bodies unpinned', async () => {
+    let laneScenario = 'default';
+    upstreamFetch.mockImplementation(async (url: string | URL, init?: RequestInit) => {
+      const href = String(url);
+      if (href.includes('/api/client-lanes/') && href.endsWith('/scenario') && init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body));
+        laneScenario = body.scenario;
+        return new Response(JSON.stringify({ ok: true, scenario: laneScenario }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (href.includes('/api/date-config')) {
+        return new Response(
+          JSON.stringify({
+            scenario: laneScenario,
+            dateManipulation: {},
+            configSource: 'lane',
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          source: 'redis',
+          response: { data: { scenario: laneScenario }, status: 200, headers: {} },
+          scenarioResolution: { scenario: laneScenario, resolutionSource: 'lane_redis' },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    });
+
+    const result = await setupMockifyerForWeb({
+      mode: 'on',
+      proxyBaseUrl: DASHBOARD_URL,
+      clientId: 'start-lane',
+      proxyStartScenario: 'heatwave',
+      failOnMissingMock: false,
+    });
+    expect(result.status).toBe('active');
+
+    const startPuts = upstreamFetch.mock.calls.filter(
+      ([url, init]) =>
+        String(url).includes('/api/client-lanes/start-lane/scenario') &&
+        (init as RequestInit | undefined)?.method === 'PUT'
+    );
+    expect(startPuts).toHaveLength(1);
+    expect(JSON.parse(String((startPuts[0][1] as RequestInit).body))).toEqual({
+      scenario: 'heatwave',
+    });
+
+    await fetch('https://api.example.com/weather');
+    await fetch('https://api.example.com/weather-2');
+
+    const proxyCalls = upstreamFetch.mock.calls.filter(([url]) =>
+      String(url).startsWith(`${DASHBOARD_URL}/api/proxy`)
+    );
+    expect(proxyCalls.length).toBeGreaterThanOrEqual(2);
+    for (const [, init] of proxyCalls) {
+      const envelope = JSON.parse(String((init as RequestInit).body));
+      expect(envelope.scenario).toBeUndefined();
+      expect(envelope.clientBodyScenarioOverride).toBeUndefined();
+      expect(envelope.clientId).toBe('start-lane');
+    }
+
+    // Simulate a dashboard / dev-menu lane switch after load.
+    const switchRes = await upstreamFetch(`${DASHBOARD_URL}/api/client-lanes/start-lane/scenario`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario: 'rainy-weekend' }),
+    });
+    expect(switchRes.ok).toBe(true);
+    expect(laneScenario).toBe('rainy-weekend');
+
+    await fetch('https://api.example.com/after-switch');
+    const afterSwitch = upstreamFetch.mock.calls
+      .filter(([url]) => String(url).startsWith(`${DASHBOARD_URL}/api/proxy`))
+      .at(-1);
+    const afterEnvelope = JSON.parse(String((afterSwitch![1] as RequestInit).body));
+    expect(afterEnvelope.scenario).toBeUndefined();
+
+    // Still only the one start PUT from setup (plus the explicit switch above).
+    const allLanePuts = upstreamFetch.mock.calls.filter(
+      ([url, init]) =>
+        String(url).includes('/api/client-lanes/start-lane/scenario') &&
+        (init as RequestInit | undefined)?.method === 'PUT'
+    );
+    expect(allLanePuts).toHaveLength(2);
+  });
+
+  it('logs and continues when proxyStartScenario lane PUT fails', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    upstreamFetch.mockImplementation(async (url: string | URL, init?: RequestInit) => {
+      const href = String(url);
+      if (href.includes('/api/client-lanes/') && init?.method === 'PUT') {
+        return new Response(JSON.stringify({ error: 'boom' }), {
+          status: 500,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          source: 'redis',
+          response: { data: { ok: true }, status: 200, headers: {} },
+          scenarioResolution: { scenario: 'default', resolutionSource: 'lane_redis' },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    });
+
+    const result = await setupMockifyerForWeb({
+      mode: 'on',
+      proxyBaseUrl: DASHBOARD_URL,
+      clientId: 'fail-lane',
+      proxyStartScenario: 'heatwave',
+      failOnMissingMock: false,
+    });
+    expect(result.status).toBe('active');
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('proxyStartScenario: failed to set lane')
+    );
+
+    await fetch('https://api.example.com/weather');
+    const proxyCall = upstreamFetch.mock.calls.find(([url]) =>
+      String(url).startsWith(`${DASHBOARD_URL}/api/proxy`)
+    );
+    const envelope = JSON.parse(String((proxyCall![1] as RequestInit).body));
+    expect(envelope.scenario).toBeUndefined();
+    warn.mockRestore();
+  });
 });
 
 describe('dashboard-proxy-envelope marks intentional scenario overrides', () => {
@@ -337,6 +468,34 @@ describe('network-log-store merges lane scenarios', () => {
     });
     await closeCachedDashboardMockStores().catch(() => undefined);
     fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it('proxyStartScenario seeds the lane once; a later lane PUT wins without body pin', async () => {
+    const { port } = server.address() as AddressInfo;
+    const dashboardUrl = `http://127.0.0.1:${port}`;
+    // beforeEach mapped visitor-a → heatwave; start scenario should flip it to default.
+    const result = await setupMockifyerForWeb({
+      mode: 'on',
+      proxyBaseUrl: dashboardUrl,
+      clientId: 'visitor-a',
+      proxyStartScenario: 'default',
+      failOnMissingMock: false,
+    });
+    expect(result.status).toBe('active');
+
+    const first = await fetch(PING_URL);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ lane: 'default' });
+
+    // Dashboard / dev-menu style switch after load.
+    const switched = await requestJson(server, 'PUT', '/api/client-lanes/visitor-a/scenario', {
+      scenario: 'heatwave',
+    });
+    expect(switched.status).toBe(200);
+
+    const second = await fetch(PING_URL);
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({ lane: 'heatwave' });
   });
 
   it('lane beats implicit body scenario=default; explicit override still wins', async () => {

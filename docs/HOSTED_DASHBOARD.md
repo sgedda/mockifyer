@@ -64,6 +64,7 @@ babel-preset-expo does **not** inline `EXPO_PUBLIC_*` for files under `node_modu
 | `localStorage['mockifyer-dashboard-url']` | Persisted by the in-app dev menu |
 | `EXPO_PUBLIC_MOCKIFYER_DASHBOARD_URL` / `…_PROXY_URL` / `MOCKIFYER_DASHBOARD_URL` | Metro **dev** env fallback |
 | `clientId` / meta / config.json / `?mockifyerClientId=` | Lane id |
+| `proxyStartScenario` / `?mockifyerScenario=` / `<meta name="mockifyer-start-scenario">` | One-shot lane scenario at web init (not a per-request pin) |
 | `baseUrl` / `relativeUrlBase` / `config.baseUrl` | Virtual API origin for relative `fetch` URLs (off when unset) |
 | `<meta name="mockifyer-relative-base-url">` | Same virtual API origin in the HTML shell |
 | `mockifyer.config.json` `baseUrl` / `relativeBaseUrl` | Same-origin JSON field for the virtual API origin |
@@ -183,6 +184,16 @@ The root `Dockerfile` remains for the **mockifyer.dev** (`mockifyer-web`) servic
 - **CORS:** allow only your static app origin(s).
 
 Browser apps that call `getCurrentDate()` pick up the lane/scenario date after setup (poll) and on proxy responses — see [BROWSER_USAGE.md](./BROWSER_USAGE.md#time-travel-getcurrentdate-in-the-browser).
+
+## Start scenario from a link (web)
+
+Shareable links can seed a visitor’s lane **once** without pinning `proxy.scenario` on every request:
+
+- Setup: `proxyStartScenario: 'heatwave'`
+- Query: `?mockifyerScenario=heatwave` (rename with `proxyStartScenarioQueryParam`, or disable with `false`)
+- Meta: `<meta name="mockifyer-start-scenario" content="heatwave">`
+
+`setupMockifyerForWeb` awaits `PUT /api/client-lanes/:clientId/scenario`, then leaves proxy bodies without `scenario` so dashboard / in-app switching still works. Do **not** use `proxyScenario` for this — that sets `clientBodyScenarioOverride` and blocks live lane changes. See `@sgedda/mockifyer-fetch` README.
 
 ## Verify locally (two origins)
 

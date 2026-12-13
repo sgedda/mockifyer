@@ -16,10 +16,12 @@ import {
   MOCKIFYER_META_CLIENT_ID,
   MOCKIFYER_META_CONFIG_URL,
   MOCKIFYER_META_RELATIVE_BASE_URL,
+  MOCKIFYER_META_START_SCENARIO,
   MOCKIFYER_LOCALSTORAGE_DASHBOARD_URL,
   MOCKIFYER_LOCALSTORAGE_CLIENT_ID,
   MOCKIFYER_LOCALSTORAGE_RELATIVE_BASE_URL,
   MOCKIFYER_WEB_CONFIG_FILENAME,
+  resolveWebProxyStartScenario,
 } from '../packages/mockifyer-core/src/utils/web-runtime-config';
 
 describe('web-runtime-config', () => {
@@ -371,5 +373,30 @@ describe('web-runtime-config', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     await ensureWebRuntimeConfigLoaded({ fetchImpl: fetchImpl as unknown as typeof fetch });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  describe('resolveWebProxyStartScenario', () => {
+    it('returns undefined when nothing is set', () => {
+      expect(resolveWebProxyStartScenario()).toBeUndefined();
+    });
+
+    it('prefers explicit over query over meta', () => {
+      (global as any).window.location.search = '?mockifyerScenario=from-query';
+      metaTags[MOCKIFYER_META_START_SCENARIO] = 'from-meta';
+      expect(resolveWebProxyStartScenario({ explicit: 'from-option' })).toBe('from-option');
+      expect(resolveWebProxyStartScenario()).toBe('from-query');
+      (global as any).window.location.search = '';
+      expect(resolveWebProxyStartScenario()).toBe('from-meta');
+    });
+
+    it('honors a custom query param name and can disable query reading', () => {
+      (global as any).window.location.search = '?demoScenario=rainy&mockifyerScenario=ignored';
+      expect(
+        resolveWebProxyStartScenario({ queryParam: 'demoScenario' })
+      ).toBe('rainy');
+      expect(resolveWebProxyStartScenario({ queryParam: false })).toBeUndefined();
+      metaTags[MOCKIFYER_META_START_SCENARIO] = 'from-meta';
+      expect(resolveWebProxyStartScenario({ queryParam: false })).toBe('from-meta');
+    });
   });
 });

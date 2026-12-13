@@ -21,6 +21,13 @@ export const MOCKIFYER_META_CONFIG_URL = 'mockifyer-config-url';
  * Same role as setup `baseUrl` / `relativeUrlBase`.
  */
 export const MOCKIFYER_META_RELATIVE_BASE_URL = 'mockifyer-relative-base-url';
+/**
+ * One-shot lane scenario for web init (`proxyStartScenario`).
+ * Unlike pinning `proxy.scenario`, this only PUTs the client lane once per page load.
+ */
+export const MOCKIFYER_META_START_SCENARIO = 'mockifyer-start-scenario';
+/** Default URL query param for {@link resolveWebProxyStartScenario}. */
+export const MOCKIFYER_QUERY_START_SCENARIO = 'mockifyerScenario';
 
 /** Persisted by the in-app dev menu (and readable on later loads). */
 export const MOCKIFYER_LOCALSTORAGE_DASHBOARD_URL = 'mockifyer-dashboard-url';
@@ -185,6 +192,17 @@ function readQueryClientId(): string | undefined {
     return firstNonEmpty(
       new URLSearchParams(window.location.search).get('mockifyerClientId') ?? undefined
     );
+  } catch {
+    return undefined;
+  }
+}
+
+function readQueryParam(name: string): string | undefined {
+  if (!name || typeof window === 'undefined' || !window.location) {
+    return undefined;
+  }
+  try {
+    return firstNonEmpty(new URLSearchParams(window.location.search).get(name) ?? undefined);
   } catch {
     return undefined;
   }
@@ -599,4 +617,54 @@ export function resolveWebRelativeBaseUrl(explicit?: string | null): string | un
   }
 
   return undefined;
+}
+
+export interface ResolveWebProxyStartScenarioOptions {
+  /**
+   * Explicit setup `proxyStartScenario` (wins over query / meta).
+   */
+  explicit?: string | null;
+  /**
+   * Query param name. Default {@link MOCKIFYER_QUERY_START_SCENARIO} (`mockifyerScenario`).
+   * Pass `false` or `''` to skip reading the URL query.
+   */
+  queryParam?: string | false | null;
+}
+
+/**
+ * Resolve a one-shot start scenario for web / hosted-dashboard lanes.
+ *
+ * Applied once at init via `PUT /api/client-lanes/:clientId/scenario` — not as
+ * `proxy.scenario` on every request — so dashboard and in-app lane switches keep working.
+ *
+ * Precedence:
+ * 1. `explicit` (`proxyStartScenario` setup option)
+ * 2. URL query (`?mockifyerScenario=` by default)
+ * 3. `<meta name="mockifyer-start-scenario">`
+ */
+export function resolveWebProxyStartScenario(
+  options: ResolveWebProxyStartScenarioOptions | string | null | undefined = {}
+): string | undefined {
+  const normalized: ResolveWebProxyStartScenarioOptions =
+    typeof options === 'string' || options == null
+      ? { explicit: options }
+      : options;
+
+  const fromExplicit = firstNonEmpty(normalized.explicit ?? undefined);
+  if (fromExplicit) {
+    return fromExplicit;
+  }
+
+  const queryParamName =
+    normalized.queryParam === false || normalized.queryParam === ''
+      ? undefined
+      : firstNonEmpty(normalized.queryParam ?? undefined) ?? MOCKIFYER_QUERY_START_SCENARIO;
+  if (queryParamName) {
+    const fromQuery = readQueryParam(queryParamName);
+    if (fromQuery) {
+      return fromQuery;
+    }
+  }
+
+  return readDocumentMeta(MOCKIFYER_META_START_SCENARIO);
 }
