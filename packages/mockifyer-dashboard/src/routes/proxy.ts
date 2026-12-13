@@ -586,6 +586,9 @@ router.post('/', async (req: Request, res: Response) => {
     const shouldPersistLiveCapture = mock
       ? resolveShouldPersistLiveCapture(mock as MockData, {})
       : false;
+    // Passthrough / refresh modes may still return the live body to this caller.
+    // Demo mode must not write that body back over the shared catalog.
+    const persistLiveCapture = shouldPersistLiveCapture && config.demoMode !== true;
     const refreshPassthrough = resolveRefreshPassthroughRecordings({});
     const existingSnapshot = mock != null && mockHasCapturableResponse(mock as MockData);
     if (
@@ -604,7 +607,11 @@ router.post('/', async (req: Request, res: Response) => {
     }
 
     const mockNeedsUpstream = !mock || mockRequiresUpstreamFetch(mock as MockData);
+    // recordResponses can turn recording back on after the demo gate above.
+    // Hosted demo must stay read-only even when the client, a path rule, or the
+    // scenario proxy config asks to store response bodies.
     if (
+      config.demoMode !== true &&
       recordResolution.recordResponses &&
       mockNeedsUpstream &&
       shouldWriteNewProxyRecording(mock as MockData | null)
@@ -712,7 +719,7 @@ router.post('/', async (req: Request, res: Response) => {
     };
 
     let persistedLiveCapture = false;
-    if (mock && shouldPersistLiveCapture) {
+    if (mock && persistLiveCapture) {
       const updatedMock = buildMockDataAfterLiveCapture(mock as MockData, response);
       // Re-read immediately before write to minimize race window with concurrent callers
       const latestRow = await readLatestRowForCallerMerge(store, hash, resolvedScenarioName, mock as MockData);
@@ -849,7 +856,7 @@ router.post('/', async (req: Request, res: Response) => {
       ...proxyDateFields,
       ...proxyTraceResponseFields(res, networkLogCtx, hopIdentity),
       ...(storedMockForClient ? { storedMock: storedMockForClient } : {}),
-      ...(shouldPersistLiveCapture ? { refreshedStoredMock: true } : {}),
+      ...(persistLiveCapture ? { refreshedStoredMock: true } : {}),
     });
   } catch (error: any) {
     console.error('[ProxyRoute] Error:', error);
