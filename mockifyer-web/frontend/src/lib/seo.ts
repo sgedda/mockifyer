@@ -48,6 +48,12 @@ export const AUTHOR_JOB_TITLE = 'Full-stack Software Engineer'
 export const AUTHOR_PERSON_DESCRIPTION =
   'Full-stack software engineer in Stockholm. Builds and maintains Mockifyer, primarily for React Native and Expo, also for web and Node.'
 
+/** Committed public portrait assets (do not hotlink GitHub avatars). */
+export const AUTHOR_PHOTO_PATH = '/images/sebastian-gedda.jpg'
+export const AUTHOR_PHOTO_WEBP_PATH = '/images/sebastian-gedda.webp'
+/** Display size for the round portrait on /about (96–128px). */
+export const AUTHOR_PHOTO_DISPLAY_SIZE = 112
+
 export const OG_IMAGE_URL = `${SITE_URL}/og-image.png`
 
 /** Google Search Console — HTML tag verification for mockifyer.dev */
@@ -110,6 +116,7 @@ export function buildCreatorPersonJsonLd(): Record<string, unknown> {
       includeHomeLocation: true,
     }),
     description: AUTHOR_PERSON_DESCRIPTION,
+    image: absoluteUrl(AUTHOR_PHOTO_PATH),
   }
 }
 
