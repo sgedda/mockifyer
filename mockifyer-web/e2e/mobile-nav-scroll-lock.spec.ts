@@ -143,4 +143,45 @@ test.describe('Mobile nav scroll lock', () => {
     await expect(page).toHaveURL(/\/faq/);
     await expect(page.getByTestId('mobile-nav-menu')).toHaveCount(0);
   });
+
+  for (const viewport of VIEWPORTS) {
+    test(`${viewport.name}: menu panel scrolls while page scroll stays locked`, async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto('/features');
+      await page.waitForLoadState('networkidle');
+      await page.evaluate(() => window.scrollTo(0, 320));
+      const beforeOpen = await page.evaluate(() => window.scrollY);
+
+      await openMobileMenu(page);
+      const menu = page.getByTestId('mobile-nav-menu');
+
+      const metrics = await menu.evaluate((el) => ({
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        scrollTopBefore: el.scrollTop,
+      }));
+      expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+
+      await menu.evaluate((el) => {
+        el.scrollTop = Math.min(el.scrollHeight - el.clientHeight, 180);
+      });
+      await page.waitForTimeout(50);
+
+      const afterMenuScroll = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="mobile-nav-menu"]');
+        return {
+          menuScrollTop: el instanceof HTMLElement ? el.scrollTop : -1,
+          pageScrollY: window.scrollY,
+        };
+      });
+
+      expect(afterMenuScroll.menuScrollTop).toBeGreaterThan(0);
+      expect(afterMenuScroll.pageScrollY).toBe(0);
+
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+      const afterClose = await page.evaluate(() => window.scrollY);
+      expect(afterClose).toBe(beforeOpen);
+    });
+  }
 });
