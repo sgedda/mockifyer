@@ -26,7 +26,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { ChevronDown, Lock } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Lock } from 'lucide-react'
 import {
   formatScratchTtlHours,
   isScratchScenario,
@@ -630,17 +630,27 @@ export default function Dashboard({
           </div>
         ) : null}
         {viewingScratch ? (
-          <div className="border-b border-amber-500/40 bg-amber-500/10 px-6 py-2.5 text-sm text-amber-950 dark:text-amber-100 flex flex-wrap items-center justify-between gap-2">
-            <p>
-              Unscoped traffic is stored temporarily (~{scratchTtlLabel}) and expires automatically.
-              Select a named scenario (for example <span className="font-mono">default</span>) to keep
-              mocks long-term.
+          <div
+            className="border-b border-amber-500/40 bg-amber-500/10 px-6 py-2.5 text-sm text-amber-950 dark:text-amber-50 flex flex-wrap items-center justify-between gap-2"
+            data-testid="scratch-scenario-banner"
+            role="status"
+          >
+            <p className="flex items-start gap-2 min-w-0">
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
+                aria-hidden
+              />
+              <span>
+                Unscoped traffic is stored temporarily (~{scratchTtlLabel}) and expires automatically.
+                Select a named scenario (for example <span className="font-mono">default</span>) to keep
+                mocks long-term.
+              </span>
             </p>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              className="shrink-0 border-amber-600/50 bg-background/80"
+              className="shrink-0 border-amber-700/70 bg-amber-100 text-amber-950 hover:bg-amber-200 hover:text-amber-950 focus-visible:ring-amber-500 dark:border-amber-200 dark:bg-amber-400 dark:text-amber-950 dark:hover:bg-amber-300 dark:hover:text-amber-950 dark:focus-visible:ring-amber-200"
               disabled={switchingScenario || scenario === 'default'}
               onClick={() => handleHeaderScenarioChange('default')}
             >
