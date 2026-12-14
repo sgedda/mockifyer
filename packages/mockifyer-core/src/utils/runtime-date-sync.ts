@@ -10,6 +10,13 @@ export interface RuntimeDateSyncOptions {
   dashboardBaseUrl: string;
   scenario?: string;
   clientId?: string;
+  /**
+   * True when `scenario` came from an explicit `proxy.scenario` (or launch scenario),
+   * not from a later lane resolution copied off a proxy response.
+   * The date poll forwards this so the dashboard loads that scenario's Date Config
+   * instead of the lane mapping. Lane-specific dates still overlay it.
+   */
+  explicitScenario?: boolean;
 }
 
 /**
@@ -120,10 +127,12 @@ export function applyRuntimeDateManipulationFromProxyPayload(
   }
   const clientId = nonEmptyString(payload.clientId);
   if (clientId) {
-    syncOptions = { ...syncOptions, clientId };
+    syncOptions.clientId = clientId;
   }
-  if (scenario) {
-    syncOptions = { ...syncOptions, scenario };
+  // A pinned proxy.scenario must keep polling that scenario. Copying the resolved
+  // lane name here would retarget the next poll and fight the pin.
+  if (scenario && syncOptions.explicitScenario !== true) {
+    syncOptions.scenario = scenario;
   }
 }
 
@@ -150,6 +159,9 @@ export async function syncRuntimeDateManipulationFromDashboard(
   const scenario = options.scenario?.trim();
   if (scenario) {
     url.searchParams.set('scenario', scenario);
+    if (options.explicitScenario === true) {
+      url.searchParams.set('explicitScenario', '1');
+    }
   }
   const clientId = options.clientId?.trim();
   if (clientId) {
@@ -211,7 +223,14 @@ export function scheduleRuntimeDateSyncFromConfig(
     typeof config.proxy?.scenario === 'string' && config.proxy.scenario.trim()
       ? config.proxy.scenario.trim()
       : undefined;
-  syncOptions = { dashboardBaseUrl: baseUrl, scenario, clientId };
+  syncOptions = {
+    dashboardBaseUrl: baseUrl,
+    scenario,
+    clientId,
+    // proxy.scenario is opt-in (web does not copy the local memory scenario).
+    // Tell the dashboard so a clientId lane does not replace this Date Config.
+    explicitScenario: Boolean(scenario),
+  };
   const runningUnderJest =
     typeof process !== 'undefined' && process.env.JEST_WORKER_ID != null;
   if (!runningUnderJest) {
