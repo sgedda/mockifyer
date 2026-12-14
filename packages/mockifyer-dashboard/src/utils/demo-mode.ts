@@ -2,26 +2,26 @@
  * Hosted-demo hardening for mockifyer-dashboard.
  *
  * When demo mode is on:
- * - Mock catalog / scenario import / global scenario mutations are read-only
- * - Per-lane scenario (and optional lane date) selection stays writable
- * - Proxy may replay but must not record new mocks (including while admin-unlocked)
- * - Optional CORS allow-list + request rate limits apply (see cors / rate-limit utils)
- * - Optional admin unlock via {@link ADMIN_TOKEN_ENV} (dashboard edits only)
+ * - Anyone may edit mocks / scenarios (and related catalog UI APIs)
+ * - Proxy may replay but must not record new mocks
+ * - Proxy config (recording / upstream allow) stays blocked
+ * - Optional CORS allow-list + request rate limits apply
+ * - Manual DEMO_RESET_PATH restores a startup snapshot of mock data
  */
-
-import { normalizeAdminToken, ADMIN_TOKEN_ENV } from './admin-unlock';
 
 export const DEMO_MODE_ENV = 'MOCKIFYER_DASHBOARD_DEMO_MODE';
 export const CLIENT_LANE_TTL_ENV = 'MOCKIFYER_CLIENT_LANE_TTL_SEC';
 export const RATE_LIMIT_RPM_ENV = 'MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM';
 export const CORS_ORIGINS_ENV = 'MOCKIFYER_DASHBOARD_CORS_ORIGINS';
-export { ADMIN_TOKEN_ENV };
 
 /** Default visitor-lane TTL in demo mode (2 hours). */
 export const DEFAULT_DEMO_CLIENT_LANE_TTL_SEC = 60 * 60 * 2;
 
 /** Default API rate limit when demo mode is on and RPM env is unset. */
 export const DEFAULT_DEMO_RATE_LIMIT_RPM = 120;
+
+/** Mount-relative path for manual demo data reset. */
+export const DEMO_RESET_PATH = '/api/demo/reset';
 
 const TRUE_FLAGS = new Set(['1', 'true', 'yes', 'on']);
 
@@ -39,26 +39,23 @@ export function parsePositiveIntEnv(
 }
 
 export interface DashboardDemoOptions {
-  /** When true, block mock/scenario writes; allow lane scenario selection + proxy replay. */
+  /**
+   * Hosted demo: editable mocks/scenarios; proxy recording stays off;
+   * dangerous config mutations blocked. Env: DEMO_MODE_ENV.
+   */
   demoMode: boolean;
   /**
    * TTL applied to `client_scenario:{clientId}` (and refreshed on proxy touch).
-   * `0` / unset outside demo = durable. Demo default: {@link DEFAULT_DEMO_CLIENT_LANE_TTL_SEC}.
+   * `0` / unset outside demo = durable. Demo default: DEFAULT_DEMO_CLIENT_LANE_TTL_SEC.
    */
   clientLaneTtlSec: number;
   /** Max requests per IP per minute for `/api/*` (0 = disabled). */
   rateLimitRpm: number;
   /**
    * Allowed browser Origins (exact match). Empty = reflect `*` (dev default).
-   * Comma-separated via {@link CORS_ORIGINS_ENV}.
+   * Comma-separated via CORS_ORIGINS_ENV.
    */
   corsOrigins: string[];
-  /**
-   * Shared secret for demo-mode admin unlock (cookie session or `Authorization: Bearer`).
-   * Env: {@link ADMIN_TOKEN_ENV}. Unset / empty → no unlock possible (visitor-locked demo).
-   * Never expose this value via API or the frontend bundle.
-   */
-  adminToken: string | null;
 }
 
 export function resolveDashboardDemoOptions(input?: {
@@ -66,7 +63,6 @@ export function resolveDashboardDemoOptions(input?: {
   clientLaneTtlSec?: number;
   rateLimitRpm?: number;
   corsOrigins?: string[] | string;
-  adminToken?: string | null;
 }): DashboardDemoOptions {
   const demoMode =
     typeof input?.demoMode === 'boolean'
@@ -97,12 +93,7 @@ export function resolveDashboardDemoOptions(input?: {
     input?.corsOrigins ?? process.env[CORS_ORIGINS_ENV]
   );
 
-  const adminToken =
-    input?.adminToken !== undefined
-      ? normalizeAdminToken(input.adminToken)
-      : normalizeAdminToken(process.env[ADMIN_TOKEN_ENV]);
-
-  return { demoMode, clientLaneTtlSec, rateLimitRpm, corsOrigins, adminToken };
+  return { demoMode, clientLaneTtlSec, rateLimitRpm, corsOrigins };
 }
 
 export function normalizeCorsOrigins(raw: string[] | string | null | undefined): string[] {
@@ -114,9 +105,18 @@ export function normalizeCorsOrigins(raw: string[] | string | null | undefined):
     .filter((s) => s !== '*');
 }
 
+function pathStartsWith(normalized: string, prefix: string): boolean {
+  return normalized === prefix || normalized.startsWith(`${prefix}/`);
+}
+
 /**
- * Mutating routes still allowed in demo mode (lane scenario / date only).
- * Path is the Express mount-relative path (e.g. `/api/client-lanes/foo/scenario`).
+ * Mutating routes allowed in demo mode.
+ * Path is the Express mount-relative path (e.g. `/api/scenario-config/set`).
+ *
+ * Allowed: mock/scenario catalog edits, lanes, date config, overrides, favorites,
+ * fixture pool, drift accept, proxy/network ingest, and manual demo reset.
+ * Blocked: proxy-config (recording/upstream), network-events config/clear,
+ * domain-path-rules (hybrid recording), memory wipe, atlas admin deletes, etc.
  */
 export function isDemoModeAllowedMutation(method: string, path: string): boolean {
   const m = method.toUpperCase();
@@ -124,27 +124,57 @@ export function isDemoModeAllowedMutation(method: string, path: string): boolean
 
   const normalized = path.replace(/\/+$/, '') || '/';
 
-  // Proxy + network ingest (apps talk here cross-origin)
-  if (m === 'POST' && (normalized === '/api/proxy' || normalized.startsWith('/api/proxy/'))) {
-    return true;
-  }
-  if (
-    m === 'POST' &&
-    (normalized === '/api/network-events' || normalized.startsWith('/api/network-events/'))
-  ) {
+  if (m === 'POST' && normalized === DEMO_RESET_PATH) {
     return true;
   }
 
-  // Per-lane scenario / date selection
-  if (m === 'PUT' && /\/api\/client-lanes\/[^/]+\/scenario$/.test(normalized)) {
+  if (m === 'POST' && pathStartsWith(normalized, '/api/proxy')) {
+    if (pathStartsWith(normalized, '/api/proxy-config')) {
+      return false;
+    }
     return true;
   }
-  if (m === 'PUT' && /\/api\/client-lanes\/[^/]+\/date$/.test(normalized)) {
+
+  if (m === 'POST' && normalized === '/api/network-events') {
+    return true;
+  }
+
+  if (pathStartsWith(normalized, '/api/scenario-config')) {
+    return true;
+  }
+  if (pathStartsWith(normalized, '/api/date-config')) {
+    return true;
+  }
+  if (pathStartsWith(normalized, '/api/mocks')) {
+    if (normalized.includes('domain-path-rules')) {
+      return false;
+    }
+    return true;
+  }
+  if (pathStartsWith(normalized, '/api/client-lanes')) {
+    return true;
+  }
+  if (pathStartsWith(normalized, '/api/favorites')) {
+    return true;
+  }
+  if (pathStartsWith(normalized, '/api/override-groups')) {
+    return true;
+  }
+  if (pathStartsWith(normalized, '/api/override-sets')) {
+    return true;
+  }
+  if (pathStartsWith(normalized, '/api/fixture-pool')) {
+    return true;
+  }
+  if (pathStartsWith(normalized, '/api/drift')) {
     return true;
   }
 
   return false;
 }
 
-export const DEMO_MODE_READONLY_MESSAGE =
-  'Dashboard is in demo mode: mocks and global scenario edits are read-only. Switch scenarios per client lane only.';
+export const DEMO_MODE_BLOCKED_MESSAGE =
+  'Dashboard is in demo mode: this action is blocked. You can edit mocks and scenarios; use Reset demo data to restore the baseline. Proxy recording and upstream/proxy settings stay locked.';
+
+/** @deprecated Use DEMO_MODE_BLOCKED_MESSAGE */
+export const DEMO_MODE_READONLY_MESSAGE = DEMO_MODE_BLOCKED_MESSAGE;

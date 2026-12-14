@@ -28,20 +28,10 @@ export const DASHBOARD_API_CATALOG: DashboardApiGroup[] = [
     endpoints: [
       { method: 'GET', path: '/health', summary: 'Dashboard process health.' },
       {
-        method: 'GET',
-        path: '/admin/status',
-        summary: 'Demo admin unlock status (booleans only; never returns the token).',
-      },
-      {
         method: 'POST',
-        path: '/admin/unlock',
-        summary: 'Unlock demo-mode dashboard edits with the admin token; sets HttpOnly session cookie.',
-        exampleBody: { token: 'your-admin-token' },
-      },
-      {
-        method: 'POST',
-        path: '/admin/lock',
-        summary: 'Clear the demo admin session cookie.',
+        path: '/demo/reset',
+        summary: 'Demo mode only: restore the startup mock-data snapshot (manual; never automatic).',
+        exampleBody: {},
       },
     ],
   },

@@ -949,10 +949,6 @@ export interface DashboardHealth {
   clientLaneTtlSec?: number
   rateLimitRpm?: number
   corsOrigins?: string[]
-  /** Demo mode + admin token configured (never the token). */
-  adminUnlockAvailable?: boolean
-  /** Valid admin session cookie or Bearer on this request. */
-  adminUnlocked?: boolean
   timestamp?: string
 }
 
@@ -962,26 +958,15 @@ export async function getDashboardHealth(): Promise<DashboardHealth> {
   return response.json()
 }
 
-export async function unlockDemoAdmin(token: string): Promise<{ unlocked: boolean; expiresInSec?: number }> {
-  const response = await fetchApi(`${API_BASE}/admin/unlock`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token }),
-  })
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Failed to unlock admin'))
-  }
-  return response.json()
-}
-
-export async function lockDemoAdmin(): Promise<{ unlocked: boolean }> {
-  const response = await fetchApi(`${API_BASE}/admin/lock`, {
+/** Demo mode only: restore the startup mock-data snapshot. */
+export async function resetDemoData(): Promise<{ ok: boolean; scenario?: string; message?: string }> {
+  const response = await fetchApi(`${API_BASE}/demo/reset`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({}),
   })
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, 'Failed to lock admin'))
+    throw new Error(await readErrorMessage(response, 'Failed to reset demo data'))
   }
   return response.json()
 }

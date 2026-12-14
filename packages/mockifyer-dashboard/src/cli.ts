@@ -53,7 +53,7 @@ program
   )
   .option(
     '--demo',
-    'Hosted demo mode: read-only mocks; allow per-lane scenario selection only (env: MOCKIFYER_DASHBOARD_DEMO_MODE)'
+    'Hosted demo mode: editable mocks/scenarios; proxy recording off; Reset restores baseline (env: MOCKIFYER_DASHBOARD_DEMO_MODE)'
   )
   .option(
     '--cors-origins <origins>',

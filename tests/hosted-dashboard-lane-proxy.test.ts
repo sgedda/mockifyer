@@ -184,17 +184,24 @@ function requestJson(
     expect(a2.json.response?.data?.lane).toBe('error');
   });
 
-  it('blocks mock writes while allowing lane scenario in demo mode', async () => {
-    const blocked = await requestJson(server, 'POST', '/api/scenario-config/set', {
+  it('allows scenario switch and lane scenario in demo mode; blocks proxy-config', async () => {
+    const setScenario = await requestJson(server, 'POST', '/api/scenario-config/set', {
       scenario: 'default',
     });
-    expect(blocked.status).toBe(403);
+    expect(setScenario.status).toBe(200);
 
     const allowed = await requestJson(server, 'PUT', '/api/client-lanes/visitor-a/scenario', {
       scenario: 'default',
     });
     expect(allowed.status).toBe(200);
     expect(allowed.json.laneTtlSec).toBe(3600);
+
+    const blocked = await requestJson(server, 'POST', '/api/proxy-config', {
+      recordOnMiss: true,
+      allowUpstream: true,
+      scenario: 'default',
+    });
+    expect(blocked.status).toBe(403);
   });
 
   it('demo mode without allow-list serves mocks but refuses real upstream fetches', async () => {

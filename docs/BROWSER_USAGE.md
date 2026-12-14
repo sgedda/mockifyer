@@ -245,7 +245,7 @@ With `setupMockifyerForWeb({ proxyBaseUrl, clientId, … })`:
 
 1. Setup syncs Date Config from `GET /api/date-config?clientId=…` and starts a light poll.
 2. Each `/api/proxy` response can refresh the runtime date payload (lane date wins over scenario).
-3. Dashboard **Date Config** (`/date-config`) edits the scenario; open `/date-config?clientId=<lane>` (or **Settings → Client lanes**) to set a **per-lane** fixed date. In **demo mode**, global Date Config is read-only; visitors may only change their own lane date.
+3. Dashboard **Date Config** (`/date-config`) edits the scenario; open `/date-config?clientId=<lane>` (or **Settings → Client lanes**) to set a **per-lane** fixed date. In **demo mode**, anyone may edit scenario dates; use **Settings → Reset demo data** to restore the startup baseline.
 
 `fixedDate` freezes the instant; `offset` (scenario Date Config) keeps ticking as `Date.now() + offset`. Optional `timezone` follows the same model as Node.
 

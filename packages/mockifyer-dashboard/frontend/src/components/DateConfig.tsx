@@ -13,7 +13,6 @@ import {
 } from '@/lib/api'
 import { isoToDatetimeLocalValue, datetimeLocalValueToIso } from '@/lib/datetime-local'
 import { clientLaneSettingsPath, DASHBOARD_Q } from '@/lib/dashboard-urls'
-import { useDemoAdmin } from '@/lib/demo-admin'
 import { Calendar, Clock, Globe, RotateCcw } from 'lucide-react'
 
 // Comprehensive list of IANA timezones
@@ -133,9 +132,6 @@ export default function DateConfig() {
   const isEditingRef = useRef(false)
   const timezoneInputRef = useRef<HTMLInputElement>(null)
   const timezoneDropdownRef = useRef<HTMLDivElement>(null)
-  const { demoWritesBlocked } = useDemoAdmin()
-  /** Demo mode blocks global scenario date writes; lane-scoped edits stay allowed. */
-  const globalDateWritesBlocked = demoWritesBlocked && !laneScoped
 
   // Convert offset components to milliseconds
   function calculateOffsetFromComponents(): number {
@@ -289,14 +285,6 @@ export default function DateConfig() {
   }
 
   async function handleSave() {
-    if (globalDateWritesBlocked) {
-      toast({
-        title: 'Demo mode',
-        description: 'Global Date Config is read-only. Open this page with ?clientId=… to set your lane date.',
-        variant: 'destructive',
-      })
-      return
-    }
     if (!laneScoped && scenarioLocks[selectedScenario] === true) {
       toast({
         title: 'Scenario locked',
@@ -395,14 +383,6 @@ export default function DateConfig() {
   }
 
   async function handleClear() {
-    if (globalDateWritesBlocked) {
-      toast({
-        title: 'Demo mode',
-        description: 'Global Date Config is read-only. Open this page with ?clientId=… to clear your lane date.',
-        variant: 'destructive',
-      })
-      return
-    }
     if (!laneScoped && scenarioLocks[selectedScenario] === true) {
       toast({
         title: 'Scenario locked',
@@ -487,7 +467,7 @@ export default function DateConfig() {
   }
 
   const selectedScenarioLocked = !laneScoped && scenarioLocks[selectedScenario] === true
-  const formDisabled = saving || selectedScenarioLocked || globalDateWritesBlocked
+  const formDisabled = saving || selectedScenarioLocked
 
   return (
     <div className="space-y-6">
@@ -525,17 +505,6 @@ export default function DateConfig() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {globalDateWritesBlocked && (
-            <p className="text-sm rounded-md border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-amber-950 dark:text-amber-100">
-              Demo mode: scenario Date Config is read-only. Set a date for your visitor lane via{' '}
-              <code className="rounded bg-muted px-1 py-0.5 text-xs">?clientId=…</code> on this page
-              or{' '}
-              <Link className="underline underline-offset-2" to={clientLaneSettingsPath()}>
-                Settings → Client lanes
-              </Link>
-              .
-            </p>
-          )}
           {selectedScenarioLocked && (
             <p className="text-sm rounded-md border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-amber-950 dark:text-amber-100">
               This scenario is locked. Date changes cannot be saved until you unlock it in Settings.

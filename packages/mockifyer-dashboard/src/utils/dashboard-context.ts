@@ -36,11 +36,6 @@ export interface DashboardContextConfig {
    */
   demoMode?: boolean;
   /**
-   * Shared secret enabling demo-mode admin unlock (session cookie or Bearer).
-   * Env: `MOCKIFYER_DASHBOARD_ADMIN_TOKEN`. Unset → no unlock.
-   */
-  adminToken?: string | null;
-  /**
    * TTL for per-client lane scenario keys (`client_scenario:{id}`). Demo mode defaults to 2h.
    * Env: `MOCKIFYER_CLIENT_LANE_TTL_SEC`.
    */
