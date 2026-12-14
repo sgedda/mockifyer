@@ -103,6 +103,7 @@ npx @sgedda/mockifyer-dashboard \
 | Variable | Meaning |
 |----------|---------|
 | `MOCKIFYER_DASHBOARD_DEMO_MODE=true` | Read-only mocks; lane scenario (and lane date) still writable; proxy does not record. Set `false` to disable (Docker image default is `true`; entrypoint only adds `--demo` when truthy) |
+| `MOCKIFYER_DASHBOARD_ADMIN_TOKEN` | Optional. When set with demo mode on, owner can unlock dashboard edits via `POST /api/admin/unlock` (HttpOnly session cookie) or `Authorization: Bearer`. UI shows an Admin unlock control; health exposes booleans only. Unlock does **not** turn on proxy recording. Unset → no unlock |
 | `MOCKIFYER_DASHBOARD_CORS_ORIGINS` | Comma-separated Origins (exact). Unset → `*` |
 | `MOCKIFYER_CLIENT_LANE_TTL_SEC` | Expiry for `client_scenario:{id}` (demo default 7200) |
 | `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM` | Per-IP `/api` limit (demo default 120) |
@@ -157,7 +158,7 @@ Pass flag-only args as the container command to override the default CLI flags, 
 | Dockerfile path | `RAILWAY_DOCKERFILE_PATH=packages/mockifyer-dashboard/Dockerfile` **or** a service `railway.json` with `"build": { "builder": "DOCKERFILE", "dockerfilePath": "packages/mockifyer-dashboard/Dockerfile" }` |
 | Root directory | Repository root (needed so `file:../mockifyer-core` resolves) |
 | Volume | Add a Railway Volume mounted at `/data` (or set `MOCKIFYER_PATH` to your mount path) for sqlite persistence — the image does not declare `VOLUME` |
-| Env | `MOCKIFYER_DASHBOARD_DEMO_MODE=true` (default in image; set `false` to turn `--demo` off), `MOCKIFYER_DASHBOARD_CORS_ORIGINS=…`, optional `MOCKIFYER_CLIENT_LANE_TTL_SEC`, `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM`, `MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS` (omit to refuse all upstreams in demo; set to allow selected public hosts) |
+| Env | `MOCKIFYER_DASHBOARD_DEMO_MODE=true` (default in image; set `false` to turn `--demo` off), `MOCKIFYER_DASHBOARD_CORS_ORIGINS=…`, optional `MOCKIFYER_DASHBOARD_ADMIN_TOKEN` (owner unlock for dashboard edits; recording stays off), optional `MOCKIFYER_CLIENT_LANE_TTL_SEC`, `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM`, `MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS` (omit to refuse all upstreams in demo; set to allow selected public hosts) |
 | Health | `GET /api/health` |
 
 The root `Dockerfile` remains for the **mockifyer.dev** (`mockifyer-web`) service; leave it unchanged for that deploy path.

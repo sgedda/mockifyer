@@ -5,6 +5,7 @@ import { useToast } from '@/components/ui/use-toast'
 import Dashboard from './components/Dashboard'
 import { getScenarioConfig } from './lib/api'
 import { getDashboardRouterBasename } from './lib/base-path'
+import { DemoAdminProvider } from './lib/demo-admin-context'
 
 function App() {
   const [scenario, setScenario] = useState<string>('default')
@@ -37,14 +38,16 @@ function App() {
 
   return (
     <BrowserRouter basename={getDashboardRouterBasename()}>
-      <div className="min-h-screen bg-background">
-        <Dashboard
-          scenario={scenario}
-          scenarioConfigReady={scenarioConfigReady}
-          onScenarioChange={setScenario}
-        />
-        <Toaster />
-      </div>
+      <DemoAdminProvider>
+        <div className="min-h-screen bg-background">
+          <Dashboard
+            scenario={scenario}
+            scenarioConfigReady={scenarioConfigReady}
+            onScenarioChange={setScenario}
+          />
+          <Toaster />
+        </div>
+      </DemoAdminProvider>
     </BrowserRouter>
   )
 }

@@ -8,7 +8,10 @@ import type { ScenarioExportBundle } from '@/types'
 import { Save, Download, Upload, Trash2, Star, Pencil } from 'lucide-react'
 import ClientLanes from './ClientLanes'
 import { favoriteListLabel, useMockFavorites } from '@/lib/favorites-context'
+import { useDemoAdmin } from '@/lib/demo-admin'
+import { CLIENT_LANES_SECTION_ID } from '@/lib/dashboard-urls'
 import { DEFAULT_SCENARIO, isProtectedScenario, scenarioDisplayName } from '@/lib/scenario-display'
+import { Link } from 'react-router-dom'
 
 interface SettingsProps {
   scenario: string
@@ -65,6 +68,7 @@ export default function Settings({
   const { toast } = useToast()
   const { favorites, unfavorite, loading: favoritesLoading } = useMockFavorites()
   const [removingFavoriteId, setRemovingFavoriteId] = useState<string | null>(null)
+  const { demoWritesBlocked } = useDemoAdmin()
 
   async function handleToggleScenarioLock(nextLocked: boolean) {
     try {
@@ -439,9 +443,23 @@ export default function Settings({
 
   const proxyConfigAvailable =
     proxyRecordOnMiss !== null && proxyAllowUpstream !== null && Boolean(onSaveProxyConfig)
+  const globalEditsDisabled = demoWritesBlocked
 
   return (
     <div className="space-y-6">
+      {demoWritesBlocked ? (
+        <p
+          className="text-sm rounded-md border border-border bg-muted/40 px-3 py-2 text-muted-foreground"
+          data-testid="settings-demo-locked-hint"
+        >
+          Demo mode: global scenario and mock-editing controls are disabled. Switch scenarios per client
+          lane in{' '}
+          <Link className="underline underline-offset-2 text-foreground" to={`#${CLIENT_LANES_SECTION_ID}`}>
+            Client lanes
+          </Link>{' '}
+          below.
+        </p>
+      ) : null}
       {proxyConfigAvailable ? (
         <Card>
           <CardHeader>
@@ -460,7 +478,7 @@ export default function Settings({
               <Button
                 type="button"
                 variant={proxyAllowUpstream ? 'default' : 'outline'}
-                disabled={proxySaving}
+                disabled={proxySaving || globalEditsDisabled}
                 onClick={() => {
                   if (!proxyAllowUpstream) {
                     void onSaveProxyConfig?.({
@@ -475,7 +493,7 @@ export default function Settings({
               <Button
                 type="button"
                 variant={proxyAllowUpstream ? 'outline' : 'destructive'}
-                disabled={proxySaving}
+                disabled={proxySaving || globalEditsDisabled}
                 onClick={() => {
                   if (proxyAllowUpstream) {
                     void onSaveProxyConfig?.({
@@ -530,7 +548,7 @@ export default function Settings({
                       type="checkbox"
                       className="h-4 w-4 rounded border-input"
                       checked={scenarioLocks[scenario] === true}
-                      disabled={lockSaving || loading}
+                      disabled={lockSaving || loading || globalEditsDisabled}
                       onChange={(e) => handleToggleScenarioLock(e.target.checked)}
                     />
                     Lock current scenario (read-only mocks &amp; date config)
@@ -554,7 +572,7 @@ export default function Settings({
                   <Button
                     variant="outline"
                     onClick={() => handleSetScenario('default')}
-                    disabled={scenario === 'default' || saving}
+                    disabled={scenario === 'default' || saving || globalEditsDisabled}
                   >
                     Reset to Default
                   </Button>
@@ -572,7 +590,15 @@ export default function Settings({
                     type="button"
                     variant="destructive"
                     onClick={() => void handleClearScenarioMocks()}
-                    disabled={loading || saving || clearingMocks || deletingScenario || renamingScenario || scenarioLocks[scenario] === true}
+                    disabled={
+                      loading ||
+                      saving ||
+                      clearingMocks ||
+                      deletingScenario ||
+                      renamingScenario ||
+                      scenarioLocks[scenario] === true ||
+                      globalEditsDisabled
+                    }
                   >
                     <Trash2 className="h-4 w-4 mr-2" />
                     {clearingMocks ? 'Clearing…' : 'Clear mocks'}
@@ -593,7 +619,7 @@ export default function Settings({
                       className="flex h-10 min-w-[10rem] rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
                       value={renameTarget}
                       onChange={(e) => setRenameTarget(e.target.value)}
-                      disabled={loading || saving || renamingScenario}
+                      disabled={loading || saving || renamingScenario || globalEditsDisabled}
                     >
                       {availableScenarios.map((s) => (
                         <option key={s} value={s}>
@@ -614,7 +640,7 @@ export default function Settings({
                           void handleRenameScenario()
                         }
                       }}
-                      disabled={loading || saving || renamingScenario}
+                      disabled={loading || saving || renamingScenario || globalEditsDisabled}
                     />
                     <Button
                       type="button"
@@ -626,6 +652,7 @@ export default function Settings({
                         clearingMocks ||
                         deletingScenario ||
                         renamingScenario ||
+                        globalEditsDisabled ||
                         Boolean(scenarioRenameDisabledReason(renameTarget, renameTo))
                       }
                     >
@@ -649,7 +676,7 @@ export default function Settings({
                       className="flex h-10 min-w-[10rem] rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
                       value={deleteTarget}
                       onChange={(e) => setDeleteTarget(e.target.value)}
-                      disabled={loading || saving || deletingScenario || renamingScenario}
+                      disabled={loading || saving || deletingScenario || renamingScenario || globalEditsDisabled}
                     >
                       {availableScenarios.map((s) => (
                         <option key={s} value={s}>
@@ -670,6 +697,7 @@ export default function Settings({
                         clearingMocks ||
                         deletingScenario ||
                         renamingScenario ||
+                        globalEditsDisabled ||
                         Boolean(scenarioDeleteDisabledReason(deleteTarget))
                       }
                     >
@@ -693,7 +721,7 @@ export default function Settings({
                         key={s}
                         variant={s === scenario ? 'default' : 'outline'}
                         onClick={() => handleSetScenario(s)}
-                        disabled={saving}
+                        disabled={saving || globalEditsDisabled}
                       >
                         {s}
                       </Button>
@@ -710,7 +738,7 @@ export default function Settings({
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background"
                     value={deriveFromScenario}
                     onChange={(e) => setDeriveFromScenario(e.target.value)}
-                    disabled={saving || loading}
+                    disabled={saving || loading || globalEditsDisabled}
                   >
                     <option value="">None (empty scenario)</option>
                     {availableScenarios
@@ -728,11 +756,12 @@ export default function Settings({
                     value={newScenario}
                     onChange={(e) => setNewScenario(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && newScenario.trim()) {
+                      if (e.key === 'Enter' && newScenario.trim() && !globalEditsDisabled) {
                         handleSetScenario(newScenario.trim())
                         setNewScenario('')
                       }
                     }}
+                    disabled={globalEditsDisabled}
                   />
                   <Button
                     onClick={() => {
@@ -741,7 +770,7 @@ export default function Settings({
                         setNewScenario('')
                       }
                     }}
-                    disabled={!newScenario.trim() || saving}
+                    disabled={!newScenario.trim() || saving || globalEditsDisabled}
                   >
                     <Save className="h-4 w-4 mr-2" />
                     {saving ? 'Creating...' : 'Create & Switch'}
@@ -803,7 +832,7 @@ export default function Settings({
                 type="button"
                 variant="outline"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={loading || importing}
+                disabled={loading || importing || globalEditsDisabled}
               >
                 <Upload className="h-4 w-4 mr-2" />
                 Choose file…
@@ -820,7 +849,7 @@ export default function Settings({
                 placeholder="e.g. staging-errors"
                 value={importTarget}
                 onChange={(e) => setImportTarget(e.target.value)}
-                disabled={importing}
+                disabled={importing || globalEditsDisabled}
               />
             </div>
             <div className="flex flex-col gap-2 text-sm">
@@ -829,7 +858,7 @@ export default function Settings({
                   type="checkbox"
                   checked={importReplace}
                   onChange={(e) => setImportReplace(e.target.checked)}
-                  disabled={importing}
+                  disabled={importing || globalEditsDisabled}
                 />
                 Replace existing mocks in target (clear mocks first; date/proxy handled separately below)
               </label>
@@ -838,7 +867,7 @@ export default function Settings({
                   type="checkbox"
                   checked={importApplyDate}
                   onChange={(e) => setImportApplyDate(e.target.checked)}
-                  disabled={importing}
+                  disabled={importing || globalEditsDisabled}
                 />
                 Apply date settings from file (if the file includes them)
               </label>
@@ -847,12 +876,16 @@ export default function Settings({
                   type="checkbox"
                   checked={importApplyProxy}
                   onChange={(e) => setImportApplyProxy(e.target.checked)}
-                  disabled={importing}
+                  disabled={importing || globalEditsDisabled}
                 />
                 Apply proxy settings from file (Redis-backed dashboards only)
               </label>
             </div>
-            <Button type="button" onClick={() => void handleImportScenario()} disabled={!parsedBundle || importing}>
+            <Button
+              type="button"
+              onClick={() => void handleImportScenario()}
+              disabled={!parsedBundle || importing || globalEditsDisabled}
+            >
               {importing ? 'Importing…' : 'Import into scenario'}
             </Button>
           </div>
@@ -894,7 +927,7 @@ export default function Settings({
                     variant="ghost"
                     size="icon"
                     className="shrink-0"
-                    disabled={removingFavoriteId === favorite.id}
+                    disabled={removingFavoriteId === favorite.id || globalEditsDisabled}
                     onClick={() => void handleRemoveFavorite(favorite.id)}
                     title="Remove favorite"
                   >

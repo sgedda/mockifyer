@@ -1,5 +1,6 @@
 import express, { Request, Response } from 'express';
 import fs from 'fs';
+import { isAdminAuthorized, normalizeAdminToken } from '../utils/admin-unlock';
 import { getDashboardContext, resolveRedisDiskMirrorOptions } from '../utils/dashboard-context';
 import { createDashboardMockStore } from '../utils/create-dashboard-mock-store';
 import { isCentralizedDashboardProvider } from '../utils/dashboard-provider';
@@ -65,6 +66,9 @@ router.get('/', async (req: Request, res: Response) => {
     demoMode: demo.demoMode,
     proxyAllowedHosts: config.proxyAllowedHosts,
   });
+  const adminToken = normalizeAdminToken(demo.adminToken);
+  const adminUnlockAvailable = demo.demoMode === true && adminToken != null;
+  const adminUnlocked = adminUnlockAvailable && isAdminAuthorized(req, adminToken);
 
   return res.json({
     status: 'ok',
@@ -83,6 +87,10 @@ router.get('/', async (req: Request, res: Response) => {
     rateLimitRpm: demo.rateLimitRpm,
     corsOrigins: demo.corsOrigins,
     proxyAllowedHosts: proxyGuard.allowedHosts,
+    /** True when demo mode is on and an admin token is configured (never the token itself). */
+    adminUnlockAvailable,
+    /** True when this request is authorized as demo admin (cookie or Bearer). */
+    adminUnlocked,
     timestamp: new Date().toISOString(),
   });
 });

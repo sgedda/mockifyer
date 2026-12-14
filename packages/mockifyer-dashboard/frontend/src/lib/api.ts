@@ -949,12 +949,40 @@ export interface DashboardHealth {
   clientLaneTtlSec?: number
   rateLimitRpm?: number
   corsOrigins?: string[]
+  /** Demo mode + admin token configured (never the token). */
+  adminUnlockAvailable?: boolean
+  /** Valid admin session cookie or Bearer on this request. */
+  adminUnlocked?: boolean
   timestamp?: string
 }
 
 export async function getDashboardHealth(): Promise<DashboardHealth> {
   const response = await fetchApi(`${API_BASE}/health`, noStore)
   if (!response.ok) throw new Error('Failed to fetch dashboard health')
+  return response.json()
+}
+
+export async function unlockDemoAdmin(token: string): Promise<{ unlocked: boolean; expiresInSec?: number }> {
+  const response = await fetchApi(`${API_BASE}/admin/unlock`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  })
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, 'Failed to unlock admin'))
+  }
+  return response.json()
+}
+
+export async function lockDemoAdmin(): Promise<{ unlocked: boolean }> {
+  const response = await fetchApi(`${API_BASE}/admin/lock`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  })
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, 'Failed to lock admin'))
+  }
   return response.json()
 }
 

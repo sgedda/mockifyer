@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Routes, Route, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Routes, Route, Navigate, Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useToast } from '@/components/ui/use-toast'
 import MockList from './MockList'
 import MockEditorPage from './MockEditorPage'
@@ -40,7 +40,9 @@ import {
   scenarioQueryForNavigation,
 } from '@/lib/dashboard-urls'
 import { FavoritesProvider } from '@/lib/favorites-context'
+import { useDemoAdmin } from '@/lib/demo-admin'
 import { applyCatalogReplayModeFlags } from '@/lib/mock-correlation-chains'
+import AdminUnlockControl from './AdminUnlockControl'
 
 
 interface DashboardProps {
@@ -433,6 +435,7 @@ export default function Dashboard({
   const scenarioLocked = scenarioLocks[scenario] === true
   const viewingScratch = isScratchScenario(scenario)
   const scratchTtlLabel = formatScratchTtlHours(scratchTtlSec)
+  const { demoWritesBlocked } = useDemoAdmin()
 
   return (
     <FavoritesProvider scenario={scenario}>
@@ -496,6 +499,7 @@ export default function Dashboard({
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <AdminUnlockControl />
             {proxyRecordOnMiss !== null && proxyAllowUpstream !== null && (
               <div className="hidden md:flex items-center gap-2 mr-2">
                 <Button
@@ -503,8 +507,12 @@ export default function Dashboard({
                   variant={proxyRecordOnMiss ? 'default' : 'outline'}
                   size="sm"
                   className="h-9"
-                  disabled={proxySaving}
-                  title="When enabled, proxy writes a mock to Redis on upstream miss."
+                  disabled={proxySaving || demoWritesBlocked}
+                  title={
+                    demoWritesBlocked
+                      ? 'Proxy recording stays off in demo mode'
+                      : 'When enabled, proxy writes a mock to Redis on upstream miss.'
+                  }
                   onClick={() =>
                     saveProxyConfig({
                       recordOnMiss: !proxyRecordOnMiss,
@@ -528,13 +536,15 @@ export default function Dashboard({
                   variant="outline"
                   size="sm"
                   className="h-9 gap-2"
-                  disabled={switchingScenario}
+                  disabled={switchingScenario || demoWritesBlocked}
                   title={
-                    viewingScratch
-                      ? `Temporary unscoped traffic (expires in ~${scratchTtlLabel}). Select a named scenario to keep mocks.`
-                      : scenarioLocked
-                        ? 'Scenario is locked (read-only mocks)'
-                        : 'Change the global scenario (clients without a lane)'
+                    demoWritesBlocked
+                      ? 'Global scenario is read-only in demo mode — switch scenarios per client lane'
+                      : viewingScratch
+                        ? `Temporary unscoped traffic (expires in ~${scratchTtlLabel}). Select a named scenario to keep mocks.`
+                        : scenarioLocked
+                          ? 'Scenario is locked (read-only mocks)'
+                          : 'Change the global scenario (clients without a lane)'
                   }
                 >
                   {scenarioLocked ? (
@@ -602,6 +612,21 @@ export default function Dashboard({
             </DropdownMenu>
           </div>
         </header>
+        {demoWritesBlocked ? (
+          <div
+            className="border-b border-border bg-muted/40 px-6 py-2 text-sm text-muted-foreground"
+            data-testid="demo-mode-locked-hint"
+          >
+            Demo mode: global scenario and mock edits are read-only. Switch scenarios per client lane in{' '}
+            <Link
+              className="underline underline-offset-2 text-foreground"
+              to={{ pathname: '/settings', search: location.search, hash: `#${CLIENT_LANES_SECTION_ID}` }}
+            >
+              Settings → Client lanes
+            </Link>
+            .
+          </div>
+        ) : null}
         {scopedClientId ? (
           <div
             className="border-b border-sky-500/40 bg-sky-500/10 px-6 py-2.5 text-sm text-sky-950 dark:text-sky-100 flex flex-wrap items-center justify-between gap-2"
@@ -641,7 +666,7 @@ export default function Dashboard({
               size="sm"
               variant="outline"
               className="shrink-0 border-amber-600/50 bg-background/80"
-              disabled={switchingScenario || scenario === 'default'}
+              disabled={switchingScenario || scenario === 'default' || demoWritesBlocked}
               onClick={() => handleHeaderScenarioChange('default')}
             >
               Switch to default

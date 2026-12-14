@@ -5,6 +5,7 @@ import { configureAtlas, initializeDateManipulation } from '@sgedda/mockifyer-co
 import { mocksRouter } from './routes/mocks';
 import { statsRouter } from './routes/stats';
 import { healthRouter } from './routes/health';
+import { adminRouter } from './routes/admin';
 import { dateConfigRouter } from './routes/date-config';
 import { scenarioConfigRouter } from './routes/scenario-config';
 import { proxyRouter } from './routes/proxy';
@@ -42,6 +43,7 @@ export {
   CORS_ORIGINS_ENV,
   CLIENT_LANE_TTL_ENV,
   RATE_LIMIT_RPM_ENV,
+  ADMIN_TOKEN_ENV,
 } from './utils/demo-mode';
 export {
   PROXY_ALLOWED_HOSTS_ENV,
@@ -89,6 +91,7 @@ export function createServer(
     rateLimitRpm: demoOptions.rateLimitRpm,
     corsOrigins: demoOptions.corsOrigins,
     proxyAllowedHosts: proxyGuard.allowedHosts,
+    adminToken: demoOptions.adminToken,
   };
   app.locals.mockDataPath = mockDataPath;
   app.locals.dashboardConfig = dashboardConfig;
@@ -137,7 +140,10 @@ export function createServer(
         (demoOptions.clientLaneTtlSec
           ? `; client lane TTL ${demoOptions.clientLaneTtlSec}s`
           : '') +
-        (demoOptions.rateLimitRpm ? `; rate limit ${demoOptions.rateLimitRpm}/min` : '')
+        (demoOptions.rateLimitRpm ? `; rate limit ${demoOptions.rateLimitRpm}/min` : '') +
+        (demoOptions.adminToken
+          ? '; admin unlock available (dashboard edits only; proxy recording stays off)'
+          : '')
     );
   }
   if (demoOptions.corsOrigins.length > 0) {
@@ -159,6 +165,7 @@ export function createServer(
   app.use('/api/mocks', mocksRouter);
   app.use('/api/stats', statsRouter);
   app.use('/api/health', healthRouter);
+  app.use('/api/admin', adminRouter);
   app.use('/api/date-config', dateConfigRouter);
   app.use('/api/scenario-config', scenarioConfigRouter);
   app.use('/api/proxy', proxyRouter);
@@ -175,7 +182,7 @@ export function createServer(
   
   // Log route registration (for debugging)
   console.log(
-    '[Server] Registered API routes: /api/mocks, /api/stats, /api/health, /api/date-config, /api/scenario-config (export/import/clear-mocks/delete/rename), /api/proxy, /api/proxy-config, /api/client-lanes, /api/override-sets, /api/network-events (incl. /trace), /api/fixture-pool, /api/atlas, /api/override-groups, /api/favorites, /api/memory, /api/drift'
+    '[Server] Registered API routes: /api/mocks, /api/stats, /api/health, /api/admin (unlock/lock), /api/date-config, /api/scenario-config (export/import/clear-mocks/delete/rename), /api/proxy, /api/proxy-config, /api/client-lanes, /api/override-sets, /api/network-events (incl. /trace), /api/fixture-pool, /api/atlas, /api/override-groups, /api/favorites, /api/memory, /api/drift'
   );
 
   // Atlas interactive HTML trace (Trace / Waterfall / Journey) — written under mock-data/atlas-html

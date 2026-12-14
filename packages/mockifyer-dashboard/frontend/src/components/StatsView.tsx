@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import { ServiceHopSummaryCard } from '@/components/ServiceChainList'
 import { getStats, getScenarioConfig, setScenario } from '@/lib/api'
+import { useDemoAdmin } from '@/lib/demo-admin'
 import { countServiceChainHops, useMockServiceChains } from '@/lib/use-mock-service-chains'
 import { ColoredHopLabel } from '@/components/ColoredHopLabel'
 import { httpMethodTextClass } from '@/lib/http-method-style'
@@ -167,6 +168,7 @@ export default function StatsView({ scenario, onScenarioChange }: StatsViewProps
   const [availableScenarios, setAvailableScenarios] = useState<string[]>([])
   const [switching, setSwitching] = useState(false)
   const { toast } = useToast()
+  const { demoWritesBlocked } = useDemoAdmin()
   const navigate = useNavigate()
   const { searchParams, patch } = useLocationQuery()
   const selectedDomain = searchParams.get(DASHBOARD_Q.domain)?.trim() || ''
@@ -431,8 +433,13 @@ export default function StatsView({ scenario, onScenarioChange }: StatsViewProps
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={switching}
+                      disabled={switching || demoWritesBlocked}
                       className="h-8 px-2"
+                      title={
+                        demoWritesBlocked
+                          ? 'Global scenario is read-only in demo mode'
+                          : 'Change global scenario'
+                      }
                     >
                       <ChevronDown className="h-3 w-3" />
                     </Button>
@@ -442,7 +449,7 @@ export default function StatsView({ scenario, onScenarioChange }: StatsViewProps
                       <DropdownMenuItem
                         key={s}
                         onClick={() => handleScenarioChange(s)}
-                        disabled={s === scenario || switching}
+                        disabled={s === scenario || switching || demoWritesBlocked}
                         className={s === scenario ? 'bg-primary/10' : ''}
                       >
                         {s}
@@ -454,7 +461,11 @@ export default function StatsView({ scenario, onScenarioChange }: StatsViewProps
               )}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {switching ? 'Switching...' : 'Current scenario'}
+              {switching
+                ? 'Switching...'
+                : demoWritesBlocked
+                  ? 'Demo mode: switch via Client lanes'
+                  : 'Current scenario'}
             </p>
           </CardContent>
         </Card>

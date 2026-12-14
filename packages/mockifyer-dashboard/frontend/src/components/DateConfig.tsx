@@ -8,12 +8,12 @@ import {
   getDateConfig,
   updateDateConfig,
   getScenarioConfig,
-  getDashboardHealth,
   setClientLaneFixedDate,
   type DateConfig,
 } from '@/lib/api'
 import { isoToDatetimeLocalValue, datetimeLocalValueToIso } from '@/lib/datetime-local'
 import { clientLaneSettingsPath, DASHBOARD_Q } from '@/lib/dashboard-urls'
+import { useDemoAdmin } from '@/lib/demo-admin'
 import { Calendar, Clock, Globe, RotateCcw } from 'lucide-react'
 
 // Comprehensive list of IANA timezones
@@ -128,14 +128,14 @@ export default function DateConfig() {
   const [configSource, setConfigSource] = useState<DateConfig['configSource']>()
   const [dateStorage, setDateStorage] = useState<DateConfig['storage']>()
   const [redisKey, setRedisKey] = useState<string | undefined>()
-  const [demoMode, setDemoMode] = useState(false)
   const [mode, setMode] = useState<'fixed' | 'offset' | 'timezone' | 'none'>('none')
   const { toast } = useToast()
   const isEditingRef = useRef(false)
   const timezoneInputRef = useRef<HTMLInputElement>(null)
   const timezoneDropdownRef = useRef<HTMLDivElement>(null)
+  const { demoWritesBlocked } = useDemoAdmin()
   /** Demo mode blocks global scenario date writes; lane-scoped edits stay allowed. */
-  const globalDateWritesBlocked = demoMode && !laneScoped
+  const globalDateWritesBlocked = demoWritesBlocked && !laneScoped
 
   // Convert offset components to milliseconds
   function calculateOffsetFromComponents(): number {
@@ -189,14 +189,10 @@ export default function DateConfig() {
   useEffect(() => {
     void (async () => {
       try {
-        const [sc, health] = await Promise.all([
-          getScenarioConfig(),
-          getDashboardHealth().catch(() => null),
-        ])
+        const sc = await getScenarioConfig()
         setAvailableScenarios(sc.availableScenarios)
         setScenarioLocks(sc.scenarioLocks ?? {})
         setSelectedScenario(sc.currentScenario)
-        setDemoMode(health?.demoMode === true)
       } catch (e) {
         console.error('Failed to load scenarios:', e)
       }

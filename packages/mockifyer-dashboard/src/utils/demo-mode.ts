@@ -4,14 +4,18 @@
  * When demo mode is on:
  * - Mock catalog / scenario import / global scenario mutations are read-only
  * - Per-lane scenario (and optional lane date) selection stays writable
- * - Proxy may replay but must not record new mocks
+ * - Proxy may replay but must not record new mocks (including while admin-unlocked)
  * - Optional CORS allow-list + request rate limits apply (see cors / rate-limit utils)
+ * - Optional admin unlock via {@link ADMIN_TOKEN_ENV} (dashboard edits only)
  */
+
+import { normalizeAdminToken, ADMIN_TOKEN_ENV } from './admin-unlock';
 
 export const DEMO_MODE_ENV = 'MOCKIFYER_DASHBOARD_DEMO_MODE';
 export const CLIENT_LANE_TTL_ENV = 'MOCKIFYER_CLIENT_LANE_TTL_SEC';
 export const RATE_LIMIT_RPM_ENV = 'MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM';
 export const CORS_ORIGINS_ENV = 'MOCKIFYER_DASHBOARD_CORS_ORIGINS';
+export { ADMIN_TOKEN_ENV };
 
 /** Default visitor-lane TTL in demo mode (2 hours). */
 export const DEFAULT_DEMO_CLIENT_LANE_TTL_SEC = 60 * 60 * 2;
@@ -49,6 +53,12 @@ export interface DashboardDemoOptions {
    * Comma-separated via {@link CORS_ORIGINS_ENV}.
    */
   corsOrigins: string[];
+  /**
+   * Shared secret for demo-mode admin unlock (cookie session or `Authorization: Bearer`).
+   * Env: {@link ADMIN_TOKEN_ENV}. Unset / empty → no unlock possible (visitor-locked demo).
+   * Never expose this value via API or the frontend bundle.
+   */
+  adminToken: string | null;
 }
 
 export function resolveDashboardDemoOptions(input?: {
@@ -56,6 +66,7 @@ export function resolveDashboardDemoOptions(input?: {
   clientLaneTtlSec?: number;
   rateLimitRpm?: number;
   corsOrigins?: string[] | string;
+  adminToken?: string | null;
 }): DashboardDemoOptions {
   const demoMode =
     typeof input?.demoMode === 'boolean'
@@ -86,7 +97,12 @@ export function resolveDashboardDemoOptions(input?: {
     input?.corsOrigins ?? process.env[CORS_ORIGINS_ENV]
   );
 
-  return { demoMode, clientLaneTtlSec, rateLimitRpm, corsOrigins };
+  const adminToken =
+    input?.adminToken !== undefined
+      ? normalizeAdminToken(input.adminToken)
+      : normalizeAdminToken(process.env[ADMIN_TOKEN_ENV]);
+
+  return { demoMode, clientLaneTtlSec, rateLimitRpm, corsOrigins, adminToken };
 }
 
 export function normalizeCorsOrigins(raw: string[] | string | null | undefined): string[] {
