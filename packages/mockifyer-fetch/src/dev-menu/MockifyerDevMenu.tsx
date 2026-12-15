@@ -31,7 +31,11 @@ import {
   type LaneDevMenuSnapshot,
 } from './api';
 import { shouldShowDashboardUrlUi } from './dashboard-url-visibility';
-import { formatScenarioBadgeLabel } from './scenario-badge-label';
+import {
+  formatScenarioBadgeLabel,
+  resolveScenarioBadgeColors,
+  resolveSimulatedBadgeDateIso,
+} from './scenario-badge-label';
 import { shiftCalendarDays } from './to-iso-fixed-date';
 import type {
   MockifyerDevMenuExtraItem,
@@ -54,9 +58,6 @@ const COLORS = {
   danger: '#f07178',
   badge: 'rgba(61,220,151,0.92)',
   badgeText: '#0a1210',
-  scenarioBadge: 'rgba(15,20,25,0.88)',
-  scenarioBadgeBorder: 'rgba(61,220,151,0.55)',
-  scenarioBadgeReal: 'rgba(15,20,25,0.72)',
 } as const;
 
 function badgePositionStyle(
@@ -134,6 +135,8 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
       hideDashboardUrl = false,
       showScenarioBadge = false,
       scenarioBadgePosition = 'top-left',
+      scenarioBadgeActiveColors,
+      scenarioBadgeRealDataColors,
       onOpenChange,
       testID = 'mockifyer-dev-menu',
     } = props;
@@ -156,8 +159,22 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
     );
     const [dateInput, setDateInput] = useState('');
 
-    const scenarioBadgeLabel = formatScenarioBadgeLabel(snapshot?.activeScenario);
     const onRealData = !snapshot?.activeScenario;
+    const simulatedBadgeDateIso = resolveSimulatedBadgeDateIso({
+      isRealData: onRealData,
+      laneFixedDate: snapshot?.laneFixedDate,
+      dateManipulation: snapshot?.dateManipulation,
+      currentDate: snapshot?.currentDate,
+    });
+    const scenarioBadgeLabel = formatScenarioBadgeLabel(
+      snapshot?.activeScenario,
+      simulatedBadgeDateIso
+    );
+    const scenarioBadgeColors = resolveScenarioBadgeColors({
+      isRealData: onRealData,
+      activeColors: scenarioBadgeActiveColors,
+      realDataColors: scenarioBadgeRealDataColors,
+    });
 
     useEffect(() => {
       let cancelled = false;
@@ -410,11 +427,20 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
               hitSlop={8}
               style={[
                 styles.scenarioBadge,
-                onRealData ? styles.scenarioBadgeReal : null,
+                {
+                  backgroundColor: scenarioBadgeColors.backgroundColor,
+                  borderColor: scenarioBadgeColors.borderColor,
+                },
               ]}
               testID={`${testID}-scenario-badge`}
             >
-              <Text style={styles.scenarioBadgeLabel} numberOfLines={1}>
+              <Text
+                style={[
+                  styles.scenarioBadgeLabel,
+                  { color: scenarioBadgeColors.textColor },
+                ]}
+                numberOfLines={1}
+              >
                 {scenarioBadgeLabel}
               </Text>
             </Pressable>
@@ -672,25 +698,19 @@ const styles = StyleSheet.create({
     position: 'absolute',
     zIndex: 9998,
     elevation: 11,
-    maxWidth: '72%',
+    maxWidth: '78%',
   },
   scenarioBadge: {
     maxWidth: '100%',
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: COLORS.scenarioBadge,
     borderWidth: 1,
-    borderColor: COLORS.scenarioBadgeBorder,
-  },
-  scenarioBadgeReal: {
-    backgroundColor: COLORS.scenarioBadgeReal,
-    borderColor: COLORS.border,
   },
   scenarioBadgeLabel: {
-    color: COLORS.foam,
-    fontWeight: '600',
+    fontWeight: '700',
     fontSize: 12,
+    letterSpacing: 0.2,
   },
   modalRoot: {
     flex: 1,

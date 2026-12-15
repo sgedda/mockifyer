@@ -293,9 +293,12 @@ import { MockifyerDevMenu } from '@sgedda/mockifyer-fetch/dev-menu';
   // Public demos: hide the footer deep-link URL and “Open lane settings” button.
   // Default is false (today’s behaviour). API calls still use dashboardBaseUrl.
   hideDashboardUrl
-  // Opt-in floating pill: lane scenario name, or “Real data” when unscoped.
-  // Default false. Tap opens the Dev Menu (includes “Use real data (no scenario)”).
+  // Opt-in floating pill: scenario name (amber) or “Real data” (calm green).
+  // When a lane/scenario clock is simulated and differs from wall time, appends
+  // a compact date (e.g. “jetlag-lisbon · 19 Jan 2027 05:40”).
   showScenarioBadge
+  // Optional high-contrast overrides:
+  // scenarioBadgeActiveColors={{ backgroundColor: '#E91E8C', textColor: '#fff' }}
 />
 ```
 
@@ -304,6 +307,8 @@ import { MockifyerDevMenu } from '@sgedda/mockifyer-fetch/dev-menu';
 | `hideDashboardUrl` | `false` | Hide dashboard deep-link footer + “Open lane settings” |
 | `showScenarioBadge` | `false` | Floating scenario / “Real data” pill (safe-area corner; polls while mounted) |
 | `scenarioBadgePosition` | `top-left` | Corner for the scenario pill (`top-left` / `top-right` / `bottom-left` / `bottom-right`) |
+| `scenarioBadgeActiveColors` | amber / dark text | Optional `{ backgroundColor, textColor, borderColor }` when a scenario is active |
+| `scenarioBadgeRealDataColors` | deep green / light text | Optional colors for the “Real data” state |
 
 See [HOSTED_DASHBOARD.md](../../docs/HOSTED_DASHBOARD.md#in-app-dev-menu) for the full prop table.
 

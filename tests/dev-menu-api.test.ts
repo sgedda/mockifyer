@@ -19,9 +19,14 @@ import {
 } from '../packages/mockifyer-fetch/src/dev-menu/api';
 import { shouldShowDashboardUrlUi } from '../packages/mockifyer-fetch/src/dev-menu/dashboard-url-visibility';
 import {
+  DEFAULT_SCENARIO_BADGE_ACTIVE_COLORS,
+  DEFAULT_SCENARIO_BADGE_REAL_DATA_COLORS,
   REAL_DATA_BADGE_LABEL,
+  formatCompactSimulatedDate,
   formatScenarioBadgeLabel,
   resolveEffectiveClientScenario,
+  resolveScenarioBadgeColors,
+  resolveSimulatedBadgeDateIso,
 } from '../packages/mockifyer-fetch/src/dev-menu/scenario-badge-label';
 import {
   clientLaneSettingsUrl,
@@ -73,6 +78,84 @@ describe('dev-menu scenario badge label', () => {
     expect(formatScenarioBadgeLabel(null)).toBe(REAL_DATA_BADGE_LABEL);
     expect(formatScenarioBadgeLabel('  jetlag  ')).toBe('jetlag');
   });
+
+  it('appends a compact simulated date when the clock differs from wall time', () => {
+    const iso = '2027-01-19T05:40:00.000Z';
+    const compact = formatCompactSimulatedDate(iso, 'en-GB');
+    expect(compact).toMatch(/19/);
+    expect(compact).toMatch(/Jan/i);
+    expect(compact).toMatch(/2027/);
+    expect(formatScenarioBadgeLabel('jetlag-lisbon', iso, 'en-GB')).toContain(
+      'jetlag-lisbon ·'
+    );
+    expect(formatScenarioBadgeLabel('jetlag-lisbon', iso, 'en-GB')).toContain('2027');
+  });
+
+  it('resolves simulated badge date from lane fixed date, else date-config manipulation', () => {
+    const nowMs = Date.parse('2026-06-15T12:00:00.000Z');
+    expect(
+      resolveSimulatedBadgeDateIso({
+        laneFixedDate: '2027-01-19T05:40:00.000Z',
+        dateManipulation: null,
+        currentDate: '2027-01-19T05:40:00.000Z',
+        nowMs,
+      })
+    ).toBe('2027-01-19T05:40:00.000Z');
+
+    expect(
+      resolveSimulatedBadgeDateIso({
+        laneFixedDate: null,
+        dateManipulation: { fixedDate: '2027-01-19T05:40:00.000Z' },
+        currentDate: '2027-01-19T05:40:00.000Z',
+        nowMs,
+      })
+    ).toBe('2027-01-19T05:40:00.000Z');
+
+    expect(
+      resolveSimulatedBadgeDateIso({
+        isRealData: true,
+        laneFixedDate: '2027-01-19T05:40:00.000Z',
+        currentDate: '2027-01-19T05:40:00.000Z',
+        nowMs,
+      })
+    ).toBeNull();
+
+    expect(
+      resolveSimulatedBadgeDateIso({
+        laneFixedDate: null,
+        dateManipulation: null,
+        currentDate: '2027-01-19T05:40:00.000Z',
+        nowMs,
+      })
+    ).toBeNull();
+
+    expect(
+      resolveSimulatedBadgeDateIso({
+        laneFixedDate: '2026-06-15T12:00:30.000Z',
+        currentDate: '2026-06-15T12:00:30.000Z',
+        nowMs,
+      })
+    ).toBeNull();
+  });
+
+  it('uses standout amber for active scenarios and calm green for Real data', () => {
+    expect(resolveScenarioBadgeColors({ isRealData: false })).toEqual(
+      DEFAULT_SCENARIO_BADGE_ACTIVE_COLORS
+    );
+    expect(resolveScenarioBadgeColors({ isRealData: true })).toEqual(
+      DEFAULT_SCENARIO_BADGE_REAL_DATA_COLORS
+    );
+    expect(
+      resolveScenarioBadgeColors({
+        isRealData: false,
+        activeColors: { backgroundColor: '#E91E8C', textColor: '#FFFFFF' },
+      })
+    ).toEqual({
+      backgroundColor: '#E91E8C',
+      textColor: '#FFFFFF',
+      borderColor: DEFAULT_SCENARIO_BADGE_ACTIVE_COLORS.borderColor,
+    });
+  });
 });
 
 describe('dev-menu dashboard URL visibility', () => {
@@ -107,6 +190,9 @@ describe('dev-menu dashboard URL visibility', () => {
     );
     expect(source).toContain('showScenarioBadge');
     expect(source).toContain('formatScenarioBadgeLabel');
+    expect(source).toContain('resolveSimulatedBadgeDateIso');
+    expect(source).toContain('resolveScenarioBadgeColors');
+    expect(source).toContain('scenarioBadgeActiveColors');
     expect(source).toContain('`${testID}-scenario-badge`');
     expect(source).toContain('`${testID}-use-real-data`');
     expect(source).toContain('Use real data (no scenario)');
@@ -234,6 +320,7 @@ describe('dev-menu dashboard API client', () => {
           currentDate: '2026-06-01T12:00:00.000Z',
           scenario: 'jetlag',
           dateManipulation: { fixedDate: '2026-06-01T12:00:00.000Z' },
+          configSource: 'lane',
         });
       }
       return jsonResponse(404, { error: 'missing' });
@@ -254,6 +341,8 @@ describe('dev-menu dashboard API client', () => {
       laneScenario: 'jetlag',
       globalScenario: 'default',
       laneFixedDate: '2026-06-01T12:00:00.000Z',
+      dateManipulation: { fixedDate: '2026-06-01T12:00:00.000Z' },
+      dateConfigSource: 'lane',
       currentDate: '2026-06-01T12:00:00.000Z',
       note: null,
     });

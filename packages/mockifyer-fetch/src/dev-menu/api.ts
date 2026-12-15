@@ -47,6 +47,13 @@ export interface LaneDevMenuSnapshot {
   globalScenario: string | null;
   /** Lane fixed date ISO, or null when following scenario / real time. */
   laneFixedDate: string | null;
+  /**
+   * Effective date manipulation from `GET /api/date-config` (lane wins over scenario).
+   * Empty / null means wall-clock time.
+   */
+  dateManipulation: Record<string, unknown> | null;
+  /** `configSource` from date-config (`lane` | `redis` | `scenario` | `none` | …). */
+  dateConfigSource: string | null;
   /** Effective clock from `GET /api/date-config?clientId=` (or local fallback). */
   currentDate: string;
   note: string | null;
@@ -178,6 +185,8 @@ export async function loadLaneDevMenuSnapshot(
   let clientLanesEnabled = false;
   let laneGlobalFallback = false;
   let laneFixedDate: string | null = null;
+  let dateManipulation: Record<string, unknown> | null = null;
+  let dateConfigSource: string | null = null;
   let note: string | null = null;
   let currentDate = getCurrentDate().toISOString();
 
@@ -245,12 +254,22 @@ export async function loadLaneDevMenuSnapshot(
     if (dateResponse.ok) {
       const dateData = (await dateResponse.json()) as {
         currentDate?: string;
-        dateManipulation?: { fixedDate?: string | null };
+        dateManipulation?: Record<string, unknown> | null;
+        configSource?: string;
         scenario?: string;
       };
       if (typeof dateData.currentDate === 'string' && dateData.currentDate.trim()) {
         currentDate = dateData.currentDate.trim();
       }
+      if (dateData.dateManipulation && typeof dateData.dateManipulation === 'object') {
+        dateManipulation = dateData.dateManipulation;
+      } else {
+        dateManipulation = null;
+      }
+      dateConfigSource =
+        typeof dateData.configSource === 'string' && dateData.configSource.trim()
+          ? dateData.configSource.trim()
+          : null;
       // When lanes are unavailable, date-config may still report the process scenario.
       if (
         !clientLanesEnabled &&
@@ -278,6 +297,8 @@ export async function loadLaneDevMenuSnapshot(
     laneScenario,
     globalScenario,
     laneFixedDate,
+    dateManipulation,
+    dateConfigSource,
     currentDate,
     note,
   };

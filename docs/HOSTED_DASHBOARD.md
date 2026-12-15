@@ -318,7 +318,8 @@ function AppRoot({ dashboardBaseUrl, clientId, instance }) {
 | `clientId` / `getClientId` / `setClientId` | Lane id (falls back to `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID`) |
 | `badgeVisible` / `badgeGesture` / `badgePosition` | Floating `M` badge (default: long-press, bottom-right) |
 | `hideDashboardUrl` | When `true`, hide the dashboard deep-link footer and “Open lane settings” button (default `false`; API calls still use `dashboardBaseUrl`) |
-| `showScenarioBadge` / `scenarioBadgePosition` | Opt-in floating pill with the effective scenario (or “Real data”); default off / `top-left`. Tap opens the menu. |
+| `showScenarioBadge` / `scenarioBadgePosition` | Opt-in floating pill with the effective scenario (or “Real data”); default off / `top-left`. Tap opens the menu. Appends a compact simulated date when lane/scenario date-config differs from wall time. |
+| `scenarioBadgeActiveColors` / `scenarioBadgeRealDataColors` | Optional `{ backgroundColor, textColor, borderColor }` overrides (defaults: standout amber vs calm green) |
 | `ref.open()` / `close()` / `refresh()` | Programmatic control |
 | `extraItems` | App-specific buttons (`onPress`) or toggles (`value` + `onValueChange`) |
 | `registerMockifyerDevMenuItem(open)` | Optional shake / RN Dev Menu entry (no extra native deps) |
