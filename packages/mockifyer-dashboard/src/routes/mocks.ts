@@ -53,6 +53,8 @@ import {
   tryMirrorDomainPathRulesToDisk,
   writeDomainPathRulesFile,
 } from '../utils/domain-path-rules-store';
+import { demoModeDomainPathRuleMutationError } from '../utils/demo-upstream-harden';
+import { resolveDashboardDemoOptions } from '../utils/demo-mode';
 import { favoriteIdForMock } from '../utils/favorites-store';
 import { parseMockJsonForCatalog } from '../utils/mock-json-catalog';
 import {
@@ -962,11 +964,25 @@ router.post('/domain-path-rules', async (req: Request, res: Response) => {
               typeof rule.allowUpstream === 'boolean' ? rule.allowUpstream : undefined,
           });
 
+    const normalizedPath = domainPath.trim().replace(/^\/+|\/+$/g, '');
+    const demoMode = resolveDashboardDemoOptions(config).demoMode;
+
     let rules: DomainPathRulesMap;
 
     if (!isCentralizedDashboardProvider(config.provider)) {
       rules = readDomainPathRulesFile(dataPath, scenarioName);
-      const normalizedPath = domainPath.trim().replace(/^\/+|\/+$/g, '');
+      if (demoMode) {
+        const hardenError = demoModeDomainPathRuleMutationError(
+          rules[normalizedPath],
+          normalizedRule
+        );
+        if (hardenError) {
+          return res.status(403).json({
+            error: 'Forbidden in demo mode',
+            details: hardenError,
+          });
+        }
+      }
       if (normalizedRule === null) {
         delete rules[normalizedPath];
       } else {
@@ -981,6 +997,19 @@ router.post('/domain-path-rules', async (req: Request, res: Response) => {
 
     const store = createDashboardMockStore(config, dataPath);
     try {
+      if (demoMode) {
+        const existingRules = await store.getDomainPathRules(scenarioName);
+        const hardenError = demoModeDomainPathRuleMutationError(
+          existingRules[normalizedPath],
+          normalizedRule
+        );
+        if (hardenError) {
+          return res.status(403).json({
+            error: 'Forbidden in demo mode',
+            details: hardenError,
+          });
+        }
+      }
       rules = await store.setDomainPathRule(scenarioName, domainPath.trim(), normalizedRule);
       // Redis/SQLite is the source of truth. Disk is optional (Hybrid / --redis-mirror-disk)
       // and must not fail Record response when MOCKIFYER_PATH is not a writable folder.

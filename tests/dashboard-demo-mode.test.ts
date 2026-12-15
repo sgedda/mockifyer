@@ -44,7 +44,7 @@ function request(
 }
 
 describe('dashboard demo mode helpers', () => {
-  it('allows mock/scenario edits and lane routes; blocks proxy-config and domain-path-rules', () => {
+  it('allows mock/scenario edits and lane routes; blocks proxy-config (domain-path-rules hardened separately)', () => {
     expect(isDemoModeAllowedMutation('PUT', '/api/client-lanes/visitor-1/scenario')).toBe(true);
     expect(isDemoModeAllowedMutation('PUT', '/api/client-lanes/visitor-1/date')).toBe(true);
     expect(isDemoModeAllowedMutation('POST', '/api/proxy')).toBe(true);
@@ -53,8 +53,8 @@ describe('dashboard demo mode helpers', () => {
     expect(isDemoModeAllowedMutation('PUT', '/api/mocks/foo.json')).toBe(true);
     expect(isDemoModeAllowedMutation('POST', '/api/date-config')).toBe(true);
     expect(isDemoModeAllowedMutation('POST', '/api/demo/reset')).toBe(true);
+    expect(isDemoModeAllowedMutation('POST', '/api/mocks/domain-path-rules')).toBe(true);
     expect(isDemoModeAllowedMutation('POST', '/api/proxy-config')).toBe(false);
-    expect(isDemoModeAllowedMutation('POST', '/api/mocks/domain-path-rules')).toBe(false);
     expect(isDemoModeAllowedMutation('DELETE', '/api/network-events')).toBe(false);
     expect(isDemoModeAllowedMutation('DELETE', '/api/memory')).toBe(false);
   });

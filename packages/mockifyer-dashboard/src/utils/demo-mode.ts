@@ -114,9 +114,14 @@ function pathStartsWith(normalized: string, prefix: string): boolean {
  * Path is the Express mount-relative path (e.g. `/api/scenario-config/set`).
  *
  * Allowed: mock/scenario catalog edits, lanes, date config, overrides, favorites,
- * fixture pool, drift accept, proxy/network ingest, and manual demo reset.
- * Blocked: proxy-config (recording/upstream), network-events config/clear,
- * domain-path-rules (hybrid recording), memory wipe, atlas admin deletes, etc.
+ * fixture pool, drift accept, proxy/network ingest, domain-path-rules (harden
+ * only — see demo-upstream-harden.ts), and manual demo reset.
+ * Blocked: proxy-config (recording / scenario allowUpstream), network-events
+ * config/clear, memory wipe, atlas admin deletes, etc.
+ *
+ * Domain-path / import upstream policy: demo mode may only add or tighten
+ * allowUpstream:false blocks; removals and false→true flips are refused while
+ * the rest of the request still applies (see demo-upstream-harden.ts).
  */
 export function isDemoModeAllowedMutation(method: string, path: string): boolean {
   const m = method.toUpperCase();
@@ -146,9 +151,6 @@ export function isDemoModeAllowedMutation(method: string, path: string): boolean
     return true;
   }
   if (pathStartsWith(normalized, '/api/mocks')) {
-    if (normalized.includes('domain-path-rules')) {
-      return false;
-    }
     return true;
   }
   if (pathStartsWith(normalized, '/api/client-lanes')) {
