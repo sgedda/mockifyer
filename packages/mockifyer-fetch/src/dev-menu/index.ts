@@ -22,6 +22,11 @@ export {
 export type { DevMenuApiOptions, LaneDevMenuSnapshot } from './api';
 export { clientLaneSettingsUrl, dateConfigUrl, CLIENT_LANES_SECTION_ID } from './urls';
 export { shouldShowDashboardUrlUi } from './dashboard-url-visibility';
+export {
+  REAL_DATA_BADGE_LABEL,
+  formatScenarioBadgeLabel,
+  resolveEffectiveClientScenario,
+} from './scenario-badge-label';
 export { toIsoFixedDate, shiftCalendarDays } from './to-iso-fixed-date';
 export type {
   MockifyerDevMenuBadgeGesture,

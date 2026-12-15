@@ -293,8 +293,17 @@ import { MockifyerDevMenu } from '@sgedda/mockifyer-fetch/dev-menu';
   // Public demos: hide the footer deep-link URL and “Open lane settings” button.
   // Default is false (today’s behaviour). API calls still use dashboardBaseUrl.
   hideDashboardUrl
+  // Opt-in floating pill: lane scenario name, or “Real data” when unscoped.
+  // Default false. Tap opens the Dev Menu (includes “Use real data (no scenario)”).
+  showScenarioBadge
 />
 ```
+
+| Prop | Default | Purpose |
+|------|---------|---------|
+| `hideDashboardUrl` | `false` | Hide dashboard deep-link footer + “Open lane settings” |
+| `showScenarioBadge` | `false` | Floating scenario / “Real data” pill (safe-area corner; polls while mounted) |
+| `scenarioBadgePosition` | `top-left` | Corner for the scenario pill (`top-left` / `top-right` / `bottom-left` / `bottom-right`) |
 
 See [HOSTED_DASHBOARD.md](../../docs/HOSTED_DASHBOARD.md#in-app-dev-menu) for the full prop table.
 

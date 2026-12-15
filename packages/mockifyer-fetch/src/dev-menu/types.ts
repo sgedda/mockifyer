@@ -71,6 +71,18 @@ export interface MockifyerDevMenuProps {
    * calls; only rendered / linked URL UI is suppressed.
    */
   hideDashboardUrl?: boolean;
+  /**
+   * Opt-in floating pill showing the effective scenario for this client
+   * (lane assignment when set, else global when fallback applies, else
+   * “Real data”). Default `false` — existing apps are unchanged. Tap opens
+   * the Dev Menu. Polls the dashboard while mounted so the label stays fresh.
+   */
+  showScenarioBadge?: boolean;
+  /**
+   * Corner for the scenario badge (default `top-left`, safe-area inset).
+   * Prefer a different corner from {@link badgePosition} so the two do not overlap.
+   */
+  scenarioBadgePosition?: MockifyerDevMenuBadgePosition;
   onOpenChange?: (open: boolean) => void;
   /** Optional test id prefix (badge uses `${testID}-badge`, panel `${testID}-panel`). */
   testID?: string;

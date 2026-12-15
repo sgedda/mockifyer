@@ -10,6 +10,7 @@ import {
   Linking,
   Modal,
   Pressable,
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -30,6 +31,7 @@ import {
   type LaneDevMenuSnapshot,
 } from './api';
 import { shouldShowDashboardUrlUi } from './dashboard-url-visibility';
+import { formatScenarioBadgeLabel } from './scenario-badge-label';
 import { shiftCalendarDays } from './to-iso-fixed-date';
 import type {
   MockifyerDevMenuExtraItem,
@@ -37,6 +39,9 @@ import type {
   MockifyerDevMenuProps,
 } from './types';
 import { clientLaneSettingsUrl } from './urls';
+
+/** Poll interval while the opt-in scenario badge is mounted (ms). */
+const SCENARIO_BADGE_POLL_MS = 2500;
 
 const COLORS = {
   ink: '#0f1419',
@@ -49,6 +54,9 @@ const COLORS = {
   danger: '#f07178',
   badge: 'rgba(61,220,151,0.92)',
   badgeText: '#0a1210',
+  scenarioBadge: 'rgba(15,20,25,0.88)',
+  scenarioBadgeBorder: 'rgba(61,220,151,0.55)',
+  scenarioBadgeReal: 'rgba(15,20,25,0.72)',
 } as const;
 
 function badgePositionStyle(
@@ -124,6 +132,8 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
       initiallyOpen = false,
       extraItems,
       hideDashboardUrl = false,
+      showScenarioBadge = false,
+      scenarioBadgePosition = 'top-left',
       onOpenChange,
       testID = 'mockifyer-dev-menu',
     } = props;
@@ -145,6 +155,9 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
         resolveDevMenuClientId({ clientId: clientIdProp, getClientId }) ?? ''
     );
     const [dateInput, setDateInput] = useState('');
+
+    const scenarioBadgeLabel = formatScenarioBadgeLabel(snapshot?.activeScenario);
+    const onRealData = !snapshot?.activeScenario;
 
     useEffect(() => {
       let cancelled = false;
@@ -222,6 +235,21 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
       }
     }, [open, refresh]);
 
+    // Keep the opt-in scenario badge current while the panel is closed
+    // (when open, the panel refresh effect already loads state).
+    useEffect(() => {
+      if (!showScenarioBadge || open) {
+        return;
+      }
+      void refresh();
+      const timer = setInterval(() => {
+        void refresh();
+      }, SCENARIO_BADGE_POLL_MS);
+      return () => {
+        clearInterval(timer);
+      };
+    }, [showScenarioBadge, open, refresh]);
+
     useImperativeHandle(
       ref,
       () => ({
@@ -246,7 +274,7 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
     }, [laneClientId, refresh, setClientId]);
 
     const onSelectScenario = useCallback(
-      async (scenario: string) => {
+      async (scenario: string | null) => {
         if (!dashboardBaseUrl) {
           return;
         }
@@ -259,7 +287,11 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
             clientId: laneClientId.trim(),
             scenario,
           });
-          setMessage(`Lane scenario → “${scenario}”.`);
+          setMessage(
+            scenario
+              ? `Lane scenario → “${scenario}”.`
+              : 'Lane scenario cleared — using real data (no scenario).'
+          );
           await refresh();
         } catch (err) {
           const text =
@@ -275,6 +307,10 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
       },
       [dashboardBaseUrl, laneClientId, refresh]
     );
+
+    const onUseRealData = useCallback(async () => {
+      await onSelectScenario(null);
+    }, [onSelectScenario]);
 
     const onApplyDate = useCallback(
       async (raw: string) => {
@@ -359,6 +395,32 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
           </View>
         ) : null}
 
+        {showScenarioBadge ? (
+          <SafeAreaView
+            pointerEvents="box-none"
+            style={[
+              styles.scenarioBadgeSafe,
+              badgePositionStyle(scenarioBadgePosition),
+            ]}
+          >
+            <Pressable
+              onPress={openFromBadge}
+              accessibilityRole="button"
+              accessibilityLabel={`Mockifyer scenario: ${scenarioBadgeLabel}. Open Dev Menu.`}
+              hitSlop={8}
+              style={[
+                styles.scenarioBadge,
+                onRealData ? styles.scenarioBadgeReal : null,
+              ]}
+              testID={`${testID}-scenario-badge`}
+            >
+              <Text style={styles.scenarioBadgeLabel} numberOfLines={1}>
+                {scenarioBadgeLabel}
+              </Text>
+            </Pressable>
+          </SafeAreaView>
+        ) : null}
+
         <Modal
           visible={open}
           animationType="slide"
@@ -419,8 +481,8 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
                 ) : null}
 
                 <Text style={styles.section}>Scenarios</Text>
-                <Text style={styles.hint}>
-                  Active: {snapshot?.activeScenario ?? '—'}
+                <Text style={styles.hint} testID={`${testID}-active-scenario`}>
+                  Active: {scenarioBadgeLabel}
                   {snapshot?.globalScenario &&
                   snapshot.globalScenario !== snapshot.activeScenario
                     ? ` · global ${snapshot.globalScenario}`
@@ -443,6 +505,25 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
                     );
                   })}
                 </View>
+                <Pressable
+                  style={[
+                    styles.buttonGhost,
+                    (busy || !snapshot?.clientLanesEnabled || onRealData) &&
+                      styles.disabled,
+                  ]}
+                  disabled={busy || !snapshot?.clientLanesEnabled || onRealData}
+                  onPress={() => void onUseRealData()}
+                  testID={`${testID}-use-real-data`}
+                >
+                  <Text style={styles.buttonGhostLabel}>
+                    Use real data (no scenario)
+                  </Text>
+                </Pressable>
+                <Text style={styles.hint}>
+                  Clears this client’s lane assignment so traffic is unscoped
+                  (live API under strict lanes). Does not change the global
+                  scenario.
+                </Text>
 
                 <Text style={styles.section}>Lane date</Text>
                 <Text style={styles.hint}>
@@ -586,6 +667,30 @@ const styles = StyleSheet.create({
     color: COLORS.badgeText,
     fontWeight: '700',
     fontSize: 16,
+  },
+  scenarioBadgeSafe: {
+    position: 'absolute',
+    zIndex: 9998,
+    elevation: 11,
+    maxWidth: '72%',
+  },
+  scenarioBadge: {
+    maxWidth: '100%',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: COLORS.scenarioBadge,
+    borderWidth: 1,
+    borderColor: COLORS.scenarioBadgeBorder,
+  },
+  scenarioBadgeReal: {
+    backgroundColor: COLORS.scenarioBadgeReal,
+    borderColor: COLORS.border,
+  },
+  scenarioBadgeLabel: {
+    color: COLORS.foam,
+    fontWeight: '600',
+    fontSize: 12,
   },
   modalRoot: {
     flex: 1,

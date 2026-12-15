@@ -19,6 +19,11 @@ import {
 } from '../packages/mockifyer-fetch/src/dev-menu/api';
 import { shouldShowDashboardUrlUi } from '../packages/mockifyer-fetch/src/dev-menu/dashboard-url-visibility';
 import {
+  REAL_DATA_BADGE_LABEL,
+  formatScenarioBadgeLabel,
+  resolveEffectiveClientScenario,
+} from '../packages/mockifyer-fetch/src/dev-menu/scenario-badge-label';
+import {
   clientLaneSettingsUrl,
   dateConfigUrl,
 } from '../packages/mockifyer-fetch/src/dev-menu/urls';
@@ -28,6 +33,47 @@ import {
 } from '../packages/mockifyer-fetch/src/dev-menu/to-iso-fixed-date';
 
 const DASHBOARD = 'http://dashboard.test';
+
+describe('dev-menu scenario badge label', () => {
+  it('prefers the lane scenario, then global when fallback applies', () => {
+    expect(
+      resolveEffectiveClientScenario({
+        laneScenario: 'heatwave',
+        globalScenario: 'default',
+        clientLanesEnabled: true,
+        laneGlobalFallback: false,
+      })
+    ).toBe('heatwave');
+    expect(
+      resolveEffectiveClientScenario({
+        laneScenario: null,
+        globalScenario: 'default',
+        clientLanesEnabled: true,
+        laneGlobalFallback: true,
+      })
+    ).toBe('default');
+    expect(
+      resolveEffectiveClientScenario({
+        laneScenario: null,
+        globalScenario: 'default',
+        clientLanesEnabled: false,
+      })
+    ).toBe('default');
+  });
+
+  it('returns null (real data) for an unassigned lane under strict lanes', () => {
+    expect(
+      resolveEffectiveClientScenario({
+        laneScenario: null,
+        globalScenario: 'default',
+        clientLanesEnabled: true,
+        laneGlobalFallback: false,
+      })
+    ).toBeNull();
+    expect(formatScenarioBadgeLabel(null)).toBe(REAL_DATA_BADGE_LABEL);
+    expect(formatScenarioBadgeLabel('  jetlag  ')).toBe('jetlag');
+  });
+});
 
 describe('dev-menu dashboard URL visibility', () => {
   it('defaults to showing dashboard URL UI (backwards compatible)', () => {
@@ -52,6 +98,20 @@ describe('dev-menu dashboard URL visibility', () => {
     // testID suffixes when the URL UI is shown
     expect(source).toContain('`${testID}-dashboard-url`');
     expect(source).toContain('`${testID}-open-dashboard`');
+  });
+
+  it('wires showScenarioBadge and Use real data into the panel', () => {
+    const source = fs.readFileSync(
+      path.join(__dirname, '../packages/mockifyer-fetch/src/dev-menu/MockifyerDevMenu.tsx'),
+      'utf8'
+    );
+    expect(source).toContain('showScenarioBadge');
+    expect(source).toContain('formatScenarioBadgeLabel');
+    expect(source).toContain('`${testID}-scenario-badge`');
+    expect(source).toContain('`${testID}-use-real-data`');
+    expect(source).toContain('Use real data (no scenario)');
+    expect(source).toContain('onUseRealData');
+    expect(source).toContain('setLaneScenario');
   });
 });
 
@@ -188,13 +248,68 @@ describe('dev-menu dashboard API client', () => {
     expect(snapshot).toEqual({
       clientId: 'apk-demo',
       clientLanesEnabled: true,
+      laneGlobalFallback: false,
       scenarios: ['default', 'error', 'jetlag'],
       activeScenario: 'jetlag',
+      laneScenario: 'jetlag',
       globalScenario: 'default',
       laneFixedDate: '2026-06-01T12:00:00.000Z',
       currentDate: '2026-06-01T12:00:00.000Z',
       note: null,
     });
+  });
+
+  it('treats an unassigned lane as real data under strict lanes (not global)', async () => {
+    fetchImpl.mockImplementation(async (url: string) => {
+      const href = String(url);
+      if (href.includes('/api/scenario-config')) {
+        return jsonResponse(200, {
+          currentScenario: 'default',
+          scenarios: ['default', 'error'],
+        });
+      }
+      if (href.includes('/api/client-lanes') && !href.includes('/scenario')) {
+        return jsonResponse(200, {
+          enabled: true,
+          laneGlobalFallback: false,
+          globalScenario: 'default',
+          lanes: [],
+        });
+      }
+      if (href.includes('/api/date-config')) {
+        return jsonResponse(200, {
+          currentDate: '2026-01-01T00:00:00.000Z',
+          scenario: 'default',
+        });
+      }
+      return jsonResponse(404, { error: 'missing' });
+    });
+
+    const snapshot = await loadLaneDevMenuSnapshot({
+      dashboardBaseUrl: DASHBOARD,
+      clientId: 'apk-demo',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect(snapshot.activeScenario).toBeNull();
+    expect(snapshot.laneScenario).toBeNull();
+    expect(snapshot.globalScenario).toBe('default');
+    expect(formatScenarioBadgeLabel(snapshot.activeScenario)).toBe(
+      REAL_DATA_BADGE_LABEL
+    );
+  });
+
+  it('PUTs null to clear the lane scenario (use real data)', async () => {
+    fetchImpl.mockResolvedValueOnce(
+      jsonResponse(200, { success: true, lanes: [], globalScenario: 'default' })
+    );
+    await setLaneScenario({
+      dashboardBaseUrl: DASHBOARD,
+      clientId: 'apk-demo',
+      scenario: null,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({ scenario: null });
   });
 
   it('PUTs lane scenario and surfaces demo-mode 403s', async () => {
