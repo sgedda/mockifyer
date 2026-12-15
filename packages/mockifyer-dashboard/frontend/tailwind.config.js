@@ -1,6 +1,9 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  darkMode: ["class"],
+  // Default UI uses `class="dim"` on <html> (see index.html). Without including
+  // `.dim` here, `dark:` utilities never apply and warning banners keep light-theme
+  // text colors (near-black on dark amber) — fail WCAG AA.
+  darkMode: ["selector", ":is(.dark, .dim)"],
   content: [
     './index.html',
     './src/**/*.{ts,tsx}',
