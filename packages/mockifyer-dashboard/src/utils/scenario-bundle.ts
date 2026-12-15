@@ -15,6 +15,10 @@ import {
   readDomainPathRulesFile,
   writeDomainPathRulesFile,
 } from './domain-path-rules-store';
+import {
+  mergeDomainPathRulesForDemoMode,
+  resolveDemoProxyAllowUpstream,
+} from './demo-upstream-harden';
 import { RedisMockStore } from './redis-mock-store';
 
 const DATE_CONFIG_BASENAME = 'date-config.json';
@@ -620,6 +624,12 @@ export interface ApplyScenarioImportOptions {
   redisUrl?: string;
   keyPrefix?: string;
   redisCluster?: boolean;
+  /**
+   * When true, domain-path / proxy allowUpstream changes may only add or tighten
+   * blocks (see demo-upstream-harden.ts). Loosening is stripped and listed in
+   * `demoUpstreamRejected`.
+   */
+  demoMode?: boolean;
 }
 
 export interface ApplyScenarioImportResult {
@@ -627,6 +637,8 @@ export interface ApplyScenarioImportResult {
   dateConfigApplied: boolean;
   proxyConfigApplied: boolean;
   domainPathRulesApplied: boolean;
+  /** Demo mode: messages for stripped upstream-loosening changes. */
+  demoUpstreamRejected?: string[];
 }
 
 const IMPORT_META_KEYS = new Set([
@@ -696,6 +708,17 @@ async function applyDomainPathRulesToTarget(opts: {
   writeDomainPathRulesFile(opts.mockDataPath, opts.targetScenario, rules);
 }
 
+async function loadExistingDomainPathRules(opts: {
+  mockDataPath: string;
+  targetScenario: string;
+  store?: RedisMockStore;
+}): Promise<DomainPathRulesMap> {
+  if (opts.store) {
+    return (await opts.store.getDomainPathRules(opts.targetScenario)) ?? {};
+  }
+  return readDomainPathRulesFile(opts.mockDataPath, opts.targetScenario);
+}
+
 export async function applyScenarioImport(opts: ApplyScenarioImportOptions): Promise<ApplyScenarioImportResult> {
   const {
     mockDataPath,
@@ -712,12 +735,14 @@ export async function applyScenarioImport(opts: ApplyScenarioImportOptions): Pro
     redisUrl,
     keyPrefix,
     redisCluster,
+    demoMode = false,
   } = opts;
 
   let mocksWritten = 0;
   let dateConfigApplied = false;
   let proxyConfigApplied = false;
   let domainPathRulesApplied = false;
+  const demoUpstreamRejected: string[] = [];
 
   if (isCentralizedDashboardProvider(provider)) {
     if (provider === 'redis' && !redisUrl) {
@@ -754,8 +779,31 @@ export async function applyScenarioImport(opts: ApplyScenarioImportOptions): Pro
 
       if (applyProxyConfig && bundleHadProxyKey) {
         const pc = bundle.proxyConfig;
-        if (pc === null) {
+        if (demoMode) {
+          const existing = await store.getProxyConfig(targetScenario);
+          const decision = resolveDemoProxyAllowUpstream({
+            existingAllowUpstream: existing?.allowUpstream,
+            proposed: pc === null ? null : pc ? { allowUpstream: pc.allowUpstream } : undefined,
+          });
+          demoUpstreamRejected.push(...decision.rejected);
+          if (pc === null) {
+            if (decision.apply) {
+              await store.deleteProxyConfig(targetScenario);
+              proxyConfigApplied = true;
+            }
+          } else if (pc && decision.apply) {
+            await store.setProxyConfig(targetScenario, {
+              recordOnMiss: pc.recordOnMiss,
+              allowUpstream: decision.allowUpstream,
+              // Demo mode: never turn recording on via import
+              recordResponses: false,
+              updatedAt: new Date().toISOString(),
+            });
+            proxyConfigApplied = true;
+          }
+        } else if (pc === null) {
           await store.deleteProxyConfig(targetScenario);
+          proxyConfigApplied = true;
         } else if (pc) {
           await store.setProxyConfig(targetScenario, {
             recordOnMiss: pc.recordOnMiss,
@@ -763,15 +811,26 @@ export async function applyScenarioImport(opts: ApplyScenarioImportOptions): Pro
             recordResponses: pc.recordResponses === true,
             updatedAt: new Date().toISOString(),
           });
+          proxyConfigApplied = true;
         }
-        proxyConfigApplied = true;
       }
 
       if (applyDomainPathRules && bundleHadDomainPathRulesKey) {
+        let rulesToApply: DomainPathRulesMap | null = bundle.domainPathRules ?? null;
+        if (demoMode) {
+          const existing = await loadExistingDomainPathRules({
+            mockDataPath,
+            targetScenario,
+            store,
+          });
+          const merged = mergeDomainPathRulesForDemoMode(existing, rulesToApply);
+          demoUpstreamRejected.push(...merged.rejected);
+          rulesToApply = merged.rules;
+        }
         await applyDomainPathRulesToTarget({
           mockDataPath,
           targetScenario,
-          rules: bundle.domainPathRules ?? null,
+          rules: rulesToApply,
           store,
         });
         domainPathRulesApplied = true;
@@ -779,7 +838,13 @@ export async function applyScenarioImport(opts: ApplyScenarioImportOptions): Pro
     } finally {
       await store.close().catch(() => undefined);
     }
-    return { mocksWritten, dateConfigApplied, proxyConfigApplied, domainPathRulesApplied };
+    return {
+      mocksWritten,
+      dateConfigApplied,
+      proxyConfigApplied,
+      domainPathRulesApplied,
+      ...(demoUpstreamRejected.length > 0 ? { demoUpstreamRejected } : {}),
+    };
   }
 
   const scenarioFolder = getScenarioFolderPath(mockDataPath, targetScenario);
@@ -809,13 +874,26 @@ export async function applyScenarioImport(opts: ApplyScenarioImportOptions): Pro
   }
 
   if (applyDomainPathRules && bundleHadDomainPathRulesKey) {
+    let rulesToApply: DomainPathRulesMap | null = bundle.domainPathRules ?? null;
+    if (demoMode) {
+      const existing = await loadExistingDomainPathRules({ mockDataPath, targetScenario });
+      const merged = mergeDomainPathRulesForDemoMode(existing, rulesToApply);
+      demoUpstreamRejected.push(...merged.rejected);
+      rulesToApply = merged.rules;
+    }
     await applyDomainPathRulesToTarget({
       mockDataPath,
       targetScenario,
-      rules: bundle.domainPathRules ?? null,
+      rules: rulesToApply,
     });
     domainPathRulesApplied = true;
   }
 
-  return { mocksWritten, dateConfigApplied, proxyConfigApplied, domainPathRulesApplied };
+  return {
+    mocksWritten,
+    dateConfigApplied,
+    proxyConfigApplied,
+    domainPathRulesApplied,
+    ...(demoUpstreamRejected.length > 0 ? { demoUpstreamRejected } : {}),
+  };
 }

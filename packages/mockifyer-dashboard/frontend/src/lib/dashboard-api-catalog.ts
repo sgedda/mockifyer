@@ -27,6 +27,12 @@ export const DASHBOARD_API_CATALOG: DashboardApiGroup[] = [
     title: 'Health',
     endpoints: [
       { method: 'GET', path: '/health', summary: 'Dashboard process health.' },
+      {
+        method: 'POST',
+        path: '/demo/reset',
+        summary: 'Demo mode only: restore the startup mock-data snapshot (manual; never automatic).',
+        exampleBody: {},
+      },
     ],
   },
   {

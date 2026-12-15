@@ -102,7 +102,7 @@ npx @sgedda/mockifyer-dashboard \
 
 | Variable | Meaning |
 |----------|---------|
-| `MOCKIFYER_DASHBOARD_DEMO_MODE=true` | Read-only mocks; lane scenario (and lane date) still writable; proxy does not record. Set `false` to disable (Docker image default is `true`; entrypoint only adds `--demo` when truthy) |
+| `MOCKIFYER_DASHBOARD_DEMO_MODE=true` | Editable mocks/scenarios for anyone; proxy does not record; rate limit / CORS / lane TTL apply. Domain-path / scenario import may only add or tighten `allowUpstream:false` blocks (cannot remove blocks or flip allowUpstream false→true; replace import keeps existing blocks). Settings → Reset demo data (or `POST /api/demo/reset`) restores the startup snapshot. Set `false` to disable (Docker image default is `true`; entrypoint only adds `--demo` when truthy) |
 | `MOCKIFYER_DASHBOARD_CORS_ORIGINS` | Comma-separated Origins (exact). Unset → `*` |
 | `MOCKIFYER_CLIENT_LANE_TTL_SEC` | Expiry for `client_scenario:{id}` (demo default 7200) |
 | `MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM` | Per-IP `/api` limit (demo default 120) |

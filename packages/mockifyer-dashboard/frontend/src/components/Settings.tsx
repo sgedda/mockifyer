@@ -7,6 +7,7 @@ import { getScenarioConfig, setScenario, createScenario, setScenarioLock, export
 import type { ScenarioExportBundle } from '@/types'
 import { Save, Download, Upload, Trash2, Star, Pencil } from 'lucide-react'
 import ClientLanes from './ClientLanes'
+import DemoResetCard from './DemoResetCard'
 import { favoriteListLabel, useMockFavorites } from '@/lib/favorites-context'
 import { DEFAULT_SCENARIO, isProtectedScenario, scenarioDisplayName } from '@/lib/scenario-display'
 
@@ -442,6 +443,14 @@ export default function Settings({
 
   return (
     <div className="space-y-6">
+      <DemoResetCard
+        onReset={async (scenarioName) => {
+          onScenarioChange(scenarioName)
+          await onScenarioConfigRefresh?.()
+          await onMocksChanged?.()
+          await loadScenarios()
+        }}
+      />
       {proxyConfigAvailable ? (
         <Card>
           <CardHeader>

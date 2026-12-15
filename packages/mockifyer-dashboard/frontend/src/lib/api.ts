@@ -958,6 +958,19 @@ export async function getDashboardHealth(): Promise<DashboardHealth> {
   return response.json()
 }
 
+/** Demo mode only: restore the startup mock-data snapshot. */
+export async function resetDemoData(): Promise<{ ok: boolean; scenario?: string; message?: string }> {
+  const response = await fetchApi(`${API_BASE}/demo/reset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  })
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, 'Failed to reset demo data'))
+  }
+  return response.json()
+}
+
 export async function getDateConfig(
   scenario?: string,
   clientId?: string

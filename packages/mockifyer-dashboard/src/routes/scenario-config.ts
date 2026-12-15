@@ -23,6 +23,10 @@ import { getDashboardContext } from '../utils/dashboard-context';
 import { createDashboardMockStore } from '../utils/create-dashboard-mock-store';
 import { isCentralizedDashboardProvider } from '../utils/dashboard-provider';
 import {
+  DEMO_UPSTREAM_LOOSEN_MESSAGE,
+} from '../utils/demo-upstream-harden';
+import { resolveDashboardDemoOptions } from '../utils/demo-mode';
+import {
   applyScenarioImport,
   buildFilesystemScenarioBundle,
   buildRedisScenarioBundle,
@@ -454,6 +458,7 @@ router.post('/import', async (req: Request, res: Response) => {
       scenarios = Array.from(new Set([...scenarios, targetScenario])).sort();
     }
 
+    const demoMode = resolveDashboardDemoOptions(config).demoMode;
     const result = await applyScenarioImport({
       mockDataPath,
       targetScenario,
@@ -469,6 +474,7 @@ router.post('/import', async (req: Request, res: Response) => {
       redisUrl: config.redisUrl || process.env.MOCKIFYER_REDIS_URL,
       keyPrefix: config.keyPrefix,
       redisCluster: config.redisCluster,
+      demoMode,
     });
 
     let scenariosOut = listScenarios(mockDataPath);
@@ -482,15 +488,26 @@ router.post('/import', async (req: Request, res: Response) => {
       }
     }
 
+    const rejected = result.demoUpstreamRejected ?? [];
+    const baseMessage = `Imported ${result.mocksWritten} mock(s) into "${targetScenario}"`;
     res.json({
       success: true,
-      message: `Imported ${result.mocksWritten} mock(s) into "${targetScenario}"`,
+      message:
+        rejected.length > 0
+          ? `${baseMessage}. ${DEMO_UPSTREAM_LOOSEN_MESSAGE}`
+          : baseMessage,
       targetScenario,
       scenarios: scenariosOut,
       mocksWritten: result.mocksWritten,
       dateConfigApplied: result.dateConfigApplied,
       proxyConfigApplied: result.proxyConfigApplied,
       domainPathRulesApplied: result.domainPathRulesApplied,
+      ...(rejected.length > 0
+        ? {
+            demoUpstreamRejected: rejected,
+            demoUpstreamMessage: DEMO_UPSTREAM_LOOSEN_MESSAGE,
+          }
+        : {}),
     });
   } catch (error: any) {
     console.error('[ScenarioConfigRoute] Import - Error:', error);
