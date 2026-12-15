@@ -280,6 +280,24 @@ export default function App() {
 }
 ```
 
+## In-app Dev Menu (`./dev-menu`)
+
+Opt-in React Native / Expo panel for hosted dashboard **client lanes**. Import from a separate subpath so Node / web bundles never pull `react-native`:
+
+```ts
+import { MockifyerDevMenu } from '@sgedda/mockifyer-fetch/dev-menu';
+
+<MockifyerDevMenu
+  dashboardBaseUrl={dashboardBaseUrl}
+  clientId={clientId}
+  // Public demos: hide the footer deep-link URL and “Open lane settings” button.
+  // Default is false (today’s behaviour). API calls still use dashboardBaseUrl.
+  hideDashboardUrl
+/>
+```
+
+See [HOSTED_DASHBOARD.md](../../docs/HOSTED_DASHBOARD.md#in-app-dev-menu) for the full prop table.
+
 ## Cloudflare Workers / Pages Functions Usage
 
 Use **`@sgedda/mockifyer-fetch/worker`** for Cloudflare Workers and Pages Functions.

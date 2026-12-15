@@ -293,6 +293,7 @@ function AppRoot({ dashboardBaseUrl, clientId, instance }) {
         getClientId={() => instance?.getClientId()}
         setClientId={(id) => instance?.setClientId(id)}
         badgeGesture="longPress" // or "tap"; set badgeVisible={false} to hide
+        // Public demos: hideDashboardUrl hides the footer URL + “Open lane settings”
         extraItems={[
           {
             label: 'My debug flag',
@@ -315,6 +316,7 @@ function AppRoot({ dashboardBaseUrl, clientId, instance }) {
 | `dashboardBaseUrl` / `proxyBaseUrl` | Dashboard origin (falls back to meta / `mockifyer.config.json` / localStorage / env) |
 | `clientId` / `getClientId` / `setClientId` | Lane id (falls back to `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID`) |
 | `badgeVisible` / `badgeGesture` / `badgePosition` | Floating `M` badge (default: long-press, bottom-right) |
+| `hideDashboardUrl` | When `true`, hide the dashboard deep-link footer and “Open lane settings” button (default `false`; API calls still use `dashboardBaseUrl`) |
 | `ref.open()` / `close()` / `refresh()` | Programmatic control |
 | `extraItems` | App-specific buttons (`onPress`) or toggles (`value` + `onValueChange`) |
 | `registerMockifyerDevMenuItem(open)` | Optional shake / RN Dev Menu entry (no extra native deps) |

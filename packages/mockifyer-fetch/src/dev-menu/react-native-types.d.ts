@@ -18,6 +18,7 @@ declare module 'react-native' {
     style?: StyleProp;
     children?: ReactNode;
     numberOfLines?: number;
+    testID?: string;
   }
 
   export interface ScrollViewProps {

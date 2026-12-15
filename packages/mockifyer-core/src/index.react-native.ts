@@ -32,6 +32,9 @@ export * from './utils/record-passthrough-config';
 export * from './utils/mock-body-similarity';
 // Native resolver: config.clientId → EXPO_PUBLIC_MOCKIFYER_CLIENT_ID → MOCKIFYER_CLIENT_ID / fallbacks
 export * from './utils/client-id.native';
+// Browser/Expo-web helpers (localStorage/meta/config.json). RN-safe no-ops without `window`.
+// Required by `@sgedda/mockifyer-fetch/dev-menu` — Metro resolves core via this barrel.
+export * from './utils/web-runtime-config';
 export * from './utils/runtime-client-id';
 export * from './utils/launch-arguments-client-id';
 export * from './utils/launch-arguments-scenario';

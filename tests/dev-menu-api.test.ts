@@ -1,6 +1,8 @@
 /**
  * Unit tests for the opt-in hosted-dashboard Dev Menu control-plane helpers.
  */
+import fs from 'fs';
+import path from 'path';
 import {
   getCurrentDate,
   setRuntimeDateManipulation,
@@ -15,6 +17,7 @@ import {
   setLaneFixedDate,
   setLaneScenario,
 } from '../packages/mockifyer-fetch/src/dev-menu/api';
+import { shouldShowDashboardUrlUi } from '../packages/mockifyer-fetch/src/dev-menu/dashboard-url-visibility';
 import {
   clientLaneSettingsUrl,
   dateConfigUrl,
@@ -25,6 +28,32 @@ import {
 } from '../packages/mockifyer-fetch/src/dev-menu/to-iso-fixed-date';
 
 const DASHBOARD = 'http://dashboard.test';
+
+describe('dev-menu dashboard URL visibility', () => {
+  it('defaults to showing dashboard URL UI (backwards compatible)', () => {
+    expect(shouldShowDashboardUrlUi()).toBe(true);
+    expect(shouldShowDashboardUrlUi(false)).toBe(true);
+    expect(shouldShowDashboardUrlUi(undefined)).toBe(true);
+  });
+
+  it('hides dashboard URL UI when hideDashboardUrl is true', () => {
+    expect(shouldShowDashboardUrlUi(true)).toBe(false);
+  });
+
+  it('gates the panel footer URL and open-dashboard control on hideDashboardUrl', () => {
+    const source = fs.readFileSync(
+      path.join(__dirname, '../packages/mockifyer-fetch/src/dev-menu/MockifyerDevMenu.tsx'),
+      'utf8'
+    );
+    expect(source).toContain('hideDashboardUrl');
+    expect(source).toContain('shouldShowDashboardUrlUi');
+    expect(source).toContain('showDashboardUrlUi');
+    expect(source).toMatch(/showDashboardUrlUi\s*\?\s*\(/);
+    // testID suffixes when the URL UI is shown
+    expect(source).toContain('`${testID}-dashboard-url`');
+    expect(source).toContain('`${testID}-open-dashboard`');
+  });
+});
 
 describe('dev-menu urls + date helpers', () => {
   it('builds client lane settings deep links', () => {

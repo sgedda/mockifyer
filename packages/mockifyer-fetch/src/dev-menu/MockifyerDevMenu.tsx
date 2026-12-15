@@ -29,6 +29,7 @@ import {
   setLaneScenario,
   type LaneDevMenuSnapshot,
 } from './api';
+import { shouldShowDashboardUrlUi } from './dashboard-url-visibility';
 import { shiftCalendarDays } from './to-iso-fixed-date';
 import type {
   MockifyerDevMenuExtraItem,
@@ -122,9 +123,12 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
       badgePosition = 'bottom-right',
       initiallyOpen = false,
       extraItems,
+      hideDashboardUrl = false,
       onOpenChange,
       testID = 'mockifyer-dev-menu',
     } = props;
+
+    const showDashboardUrlUi = shouldShowDashboardUrlUi(hideDashboardUrl);
 
     const [dashboardBaseUrl, setDashboardBaseUrl] = useState(
       () => resolveDevMenuDashboardBaseUrl(dashboardBaseUrlProp ?? proxyBaseUrl)
@@ -510,18 +514,30 @@ export const MockifyerDevMenu = forwardRef<MockifyerDevMenuHandle, MockifyerDevM
                   </Pressable>
                 </View>
 
-                <Text style={styles.section}>Dashboard</Text>
-                <Pressable
-                  style={[styles.button, !dashboardBaseUrl && styles.disabled]}
-                  disabled={!dashboardBaseUrl}
-                  onPress={() => void onOpenDashboard()}
-                >
-                  <Text style={styles.buttonLabel}>Open lane settings</Text>
-                </Pressable>
-                {dashboardBaseUrl ? (
-                  <Text style={styles.hint} numberOfLines={2}>
-                    {clientLaneSettingsUrl(dashboardBaseUrl, laneClientId.trim() || undefined)}
-                  </Text>
+                {showDashboardUrlUi ? (
+                  <>
+                    <Text style={styles.section}>Dashboard</Text>
+                    <Pressable
+                      style={[styles.button, !dashboardBaseUrl && styles.disabled]}
+                      disabled={!dashboardBaseUrl}
+                      onPress={() => void onOpenDashboard()}
+                      testID={`${testID}-open-dashboard`}
+                    >
+                      <Text style={styles.buttonLabel}>Open lane settings</Text>
+                    </Pressable>
+                    {dashboardBaseUrl ? (
+                      <Text
+                        style={styles.hint}
+                        numberOfLines={2}
+                        testID={`${testID}-dashboard-url`}
+                      >
+                        {clientLaneSettingsUrl(
+                          dashboardBaseUrl,
+                          laneClientId.trim() || undefined
+                        )}
+                      </Text>
+                    ) : null}
+                  </>
                 ) : null}
 
                 {extraItems && extraItems.length > 0 ? (

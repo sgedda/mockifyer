@@ -64,6 +64,13 @@ export interface MockifyerDevMenuProps {
   initiallyOpen?: boolean;
   /** App-specific settings rows appended below Mockifyer controls. */
   extraItems?: MockifyerDevMenuExtraItem[];
+  /**
+   * When `true`, hide the dashboard deep-link footer text and the
+   * “Open lane settings” button (useful for public demos). Default `false`
+   * keeps today’s behaviour. The panel still uses `dashboardBaseUrl` for API
+   * calls; only rendered / linked URL UI is suppressed.
+   */
+  hideDashboardUrl?: boolean;
   onOpenChange?: (open: boolean) => void;
   /** Optional test id prefix (badge uses `${testID}-badge`, panel `${testID}-panel`). */
   testID?: string;
