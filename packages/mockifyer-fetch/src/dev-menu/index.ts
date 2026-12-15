@@ -21,6 +21,21 @@ export {
 } from './api';
 export type { DevMenuApiOptions, LaneDevMenuSnapshot } from './api';
 export { clientLaneSettingsUrl, dateConfigUrl, CLIENT_LANES_SECTION_ID } from './urls';
+export { shouldShowDashboardUrlUi } from './dashboard-url-visibility';
+export {
+  REAL_DATA_BADGE_LABEL,
+  DEFAULT_SCENARIO_BADGE_ACTIVE_COLORS,
+  DEFAULT_SCENARIO_BADGE_REAL_DATA_COLORS,
+  formatCompactSimulatedDate,
+  formatScenarioBadgeLabel,
+  resolveEffectiveClientScenario,
+  resolveScenarioBadgeColors,
+  resolveSimulatedBadgeDateIso,
+} from './scenario-badge-label';
+export type {
+  ResolvedScenarioBadgeColors,
+  ScenarioBadgeColors,
+} from './scenario-badge-label';
 export { toIsoFixedDate, shiftCalendarDays } from './to-iso-fixed-date';
 export type {
   MockifyerDevMenuBadgeGesture,
@@ -28,4 +43,5 @@ export type {
   MockifyerDevMenuExtraItem,
   MockifyerDevMenuHandle,
   MockifyerDevMenuProps,
+  MockifyerDevMenuScenarioBadgeColors,
 } from './types';

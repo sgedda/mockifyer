@@ -293,6 +293,8 @@ function AppRoot({ dashboardBaseUrl, clientId, instance }) {
         getClientId={() => instance?.getClientId()}
         setClientId={(id) => instance?.setClientId(id)}
         badgeGesture="longPress" // or "tap"; set badgeVisible={false} to hide
+        // Public demos: hideDashboardUrl hides the footer URL + “Open lane settings”
+        // showScenarioBadge // opt-in floating “heatwave” / “Real data” pill
         extraItems={[
           {
             label: 'My debug flag',
@@ -315,9 +317,14 @@ function AppRoot({ dashboardBaseUrl, clientId, instance }) {
 | `dashboardBaseUrl` / `proxyBaseUrl` | Dashboard origin (falls back to meta / `mockifyer.config.json` / localStorage / env) |
 | `clientId` / `getClientId` / `setClientId` | Lane id (falls back to `EXPO_PUBLIC_MOCKIFYER_CLIENT_ID`) |
 | `badgeVisible` / `badgeGesture` / `badgePosition` | Floating `M` badge (default: long-press, bottom-right) |
+| `hideDashboardUrl` | When `true`, hide the dashboard deep-link footer and “Open lane settings” button (default `false`; API calls still use `dashboardBaseUrl`) |
+| `showScenarioBadge` / `scenarioBadgePosition` | Opt-in floating pill with the effective scenario (or “Real data”); default off / `top-left`. Tap opens the menu. Appends a compact simulated date when lane/scenario date-config differs from wall time. |
+| `scenarioBadgeActiveColors` / `scenarioBadgeRealDataColors` | Optional `{ backgroundColor, textColor, borderColor }` overrides (defaults: standout amber vs calm green) |
 | `ref.open()` / `close()` / `refresh()` | Programmatic control |
 | `extraItems` | App-specific buttons (`onPress`) or toggles (`value` + `onValueChange`) |
 | `registerMockifyerDevMenuItem(open)` | Optional shake / RN Dev Menu entry (no extra native deps) |
+
+The panel’s Scenarios section includes **Use real data (no scenario)**, which clears this client’s lane assignment via `PUT /api/client-lanes/:id/scenario` with `{ "scenario": null }` (same API as the dashboard; does not change the global scenario).
 
 Hardware shake listeners that need a native module are **not** bundled — use the badge, `ref.open()`, or `registerMockifyerDevMenuItem`.
 

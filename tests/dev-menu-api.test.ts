@@ -1,6 +1,8 @@
 /**
  * Unit tests for the opt-in hosted-dashboard Dev Menu control-plane helpers.
  */
+import fs from 'fs';
+import path from 'path';
 import {
   getCurrentDate,
   setRuntimeDateManipulation,
@@ -15,6 +17,17 @@ import {
   setLaneFixedDate,
   setLaneScenario,
 } from '../packages/mockifyer-fetch/src/dev-menu/api';
+import { shouldShowDashboardUrlUi } from '../packages/mockifyer-fetch/src/dev-menu/dashboard-url-visibility';
+import {
+  DEFAULT_SCENARIO_BADGE_ACTIVE_COLORS,
+  DEFAULT_SCENARIO_BADGE_REAL_DATA_COLORS,
+  REAL_DATA_BADGE_LABEL,
+  formatCompactSimulatedDate,
+  formatScenarioBadgeLabel,
+  resolveEffectiveClientScenario,
+  resolveScenarioBadgeColors,
+  resolveSimulatedBadgeDateIso,
+} from '../packages/mockifyer-fetch/src/dev-menu/scenario-badge-label';
 import {
   clientLaneSettingsUrl,
   dateConfigUrl,
@@ -25,6 +38,168 @@ import {
 } from '../packages/mockifyer-fetch/src/dev-menu/to-iso-fixed-date';
 
 const DASHBOARD = 'http://dashboard.test';
+
+describe('dev-menu scenario badge label', () => {
+  it('prefers the lane scenario, then global when fallback applies', () => {
+    expect(
+      resolveEffectiveClientScenario({
+        laneScenario: 'heatwave',
+        globalScenario: 'default',
+        clientLanesEnabled: true,
+        laneGlobalFallback: false,
+      })
+    ).toBe('heatwave');
+    expect(
+      resolveEffectiveClientScenario({
+        laneScenario: null,
+        globalScenario: 'default',
+        clientLanesEnabled: true,
+        laneGlobalFallback: true,
+      })
+    ).toBe('default');
+    expect(
+      resolveEffectiveClientScenario({
+        laneScenario: null,
+        globalScenario: 'default',
+        clientLanesEnabled: false,
+      })
+    ).toBe('default');
+  });
+
+  it('returns null (real data) for an unassigned lane under strict lanes', () => {
+    expect(
+      resolveEffectiveClientScenario({
+        laneScenario: null,
+        globalScenario: 'default',
+        clientLanesEnabled: true,
+        laneGlobalFallback: false,
+      })
+    ).toBeNull();
+    expect(formatScenarioBadgeLabel(null)).toBe(REAL_DATA_BADGE_LABEL);
+    expect(formatScenarioBadgeLabel('  jetlag  ')).toBe('jetlag');
+  });
+
+  it('appends a compact simulated date when the clock differs from wall time', () => {
+    const iso = '2027-01-19T05:40:00.000Z';
+    const compact = formatCompactSimulatedDate(iso, 'en-GB');
+    expect(compact).toMatch(/19/);
+    expect(compact).toMatch(/Jan/i);
+    expect(compact).toMatch(/2027/);
+    expect(formatScenarioBadgeLabel('jetlag-lisbon', iso, 'en-GB')).toContain(
+      'jetlag-lisbon ·'
+    );
+    expect(formatScenarioBadgeLabel('jetlag-lisbon', iso, 'en-GB')).toContain('2027');
+  });
+
+  it('resolves simulated badge date from lane fixed date, else date-config manipulation', () => {
+    const nowMs = Date.parse('2026-06-15T12:00:00.000Z');
+    expect(
+      resolveSimulatedBadgeDateIso({
+        laneFixedDate: '2027-01-19T05:40:00.000Z',
+        dateManipulation: null,
+        currentDate: '2027-01-19T05:40:00.000Z',
+        nowMs,
+      })
+    ).toBe('2027-01-19T05:40:00.000Z');
+
+    expect(
+      resolveSimulatedBadgeDateIso({
+        laneFixedDate: null,
+        dateManipulation: { fixedDate: '2027-01-19T05:40:00.000Z' },
+        currentDate: '2027-01-19T05:40:00.000Z',
+        nowMs,
+      })
+    ).toBe('2027-01-19T05:40:00.000Z');
+
+    expect(
+      resolveSimulatedBadgeDateIso({
+        isRealData: true,
+        laneFixedDate: '2027-01-19T05:40:00.000Z',
+        currentDate: '2027-01-19T05:40:00.000Z',
+        nowMs,
+      })
+    ).toBeNull();
+
+    expect(
+      resolveSimulatedBadgeDateIso({
+        laneFixedDate: null,
+        dateManipulation: null,
+        currentDate: '2027-01-19T05:40:00.000Z',
+        nowMs,
+      })
+    ).toBeNull();
+
+    expect(
+      resolveSimulatedBadgeDateIso({
+        laneFixedDate: '2026-06-15T12:00:30.000Z',
+        currentDate: '2026-06-15T12:00:30.000Z',
+        nowMs,
+      })
+    ).toBeNull();
+  });
+
+  it('uses standout amber for active scenarios and calm green for Real data', () => {
+    expect(resolveScenarioBadgeColors({ isRealData: false })).toEqual(
+      DEFAULT_SCENARIO_BADGE_ACTIVE_COLORS
+    );
+    expect(resolveScenarioBadgeColors({ isRealData: true })).toEqual(
+      DEFAULT_SCENARIO_BADGE_REAL_DATA_COLORS
+    );
+    expect(
+      resolveScenarioBadgeColors({
+        isRealData: false,
+        activeColors: { backgroundColor: '#E91E8C', textColor: '#FFFFFF' },
+      })
+    ).toEqual({
+      backgroundColor: '#E91E8C',
+      textColor: '#FFFFFF',
+      borderColor: DEFAULT_SCENARIO_BADGE_ACTIVE_COLORS.borderColor,
+    });
+  });
+});
+
+describe('dev-menu dashboard URL visibility', () => {
+  it('defaults to showing dashboard URL UI (backwards compatible)', () => {
+    expect(shouldShowDashboardUrlUi()).toBe(true);
+    expect(shouldShowDashboardUrlUi(false)).toBe(true);
+    expect(shouldShowDashboardUrlUi(undefined)).toBe(true);
+  });
+
+  it('hides dashboard URL UI when hideDashboardUrl is true', () => {
+    expect(shouldShowDashboardUrlUi(true)).toBe(false);
+  });
+
+  it('gates the panel footer URL and open-dashboard control on hideDashboardUrl', () => {
+    const source = fs.readFileSync(
+      path.join(__dirname, '../packages/mockifyer-fetch/src/dev-menu/MockifyerDevMenu.tsx'),
+      'utf8'
+    );
+    expect(source).toContain('hideDashboardUrl');
+    expect(source).toContain('shouldShowDashboardUrlUi');
+    expect(source).toContain('showDashboardUrlUi');
+    expect(source).toMatch(/showDashboardUrlUi\s*\?\s*\(/);
+    // testID suffixes when the URL UI is shown
+    expect(source).toContain('`${testID}-dashboard-url`');
+    expect(source).toContain('`${testID}-open-dashboard`');
+  });
+
+  it('wires showScenarioBadge and Use real data into the panel', () => {
+    const source = fs.readFileSync(
+      path.join(__dirname, '../packages/mockifyer-fetch/src/dev-menu/MockifyerDevMenu.tsx'),
+      'utf8'
+    );
+    expect(source).toContain('showScenarioBadge');
+    expect(source).toContain('formatScenarioBadgeLabel');
+    expect(source).toContain('resolveSimulatedBadgeDateIso');
+    expect(source).toContain('resolveScenarioBadgeColors');
+    expect(source).toContain('scenarioBadgeActiveColors');
+    expect(source).toContain('`${testID}-scenario-badge`');
+    expect(source).toContain('`${testID}-use-real-data`');
+    expect(source).toContain('Use real data (no scenario)');
+    expect(source).toContain('onUseRealData');
+    expect(source).toContain('setLaneScenario');
+  });
+});
 
 describe('dev-menu urls + date helpers', () => {
   it('builds client lane settings deep links', () => {
@@ -145,6 +320,7 @@ describe('dev-menu dashboard API client', () => {
           currentDate: '2026-06-01T12:00:00.000Z',
           scenario: 'jetlag',
           dateManipulation: { fixedDate: '2026-06-01T12:00:00.000Z' },
+          configSource: 'lane',
         });
       }
       return jsonResponse(404, { error: 'missing' });
@@ -159,13 +335,70 @@ describe('dev-menu dashboard API client', () => {
     expect(snapshot).toEqual({
       clientId: 'apk-demo',
       clientLanesEnabled: true,
+      laneGlobalFallback: false,
       scenarios: ['default', 'error', 'jetlag'],
       activeScenario: 'jetlag',
+      laneScenario: 'jetlag',
       globalScenario: 'default',
       laneFixedDate: '2026-06-01T12:00:00.000Z',
+      dateManipulation: { fixedDate: '2026-06-01T12:00:00.000Z' },
+      dateConfigSource: 'lane',
       currentDate: '2026-06-01T12:00:00.000Z',
       note: null,
     });
+  });
+
+  it('treats an unassigned lane as real data under strict lanes (not global)', async () => {
+    fetchImpl.mockImplementation(async (url: string) => {
+      const href = String(url);
+      if (href.includes('/api/scenario-config')) {
+        return jsonResponse(200, {
+          currentScenario: 'default',
+          scenarios: ['default', 'error'],
+        });
+      }
+      if (href.includes('/api/client-lanes') && !href.includes('/scenario')) {
+        return jsonResponse(200, {
+          enabled: true,
+          laneGlobalFallback: false,
+          globalScenario: 'default',
+          lanes: [],
+        });
+      }
+      if (href.includes('/api/date-config')) {
+        return jsonResponse(200, {
+          currentDate: '2026-01-01T00:00:00.000Z',
+          scenario: 'default',
+        });
+      }
+      return jsonResponse(404, { error: 'missing' });
+    });
+
+    const snapshot = await loadLaneDevMenuSnapshot({
+      dashboardBaseUrl: DASHBOARD,
+      clientId: 'apk-demo',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect(snapshot.activeScenario).toBeNull();
+    expect(snapshot.laneScenario).toBeNull();
+    expect(snapshot.globalScenario).toBe('default');
+    expect(formatScenarioBadgeLabel(snapshot.activeScenario)).toBe(
+      REAL_DATA_BADGE_LABEL
+    );
+  });
+
+  it('PUTs null to clear the lane scenario (use real data)', async () => {
+    fetchImpl.mockResolvedValueOnce(
+      jsonResponse(200, { success: true, lanes: [], globalScenario: 'default' })
+    );
+    await setLaneScenario({
+      dashboardBaseUrl: DASHBOARD,
+      clientId: 'apk-demo',
+      scenario: null,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({ scenario: null });
   });
 
   it('PUTs lane scenario and surfaces demo-mode 403s', async () => {

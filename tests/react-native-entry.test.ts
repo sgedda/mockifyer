@@ -43,6 +43,13 @@ import {
   createReplayReadableStream,
   supportsReadableStreamBody,
   summarizeStoredStream,
+  ensureWebRuntimeConfigLoaded,
+  resolveWebClientIdFromRuntimeSources,
+  resolveWebDashboardUrl,
+  saveWebDashboardUrlToLocalStorage,
+  setRuntimeDateManipulation,
+  syncRuntimeDateManipulationFromDashboard,
+  getCurrentDate,
 } from '../packages/mockifyer-core/src/index.react-native';
 import {
   ENV_VARS as ENV_VARS_FROM_RN_ENTRY,
@@ -146,5 +153,51 @@ describe('mockifyer-fetch React Native entry', () => {
     expect(apiSource).toContain('setLaneScenario');
     expect(apiSource).toContain('setLaneFixedDate');
     expect(apiSource).toContain('client-lanes');
+  });
+
+  it('re-exports web-runtime-config helpers that ./dev-menu imports from core', () => {
+    // Metro resolves @sgedda/mockifyer-core → index.react-native.js for ./dev-menu.
+    // These symbols used to exist only on the Node/web barrels (undefined on device).
+    expect(typeof ensureWebRuntimeConfigLoaded).toBe('function');
+    expect(typeof resolveWebDashboardUrl).toBe('function');
+    expect(typeof resolveWebClientIdFromRuntimeSources).toBe('function');
+    expect(typeof saveWebDashboardUrlToLocalStorage).toBe('function');
+    expect(typeof getCurrentDate).toBe('function');
+    expect(typeof setRuntimeDateManipulation).toBe('function');
+    expect(typeof syncRuntimeDateManipulationFromDashboard).toBe('function');
+  });
+
+  it('ensures every @sgedda/mockifyer-core import in ./dev-menu exists on the RN barrel', () => {
+    const rnExports = require('../packages/mockifyer-core/src/index.react-native') as Record<
+      string,
+      unknown
+    >;
+    const devMenuDir = path.join(__dirname, '../packages/mockifyer-fetch/src/dev-menu');
+    const files = fs.readdirSync(devMenuDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'));
+    const imported = new Set<string>();
+
+    for (const file of files) {
+      const source = fs.readFileSync(path.join(devMenuDir, file), 'utf8');
+      const importRe =
+        /import\s*\{([^}]+)\}\s*from\s*['"]@sgedda\/mockifyer-core['"]/g;
+      let match: RegExpExecArray | null;
+      while ((match = importRe.exec(source)) !== null) {
+        for (const part of match[1].split(',')) {
+          const name = part
+            .replace(/\btype\b/g, '')
+            .trim()
+            .split(/\s+as\s+/)[0]
+            ?.trim();
+          if (name) {
+            imported.add(name);
+          }
+        }
+      }
+    }
+
+    expect(imported.size).toBeGreaterThan(0);
+    for (const name of imported) {
+      expect(rnExports[name]).toBeDefined();
+    }
   });
 });

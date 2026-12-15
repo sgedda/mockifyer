@@ -7,6 +7,7 @@ import {
   resolveWebClientIdFromRuntimeSources,
   saveWebDashboardUrlToLocalStorage,
 } from '@sgedda/mockifyer-core';
+import { resolveEffectiveClientScenario } from './scenario-badge-label';
 import { toIsoFixedDate } from './to-iso-fixed-date';
 import { unpatchedFetch } from './unpatched-fetch';
 
@@ -28,13 +29,31 @@ export interface DevMenuApiOptions {
 export interface LaneDevMenuSnapshot {
   clientId: string;
   clientLanesEnabled: boolean;
+  /**
+   * When true, an unassigned lane falls back to {@link globalScenario}.
+   * From `GET /api/client-lanes` (`laneGlobalFallback`). Default false = strict lanes.
+   */
+  laneGlobalFallback: boolean;
   /** Scenario names from `GET /api/scenario-config`. */
   scenarios: string[];
-  /** Active scenario for this lane (lane assignment, else global). */
+  /**
+   * Effective scenario for this client: explicit lane assignment when set;
+   * otherwise global when lanes are off or lane→global fallback is on;
+   * otherwise `null` (unscoped / real data under strict lanes).
+   */
   activeScenario: string | null;
+  /** Explicit `client_scenario:{clientId}` assignment, or null when unset. */
+  laneScenario: string | null;
   globalScenario: string | null;
   /** Lane fixed date ISO, or null when following scenario / real time. */
   laneFixedDate: string | null;
+  /**
+   * Effective date manipulation from `GET /api/date-config` (lane wins over scenario).
+   * Empty / null means wall-clock time.
+   */
+  dateManipulation: Record<string, unknown> | null;
+  /** `configSource` from date-config (`lane` | `redis` | `scenario` | `none` | …). */
+  dateConfigSource: string | null;
   /** Effective clock from `GET /api/date-config?clientId=` (or local fallback). */
   currentDate: string;
   note: string | null;
@@ -162,9 +181,12 @@ export async function loadLaneDevMenuSnapshot(
 
   let scenarios: string[] = [];
   let globalScenario: string | null = null;
-  let activeScenario: string | null = null;
+  let laneScenario: string | null = null;
   let clientLanesEnabled = false;
+  let laneGlobalFallback = false;
   let laneFixedDate: string | null = null;
+  let dateManipulation: Record<string, unknown> | null = null;
+  let dateConfigSource: string | null = null;
   let note: string | null = null;
   let currentDate = getCurrentDate().toISOString();
 
@@ -181,13 +203,13 @@ export async function loadLaneDevMenuSnapshot(
       typeof data.currentScenario === 'string' && data.currentScenario.trim()
         ? data.currentScenario.trim()
         : null;
-    activeScenario = globalScenario;
   }
 
   const lanesResponse = await dashboardFetch(options, 'api/client-lanes');
   if (lanesResponse.ok) {
     const lanesData = (await lanesResponse.json()) as {
       enabled?: boolean;
+      laneGlobalFallback?: boolean;
       globalScenario?: string | null;
       lanes?: Array<{
         clientId: string;
@@ -197,16 +219,16 @@ export async function loadLaneDevMenuSnapshot(
       }>;
     };
     clientLanesEnabled = lanesData.enabled === true;
+    laneGlobalFallback = lanesData.laneGlobalFallback === true;
     if (typeof lanesData.globalScenario === 'string' && lanesData.globalScenario.trim()) {
       globalScenario = lanesData.globalScenario.trim();
     }
     const lane = lanesData.lanes?.find((row) => row.clientId === clientId);
     if (lane) {
-      const laneScenario =
-        typeof lane.scenario === 'string' && lane.scenario.trim() ? lane.scenario.trim() : null;
-      if (laneScenario) {
-        activeScenario = laneScenario;
-      }
+      laneScenario =
+        typeof lane.scenario === 'string' && lane.scenario.trim()
+          ? lane.scenario.trim()
+          : null;
       laneFixedDate =
         typeof lane.fixedDate === 'string' && lane.fixedDate.trim()
           ? lane.fixedDate.trim()
@@ -214,6 +236,13 @@ export async function loadLaneDevMenuSnapshot(
       note = typeof lane.note === 'string' && lane.note.trim() ? lane.note.trim() : null;
     }
   }
+
+  let activeScenario = resolveEffectiveClientScenario({
+    laneScenario,
+    globalScenario,
+    clientLanesEnabled,
+    laneGlobalFallback,
+  });
 
   const dateQs = new URLSearchParams();
   dateQs.set('clientId', clientId);
@@ -225,14 +254,25 @@ export async function loadLaneDevMenuSnapshot(
     if (dateResponse.ok) {
       const dateData = (await dateResponse.json()) as {
         currentDate?: string;
-        dateManipulation?: { fixedDate?: string | null };
+        dateManipulation?: Record<string, unknown> | null;
+        configSource?: string;
         scenario?: string;
       };
       if (typeof dateData.currentDate === 'string' && dateData.currentDate.trim()) {
         currentDate = dateData.currentDate.trim();
       }
-      // Keep laneFixedDate from the lane row only — date-config may reflect scenario date.
+      if (dateData.dateManipulation && typeof dateData.dateManipulation === 'object') {
+        dateManipulation = dateData.dateManipulation;
+      } else {
+        dateManipulation = null;
+      }
+      dateConfigSource =
+        typeof dateData.configSource === 'string' && dateData.configSource.trim()
+          ? dateData.configSource.trim()
+          : null;
+      // When lanes are unavailable, date-config may still report the process scenario.
       if (
+        !clientLanesEnabled &&
         !activeScenario &&
         typeof dateData.scenario === 'string' &&
         dateData.scenario.trim()
@@ -251,10 +291,14 @@ export async function loadLaneDevMenuSnapshot(
   return {
     clientId,
     clientLanesEnabled,
+    laneGlobalFallback,
     scenarios: Array.from(new Set(scenarios)).sort(),
     activeScenario,
+    laneScenario,
     globalScenario,
     laneFixedDate,
+    dateManipulation,
+    dateConfigSource,
     currentDate,
     note,
   };
