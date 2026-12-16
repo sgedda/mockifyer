@@ -32,6 +32,8 @@ await setupMockifyerForWeb({
   // domain-path rules match a fixed host even when the demo is on another domain
   // baseUrl: 'https://resfeber.app',
   // relativeUrlBase: 'https://resfeber.app', // alias for baseUrl
+  // On miss, keep the relative URL (page origin) instead of calling production:
+  // relativeUrlPassthrough: 'same-origin',
   // Optional: ship seed fixtures; dashboard proxy is still used when proxyBaseUrl is set
   // mocks: { default: [...], error: [...] },
   networkLog: { enabled: true, captureBodies: true },
@@ -66,6 +68,7 @@ babel-preset-expo does **not** inline `EXPO_PUBLIC_*` for files under `node_modu
 | `clientId` / meta / config.json / `?mockifyerClientId=` | Lane id |
 | `proxyStartScenario` / `?mockifyerScenario=` / `<meta name="mockifyer-start-scenario">` | One-shot lane scenario at web init (not a per-request pin) |
 | `baseUrl` / `relativeUrlBase` / `config.baseUrl` | Virtual API origin for relative `fetch` URLs (off when unset) |
+| `relativeUrlPassthrough` | `'base'` (default) or `'same-origin'` — see below |
 | `<meta name="mockifyer-relative-base-url">` | Same virtual API origin in the HTML shell |
 | `mockifyer.config.json` `baseUrl` / `relativeBaseUrl` | Same-origin JSON field for the virtual API origin |
 | `localStorage['mockifyer-relative-base-url']` | Persisted virtual API origin |
@@ -243,6 +246,29 @@ Same option on `setupMockifyerForWeb` and `setupMockifyerForReactNative`: set `b
 | **Native** | Relative paths pass through as-is (there is no page origin). | Same rewrite before match/proxy. |
 
 Use this when a web demo is hosted on a different domain than the origin baked into fixtures (e.g. demo on `*.vercel.app`, fixtures for `https://resfeber.app`). Domain-path rules such as `allowUpstream: false` for that host then apply to the rewritten absolute URL.
+
+### `relativeUrlPassthrough: 'same-origin'`
+
+By default (`'base'`), the rewritten absolute URL is both the **mock key** and the **network target on miss**. That is wrong for a static-hosted demo whose Pages/functions live on the demo origin but whose fixtures were recorded against production:
+
+```ts
+await setupMockifyerForWeb({
+  proxyBaseUrl: 'https://dashboard.example.com',
+  clientId: crypto.randomUUID(),
+  relativeUrlBase: 'https://resfeber.app',
+  // Match fixtures against resfeber.app; on miss call /api/… on this page's origin
+  relativeUrlPassthrough: 'same-origin',
+  failOnMissingMock: false,
+});
+```
+
+| Mode | Match key | Network on miss |
+|------|-----------|-----------------|
+| `'base'` (default) | `https://resfeber.app/api/…` | `https://resfeber.app/api/…` |
+| `'same-origin'` (browser / Expo web) | `https://resfeber.app/api/…` | `/api/…` (page origin) |
+| `'same-origin'` (Node / RN native) | falls back to `'base'` (no page origin) | same as `'base'` |
+
+Absolute URLs are unchanged. With a dashboard proxy, `'same-origin'` still POSTs the virtual absolute URL for mock lookup, but asks the proxy **not** to upstream the remote host (`clientHandlesUpstream`); the browser then fetches the original relative URL itself. Request-only stub recording on miss still works.
 
 ### Proxy `requestMatching.ignoreQueryParams`
 

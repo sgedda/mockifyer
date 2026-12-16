@@ -191,7 +191,7 @@ export function mapProxyPayloadSourceToNetworkSource(source: string | undefined)
   if (s === 'redis' || s === 'disk' || s === 'mock' || s === 'mock-hit') return 'mock-hit';
   if (s === 'blocked' || s === 'blocked_strict_lane') return 'blocked';
   if (s === 'error') return 'error';
-  if (s === 'miss' || s === 'mock-miss') return 'mock-miss';
+  if (s === 'miss' || s === 'mock-miss' || s === 'client-upstream') return 'mock-miss';
   return 'upstream';
 }
 

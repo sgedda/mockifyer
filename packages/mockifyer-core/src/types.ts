@@ -242,6 +242,20 @@ export interface MockifyerConfig {
   };
   // HTTP client configuration
   baseUrl?: string;
+  /**
+   * Where relative URLs go on a mock miss after {@link baseUrl} rewrites the match key.
+   *
+   * - `'base'` (default): match key **and** network target use the resolved absolute URL
+   *   (fully backward compatible).
+   * - `'same-origin'`: match key still uses `baseUrl` (fixtures recorded against a remote host
+   *   keep matching), but on a miss the real request keeps the original relative URL so a
+   *   browser / Expo web demo hits its own origin (e.g. Cloudflare Pages functions) instead of
+   *   production. In Node and React Native native (no page origin), falls back to `'base'`.
+   *
+   * Absolute URLs are unaffected. With a dashboard proxy, `'same-origin'` also asks the proxy
+   * not to upstream the remote host — the client performs the same-origin fetch itself.
+   */
+  relativeUrlPassthrough?: 'same-origin' | 'base';
   defaultHeaders?: Record<string, string>;
   axiosInstance?: any;
   /** Headers to anonymize when saving mock data (defaults to common API key headers). Set to empty array to disable. */

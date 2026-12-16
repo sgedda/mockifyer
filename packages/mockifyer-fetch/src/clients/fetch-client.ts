@@ -163,21 +163,53 @@ export class FetchHTTPClient extends BaseHTTPClient<any, HTTPResponse<any>> {
       return (config as any).__mockResponse;
     }
 
-    let url = this.baseUrl ? new URL(config.url || '', this.baseUrl).toString() : config.url;
-    if (!url) {
+    const clientNetworkUrl = (config as { __mockifyer_networkUrl?: string }).__mockifyer_networkUrl;
+    const clientHandlesUpstream =
+      (config as { __mockifyer_clientHandlesUpstream?: boolean }).__mockifyer_clientHandlesUpstream ===
+      true;
+
+    // Match / proxy lookup URL (absolute against baseUrl when configured).
+    let matchUrl = this.baseUrl ? new URL(config.url || '', this.baseUrl).toString() : config.url;
+    // Real network target on miss: original relative URL when same-origin passthrough applies.
+    let networkUrl =
+      typeof clientNetworkUrl === 'string' && clientNetworkUrl.trim()
+        ? clientNetworkUrl.trim()
+        : matchUrl;
+    if (!matchUrl) {
       throw new Error('URL is required');
     }
 
     // Handle query parameters (params) - append them to the URL
     if (config.params && Object.keys(config.params).length > 0) {
       try {
-        const urlObj = new URL(url);
-        Object.entries(config.params).forEach(([key, value]) => {
-          if (value !== undefined && value !== null) {
-            urlObj.searchParams.append(key, String(value));
+        const appendParams = (target: string): string => {
+          // Relative targets stay relative (same-origin); absolute use URL API.
+          if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(target) || target.startsWith('//')) {
+            const urlObj = new URL(target);
+            Object.entries(config.params!).forEach(([key, value]) => {
+              if (value !== undefined && value !== null) {
+                urlObj.searchParams.append(key, String(value));
+              }
+            });
+            return urlObj.toString();
           }
-        });
-        url = urlObj.toString();
+          const hashIndex = target.indexOf('#');
+          const hashPart = hashIndex >= 0 ? target.slice(hashIndex) : '';
+          const withoutHash = hashIndex >= 0 ? target.slice(0, hashIndex) : target;
+          const qIndex = withoutHash.indexOf('?');
+          const base = qIndex >= 0 ? withoutHash.slice(0, qIndex) : withoutHash;
+          const existing = qIndex >= 0 ? withoutHash.slice(qIndex + 1) : '';
+          const params = new URLSearchParams(existing);
+          Object.entries(config.params!).forEach(([key, value]) => {
+            if (value !== undefined && value !== null) {
+              params.append(key, String(value));
+            }
+          });
+          const qs = params.toString();
+          return base + (qs ? `?${qs}` : '') + hashPart;
+        };
+        matchUrl = appendParams(matchUrl);
+        networkUrl = appendParams(networkUrl || matchUrl);
       } catch (error) {
         console.error('[FetchHTTPClient] Error adding params to URL:', error);
         throw error;
@@ -217,9 +249,9 @@ export class FetchHTTPClient extends BaseHTTPClient<any, HTTPResponse<any>> {
       
       // Dashboard proxy now works in both Node and browser (browser uses fetch, Node uses http)
       const { performDashboardProxyRequest } = require('../core-proxy');
-      return performDashboardProxyRequest({
+      const proxyResult = await performDashboardProxyRequest({
         proxyBaseUrl: this.proxyBaseUrl,
-        url,
+        url: matchUrl,
         method: String(requestConfig.method || 'GET'),
         headers: headerRecord,
         body: config.data ?? null,
@@ -233,10 +265,24 @@ export class FetchHTTPClient extends BaseHTTPClient<any, HTTPResponse<any>> {
         strictLaneScenario: this.getStrictLaneScenario?.() ?? true,
         upstreamTlsInsecure: this.getUpstreamTlsInsecure?.() ?? false,
         requestMatching: this.getRequestMatching?.(),
+        clientHandlesUpstream,
         config,
         fetchFn,
         logTag: 'Mockifyer-Fetch',
       });
+
+      if (proxyResult?.mockifyerNeedsClientUpstream === true) {
+        // Same-origin miss: call the original relative URL; do not re-apply baseUrl.
+        const directUrl = networkUrl || matchUrl;
+        const response = await fetchFn(directUrl, requestConfig);
+        const mapped = await this.mapDirectFetchResponse(response, config);
+        if (proxyResult.mockifyerProxyRecording) {
+          mapped.mockifyerProxyRecording = proxyResult.mockifyerProxyRecording;
+        }
+        return mapped;
+      }
+
+      return proxyResult;
     }
 
     if (!bypassMockifyer && lane && !getOutboundMockifyerClientIdHeader(headers)) {
@@ -251,8 +297,14 @@ export class FetchHTTPClient extends BaseHTTPClient<any, HTTPResponse<any>> {
       headers.set(MOCKIFYER_DEVICE_ID_HEADER, String(this.deviceId).trim());
     }
 
-    const response = await fetchFn(url, requestConfig);
+    const response = await fetchFn(networkUrl || matchUrl, requestConfig);
+    return this.mapDirectFetchResponse(response, config);
+  }
 
+  private async mapDirectFetchResponse(
+    response: Response,
+    config: HTTPRequestConfig
+  ): Promise<HTTPResponse<any>> {
     const responseHeaders: Record<string, string> = {};
     response.headers.forEach((value: string, key: string) => {
       responseHeaders[key] = value;

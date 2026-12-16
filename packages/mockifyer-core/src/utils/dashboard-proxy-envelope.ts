@@ -29,6 +29,12 @@ export function buildDashboardProxyEnvelope(params: {
    * {@link requestMatching} for the envelope field).
    */
   proxyRequestMatching?: ProxyRequestMatching;
+  /**
+   * When true, dashboard looks up mocks against `url` but does **not** fetch upstream on miss /
+   * passthrough. The client will call the real (usually same-origin relative) URL itself.
+   * Distinct from offline `allowUpstream: false` (412): returns `needsClientUpstream` instead.
+   */
+  clientHandlesUpstream?: boolean;
 }): Record<string, unknown> {
   const {
     url,
@@ -47,6 +53,7 @@ export function buildDashboardProxyEnvelope(params: {
     upstreamTlsInsecure,
     requestMatching,
     proxyRequestMatching,
+    clientHandlesUpstream,
   } = params;
   
   // Resolve recordResponses to boolean for the proxy envelope using URL-aware matching
@@ -95,6 +102,9 @@ export function buildDashboardProxyEnvelope(params: {
     });
   if (matching) {
     envelope.requestMatching = matching;
+  }
+  if (clientHandlesUpstream === true) {
+    envelope.clientHandlesUpstream = true;
   }
   return envelope;
 }

@@ -110,6 +110,11 @@ export interface PerformDashboardProxyRequestParams {
   requestMatching?: {
     ignoreQueryParams?: Array<string | RegExp>;
   };
+  /**
+   * When true, dashboard matches against `url` but does not fetch upstream — the client
+   * will call `__mockifyer_networkUrl` (same-origin relative URL) itself.
+   */
+  clientHandlesUpstream?: boolean;
   config: HTTPRequestConfig;
   fetchFn?: typeof fetch;
   logTag?: string;
@@ -137,6 +142,7 @@ export async function performDashboardProxyRequest(
     strictLaneScenario,
     upstreamTlsInsecure,
     requestMatching,
+    clientHandlesUpstream,
     config,
     fetchFn,
   } = params;
@@ -158,6 +164,7 @@ export async function performDashboardProxyRequest(
     strictLaneScenario,
     upstreamTlsInsecure,
     requestMatching,
+    clientHandlesUpstream,
   });
 
   const useFetch = resolveDashboardProxyFetchFn(fetchFn);
@@ -185,6 +192,37 @@ export async function performDashboardProxyRequest(
     applyRuntimeDateManipulationFromProxyPayload(
       payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : undefined
     );
+
+    if (payload && typeof payload === 'object' && payload.needsClientUpstream === true) {
+      const scenarioResolution = payload.scenarioResolution as
+        | { scenario?: string | null }
+        | undefined;
+      const scenarioName =
+        typeof scenarioResolution?.scenario === 'string' && scenarioResolution.scenario.trim()
+          ? scenarioResolution.scenario.trim()
+          : undefined;
+      const mockifyerProxyRecording =
+        payload.recordedToStore === true && payload.storedMock
+          ? {
+              recordedToStore: true as const,
+              storedMock: payload.storedMock as MockData,
+              hash: typeof payload.hash === 'string' ? payload.hash : undefined,
+              scenarioName,
+            }
+          : undefined;
+      return {
+        data: null,
+        status: 0,
+        statusText: '0',
+        headers: {},
+        config: {
+          ...(config || {}),
+          __mockifyer_skip_save: true,
+        },
+        mockifyerNeedsClientUpstream: true,
+        ...(mockifyerProxyRecording ? { mockifyerProxyRecording } : {}),
+      };
+    }
 
     const outerProxyHeaders: Record<string, string> = {};
     response.headers.forEach((value: string, key: string) => {

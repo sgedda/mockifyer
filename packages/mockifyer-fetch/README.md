@@ -228,6 +228,31 @@ await setupMockifyerForWeb({
 });
 ```
 
+### Relative URL base + same-origin passthrough
+
+When a static-hosted web demo (e.g. Cloudflare Pages) uses relative `fetch('/api/…')` but fixtures were recorded against a remote host, set `relativeUrlBase` / `baseUrl` for the **match key** and `relativeUrlPassthrough: 'same-origin'` so **misses** stay on the page origin:
+
+```typescript
+await setupMockifyerForWeb({
+  relativeUrlBase: 'https://resfeber.app',
+  relativeUrlPassthrough: 'same-origin', // default: 'base' (backward compatible)
+  failOnMissingMock: false,
+  mocks: { default: productionFixtures },
+});
+
+// Match key: https://resfeber.app/api/dish-photo?x=1
+// Miss network: /api/dish-photo?x=1  → this demo's Pages functions
+await fetch('/api/dish-photo?x=1');
+```
+
+| `relativeUrlPassthrough` | Match key | Network on miss |
+|--------------------------|-----------|-----------------|
+| `'base'` (default) | virtual absolute URL | virtual absolute URL |
+| `'same-origin'` (browser / Expo web) | virtual absolute URL | original relative URL |
+| `'same-origin'` (Node / RN native) | falls back to `'base'` | falls back to `'base'` |
+
+Absolute URLs are unaffected. With a dashboard proxy, `'same-origin'` still looks up mocks against the virtual host but does **not** upstream that host — the client fetches the relative URL itself. See [HOSTED_DASHBOARD.md](../../docs/HOSTED_DASHBOARD.md).
+
 ### Low-level: `setupMockifyer` (browser entry)
 
 ```typescript

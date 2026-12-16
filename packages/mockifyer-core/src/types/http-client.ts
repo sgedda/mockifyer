@@ -40,6 +40,11 @@ export interface HTTPResponse<T = any> {
    * (local mock hit or dashboard proxy mock-hit payload).
    */
   mockifyerStoredStream?: StoredResponseStream;
+  /**
+   * Dashboard `/api/proxy` looked up the match URL but deferred the live call to the client
+   * (`relativeUrlPassthrough: 'same-origin'`). The fetch client should call `__mockifyer_networkUrl`.
+   */
+  mockifyerNeedsClientUpstream?: boolean;
 }
 
 export interface HTTPClient<T = any, R = HTTPResponse<T>> {
