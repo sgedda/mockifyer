@@ -147,6 +147,16 @@ export interface SetupMockifyerForWebOptions {
    * hosted on a different domain than the fixtures were recorded against.
    */
   relativeUrlBase?: string;
+  /**
+   * Where relative URLs go on a mock miss after {@link baseUrl} / {@link relativeUrlBase} rewrites
+   * the match key. Maps to {@link MockifyerConfig.relativeUrlPassthrough}.
+   *
+   * - `'base'` (default): match key and network target both use the resolved absolute URL.
+   * - `'same-origin'`: fixtures still match against the virtual base, but misses keep the
+   *   original relative URL (page origin). Use for static-hosted demos (e.g. Cloudflare Pages)
+   *   whose fixtures were recorded against production.
+   */
+  relativeUrlPassthrough?: MockifyerConfig['relativeUrlPassthrough'];
   /** Extra Mockifyer config merged last (except provider / scenario wiring). Top-level options take precedence over config. */
   config?: Partial<MockifyerConfig>;
 }
@@ -522,6 +532,9 @@ export async function setupMockifyerForWeb(
         ...(clientIdSeed ? { clientId: clientIdSeed } : {}),
       } as MockifyerConfig);
 
+  const resolvedRelativeUrlPassthrough =
+    options.relativeUrlPassthrough ?? userConfig.relativeUrlPassthrough;
+
   const mergedUserConfig: Partial<MockifyerConfig> = {
     ...userConfig,
     passthroughUrls: options.passthroughUrls ?? userConfig.passthroughUrls,
@@ -533,6 +546,9 @@ export async function setupMockifyerForWeb(
       : userConfig.networkLog,
     clientId: resolvedClientId ?? clientIdSeed,
     ...(resolvedRelativeUrlBase ? { baseUrl: resolvedRelativeUrlBase } : {}),
+    ...(resolvedRelativeUrlPassthrough
+      ? { relativeUrlPassthrough: resolvedRelativeUrlPassthrough }
+      : {}),
   };
 
   const config: MockifyerConfig = {

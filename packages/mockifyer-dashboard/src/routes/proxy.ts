@@ -205,11 +205,13 @@ router.post('/', async (req: Request, res: Response) => {
     record,
     recordResponses: recordResponsesFromBody,
     allowUpstream,
+    clientHandlesUpstream: clientHandlesUpstreamFromBody,
     clientId: clientIdFromBody,
     deviceId: deviceIdFromBody,
     strictLaneScenario: strictLaneScenarioFromBody,
     overrideGroup: overrideGroupFromBody,
   } = req.body || {};
+  const clientHandlesUpstream = clientHandlesUpstreamFromBody === true;
   const parentHopFromBody = parseProxyParentHop(req.body);
   const requestStrictLane =
     typeof strictLaneScenarioFromBody === 'boolean' ? strictLaneScenarioFromBody : undefined;
@@ -659,6 +661,99 @@ router.post('/', async (req: Request, res: Response) => {
       shouldWriteNewProxyRecording(mock as MockData | null)
     ) {
       effectiveRecord = true;
+    }
+
+    // relativeUrlPassthrough: 'same-origin' — client match key is the virtual base URL, but
+    // the browser must fetch the original relative URL itself. Do not upstream the remote host
+    // (MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS / production). Still record request-only stubs.
+    if (clientHandlesUpstream && mockNeedsUpstream) {
+      let storedMockForClient: MockData | null = null;
+      if (
+        effectiveRecord === true &&
+        shouldWriteNewProxyRecording(mock as MockData | null) &&
+        shouldWriteProxyRecordOnMiss(effectiveRecord, false)
+      ) {
+        const scenarioLocked = await store.isScenarioLocked(resolvedScenarioName);
+        if (!scenarioLocked) {
+          const requestPayload = {
+            method: upperMethod,
+            url,
+            headers: toPersistedRequestHeaders(headers),
+            data: normalizedRequestBody,
+            queryParams: {},
+          };
+          storedMockForClient = buildRequestOnlyMockData(requestPayload as MockData['request'], {
+            alwaysUseRealApi: true,
+          });
+          const latestRow = await readLatestRowForCallerMerge(
+            store,
+            hash,
+            resolvedScenarioName,
+            mock as MockData | null
+          );
+          applyProxyCorrelationToMockData(
+            storedMockForClient,
+            networkLogCtx,
+            hopIdentity,
+            await catalogHopIdentityPromise,
+            latestRow
+          );
+          const wrote = await store.setByHashInScenario(
+            hash,
+            storedMockForClient,
+            resolvedScenarioName
+          );
+          if (wrote && redisDisk.mirrorWrites) {
+            try {
+              mirrorRecordedMockToDisk({
+                mockDataPath,
+                scenarioName: resolvedScenarioName,
+                hash,
+                mockData: storedMockForClient as any,
+              });
+            } catch (mirrorErr: any) {
+              console.error(
+                '[ProxyRoute] Redis disk mirror write failed:',
+                mirrorErr?.message ?? mirrorErr
+              );
+            }
+          }
+          if (!wrote) {
+            storedMockForClient = null;
+          }
+        }
+      }
+
+      if (debugProxy) {
+        console.log(
+          `[ProxyRoute] client-upstream defer: ${upperMethod} ${url} (hash=${hash.slice(0, 8)}…) (lane=${clientId || '—'})`
+        );
+      }
+      logNetworkEvent({
+        method: upperMethod,
+        url,
+        clientId: clientId || null,
+        deviceId: deviceId || null,
+        source: mock ? 'upstream' : 'mock-miss',
+        status: 0,
+        requestHash: hash,
+        requestHeaders: toRecordStringHeaders(headers),
+        ...proxyNetworkBodyFields(body),
+        errorMessage: 'Upstream deferred to client (relativeUrlPassthrough: same-origin)',
+      });
+      return res.json({
+        proxied: false,
+        source: 'client-upstream',
+        needsClientUpstream: true,
+        hash,
+        clientId: clientId || null,
+        deviceId: deviceId || null,
+        scenarioResolution: resolution,
+        recordedToStore: storedMockForClient != null,
+        ...proxyDateFields,
+        ...proxyTraceResponseFields(res, networkLogCtx, hopIdentity),
+        ...(storedMockForClient ? { storedMock: storedMockForClient } : {}),
+      });
     }
 
     if (!effectiveAllowUpstream) {

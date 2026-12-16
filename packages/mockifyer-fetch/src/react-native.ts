@@ -7,7 +7,14 @@
 
 import { canUseDashboardRedisProxy } from './utils/dashboard-redis-health';
 import { setupMockifyer } from './index';
-import { MemoryProvider, ExpoFileSystemProvider, MockData, HTTPClient, setScenarioLaunchOverride } from '@sgedda/mockifyer-core';
+import {
+  MemoryProvider,
+  ExpoFileSystemProvider,
+  MockData,
+  HTTPClient,
+  setScenarioLaunchOverride,
+  type MockifyerConfig,
+} from '@sgedda/mockifyer-core';
 import {
   logger,
   MOCKIFYER_LAUNCH_ARGUMENT_CLIENT_ID_KEY,
@@ -132,6 +139,12 @@ export interface ReactNativeMockifyerConfig {
    * Alias for {@link ReactNativeMockifyerConfig.baseUrl} — relative URL origin on native builds.
    */
   relativeUrlBase?: string;
+  /**
+   * Where relative URLs go on a mock miss after {@link baseUrl} / {@link relativeUrlBase}.
+   * Maps to {@link MockifyerConfig.relativeUrlPassthrough}. On native (no page origin),
+   * `'same-origin'` falls back to `'base'` behaviour.
+   */
+  relativeUrlPassthrough?: MockifyerConfig['relativeUrlPassthrough'];
   /** Optional: force proxy scenario */
   proxyScenario?: string;
   /**
@@ -362,11 +375,17 @@ export async function setupMockifyerForReactNative(
     );
   }
 
+  const resolvedRelativeUrlPassthrough =
+    options.relativeUrlPassthrough ?? userConfig.relativeUrlPassthrough;
+
   const mergedConfig: typeof userConfig = {
     ...userConfig,
     runtimeMode: resolvedRuntimeMode,
     ...(resolvedSetupClientId ? { clientId: resolvedSetupClientId } : {}),
     ...(resolvedRelativeUrlBase ? { baseUrl: resolvedRelativeUrlBase } : {}),
+    ...(resolvedRelativeUrlPassthrough
+      ? { relativeUrlPassthrough: resolvedRelativeUrlPassthrough }
+      : {}),
     ...(persistOption !== undefined ? { persistRuntimeEnabled: persistOption } : {}),
     ...(typeof initialRuntimeEnabled === 'boolean' ? { initialRuntimeEnabled } : {}),
     ...(shouldApplyLaunchClientId

@@ -36,8 +36,8 @@ import {
   isMockifyerDashboardPlumbingApiUrl,
   resolveRecordingExclusions,
   shouldExcludeRecording,
-  resolveOutboundUrl,
   isRelativeRequestUrl,
+  resolveRelativeUrlRouting,
   mockPassesThroughToRealApi,
   mockShouldServeStoredBody,
   mockShouldBeIncludedInRequestMatch,
@@ -1061,10 +1061,22 @@ export class MockifyerClass {
 
       // Resolve relative URLs against config.baseUrl (native has no page origin; web demos
       // may pin a virtual API origin that differs from window.location.origin).
+      // relativeUrlPassthrough: 'same-origin' keeps the match key on baseUrl but leaves the
+      // network target as the original relative URL (page origin) on miss.
       if (this.config.baseUrl && typeof config.url === 'string' && config.url.trim()) {
-        const absolute = resolveOutboundUrl(config.url, this.config.baseUrl);
-        if (absolute) {
-          config.url = absolute;
+        const routing = resolveRelativeUrlRouting({
+          rawUrl: config.url,
+          baseUrl: this.config.baseUrl,
+          relativeUrlPassthrough: this.config.relativeUrlPassthrough,
+        });
+        if (routing.matchUrl) {
+          config.url = routing.matchUrl;
+        }
+        if (routing.clientHandlesUpstream) {
+          (config as { __mockifyer_networkUrl?: string }).__mockifyer_networkUrl =
+            routing.networkUrl;
+          (config as { __mockifyer_clientHandlesUpstream?: boolean }).__mockifyer_clientHandlesUpstream =
+            true;
         }
       } else if (
         typeof config.url === 'string' &&
