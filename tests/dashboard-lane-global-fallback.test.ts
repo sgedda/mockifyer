@@ -122,6 +122,60 @@ describe('strict lane mode: opt-in global fallback for clients without a lane (#
     expect(r.json.source).toBe('blocked_strict_lane');
   });
 
+  it('defers same-origin upstream to the client when the lane is unassigned', async () => {
+    const originalFetch = global.fetch;
+    const upstreamUrls: string[] = [];
+    global.fetch = (async (input: RequestInfo | URL) => {
+      const href =
+        typeof input === 'string'
+          ? input
+          : 'url' in input && typeof input.url === 'string'
+            ? input.url
+            : String(input);
+      upstreamUrls.push(href);
+      return new Response(JSON.stringify({ leaked: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    try {
+      const deferred = await request(server, 'POST', '/api/proxy', {
+        url: URL,
+        method: 'POST',
+        body: { note: 'visitor' },
+        clientId: CLIENT_ID,
+        strictLaneScenario: true,
+        clientHandlesUpstream: true,
+      });
+      expect(deferred.status).toBe(200);
+      expect(deferred.json).toMatchObject({
+        proxied: false,
+        source: 'client-upstream',
+        needsClientUpstream: true,
+        recordedToStore: false,
+        scenarioResolution: { scenario: null, resolutionSource: 'lane_redis' },
+      });
+      expect(deferred.json.response).toBeUndefined();
+      expect(upstreamUrls.some((href) => href.includes('api.example.com'))).toBe(false);
+
+      const offline = await request(server, 'POST', '/api/proxy', {
+        url: URL,
+        method: 'GET',
+        clientId: CLIENT_ID,
+        strictLaneScenario: true,
+        allowUpstream: false,
+        clientHandlesUpstream: true,
+      });
+      expect(offline.status).toBe(200);
+      expect(offline.json.needsClientUpstream).toBe(true);
+      expect(offline.json.source).toBe('client-upstream');
+      expect(upstreamUrls.some((href) => href.includes('api.example.com'))).toBe(false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   it('when enabled, a client id without a lane is served from the global scenario', async () => {
     const put = await request(server, 'PUT', '/api/client-lanes/settings/global-fallback', { enabled: true });
     expect(put.json).toEqual({ success: true, laneGlobalFallback: true });
