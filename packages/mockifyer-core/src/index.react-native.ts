@@ -99,6 +99,7 @@ export * from './utils/atlas-trace-replay';
 export * from './utils/atlas-syntax-highlight';
 export * from './utils/atlas-doc-data';
 export * from './utils/atlas-har';
+export * from './utils/atlas-duration';
 export * from './utils/atlas-usage';
 export * from './utils/atlas-screenshot';
 export * from './utils/atlas-request-scrubber';

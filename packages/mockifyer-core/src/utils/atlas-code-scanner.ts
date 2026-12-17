@@ -1,11 +1,34 @@
 /**
  * Static code scanner for Atlas endpoint discovery.
  * Uses TypeScript Compiler API to find fetch/axios calls and resolve URLs.
+ *
+ * `typescript` is loaded lazily so report generation without a code scan does
+ * not require the optional dependency.
  */
 
-import * as ts from 'typescript';
 import * as fs from 'fs';
 import * as path from 'path';
+import type * as TsTypes from 'typescript';
+
+type TypescriptModule = typeof import('typescript');
+
+/** Populated on first scan — never import typescript at module load time. */
+let ts: TypescriptModule = undefined as unknown as TypescriptModule;
+let tsLoaded = false;
+
+function ensureTypescript(): void {
+  if (tsLoaded) return;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    ts = require('typescript') as TypescriptModule;
+    tsLoaded = true;
+  } catch {
+    throw new Error(
+      "Cannot find module 'typescript'. Atlas code scanning requires the optional dependency \"typescript\". " +
+        'Install it (`npm i -D typescript`), or disable the scan with skipCodeScan: true / by omitting codeScanDirs.'
+    );
+  }
+}
 
 export interface ScannedEndpoint {
   method: string;
@@ -34,9 +57,9 @@ interface AxiosInstance {
  * Resolve string literal, template string, or const reference to a URL.
  */
 function resolveUrlExpression(
-  node: ts.Node,
-  sourceFile: ts.SourceFile,
-  checker: ts.TypeChecker,
+  node: TsTypes.Node,
+  sourceFile: TsTypes.SourceFile,
+  checker: TsTypes.TypeChecker,
   constants: Map<string, string>,
   maxDepth: number = 3
 ): string | null {
@@ -113,7 +136,7 @@ function resolveUrlExpression(
   if (ts.isCallExpression(node) && node.arguments.length === 0 && ts.isIdentifier(node.expression)) {
     const fnName = node.expression.text;
     // Try to find the function declaration in the same file
-    let fnDecl: ts.FunctionDeclaration | undefined;
+    let fnDecl: TsTypes.FunctionDeclaration | undefined;
     ts.forEachChild(sourceFile, function visit(n) {
       if (ts.isFunctionDeclaration(n) && n.name?.text === fnName) {
         fnDecl = n;
@@ -212,7 +235,7 @@ function cleanUrlTemplate(url: string): string {
 /**
  * Extract method from fetch/axios call or default to GET.
  */
-function extractMethod(node: ts.CallExpression, sourceFile: ts.SourceFile): string {
+function extractMethod(node: TsTypes.CallExpression, sourceFile: TsTypes.SourceFile): string {
   // axios.get, axios.post, etc.
   if (ts.isPropertyAccessExpression(node.expression)) {
     const methodName = node.expression.name.text.toUpperCase();
@@ -252,10 +275,10 @@ function extractMethod(node: ts.CallExpression, sourceFile: ts.SourceFile): stri
 /**
  * Find axios.create calls and track base URLs.
  */
-function findAxiosInstances(sourceFile: ts.SourceFile, checker: ts.TypeChecker, constants: Map<string, string>): AxiosInstance[] {
+function findAxiosInstances(sourceFile: TsTypes.SourceFile, checker: TsTypes.TypeChecker, constants: Map<string, string>): AxiosInstance[] {
   const instances: AxiosInstance[] = [];
 
-  function visit(node: ts.Node) {
+  function visit(node: TsTypes.Node) {
     // Look for axios.create({ baseURL: '...' })
     if (ts.isCallExpression(node) &&
         ts.isPropertyAccessExpression(node.expression) &&
@@ -293,10 +316,10 @@ function findAxiosInstances(sourceFile: ts.SourceFile, checker: ts.TypeChecker, 
 /**
  * Collect string constants and config values from the file.
  */
-function collectConstants(sourceFile: ts.SourceFile): Map<string, string> {
+function collectConstants(sourceFile: TsTypes.SourceFile): Map<string, string> {
   const constants = new Map<string, string>();
 
-  function tryResolve(node: ts.Node): string | null {
+  function tryResolve(node: TsTypes.Node): string | null {
     if (ts.isStringLiteral(node)) {
       return node.text;
     }
@@ -342,7 +365,7 @@ function collectConstants(sourceFile: ts.SourceFile): Map<string, string> {
     if (ts.isCallExpression(node) && node.arguments.length === 0 && ts.isIdentifier(node.expression)) {
       const fnName = node.expression.text;
       // Try to find function in same file
-      let fnDecl: ts.FunctionDeclaration | undefined;
+      let fnDecl: TsTypes.FunctionDeclaration | undefined;
       ts.forEachChild(sourceFile, function visitFn(n) {
         if (ts.isFunctionDeclaration(n) && n.name?.text === fnName) {
           fnDecl = n;
@@ -386,7 +409,7 @@ function collectConstants(sourceFile: ts.SourceFile): Map<string, string> {
     return null;
   }
 
-  function visit(node: ts.Node) {
+  function visit(node: TsTypes.Node) {
     // const BASE_URL = 'https://...' or process.env.X ?? 'https://...'
     if (ts.isVariableDeclaration(node) &&
         ts.isIdentifier(node.name) &&
@@ -420,16 +443,16 @@ function collectConstants(sourceFile: ts.SourceFile): Map<string, string> {
  */
 function scanSourceFile(
   filePath: string,
-  sourceFile: ts.SourceFile,
-  checker: ts.TypeChecker
+  sourceFile: TsTypes.SourceFile,
+  checker: TsTypes.TypeChecker
 ): ScannedEndpoint[] {
   const endpoints: ScannedEndpoint[] = [];
   const constants = collectConstants(sourceFile);
   const axiosInstances = findAxiosInstances(sourceFile, checker, constants);
 
   // Get component/function name if in a React component or function
-  function getContainingComponentName(node: ts.Node): string | undefined {
-    let current: ts.Node | undefined = node;
+  function getContainingComponentName(node: TsTypes.Node): string | undefined {
+    let current: TsTypes.Node | undefined = node;
     while (current) {
       // Function declaration: function MyComponent() {}
       if (ts.isFunctionDeclaration(current) && current.name) {
@@ -449,7 +472,7 @@ function scanSourceFile(
     return undefined;
   }
 
-  function visit(node: ts.Node) {
+  function visit(node: TsTypes.Node) {
     if (ts.isCallExpression(node)) {
       const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart());
       const componentName = getContainingComponentName(node);
@@ -606,6 +629,7 @@ export function scanCodeForEndpoints(
     wrapperFunctions?: Array<{ name: string; urlArgIndex: number }>;
   }
 ): ScanResult {
+  ensureTypescript();
   const endpoints: ScannedEndpoint[] = [];
   const errors: Array<{ file: string; message: string }> = [];
   const exclude = options?.exclude || ['node_modules', 'dist', 'build', '.git'];
@@ -650,7 +674,7 @@ export function scanCodeForEndpoints(
             );
 
             // Create a minimal program for type checking
-            const compilerOptions: ts.CompilerOptions = {
+            const compilerOptions: TsTypes.CompilerOptions = {
               target: ts.ScriptTarget.Latest,
               module: ts.ModuleKind.ESNext,
               allowJs: true,

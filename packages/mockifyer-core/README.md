@@ -88,7 +88,19 @@ setupMockifyer({
 Generate interactive Atlas HTML from a DevTools HAR or from Playwright dashboard traffic:
 
 - **[Atlas in 5 minutes](../../docs/ATLAS_IN_5_MINUTES.md)** — export a HAR (Chrome/Edge/Firefox/Safari, Charles/Proxyman, or Playwright `recordHar`), then `mockifyer-atlas-har --har …` (secrets redacted by default; `--no-redact` to keep them) or the Playwright reporter
-- Package entry: `@sgedda/mockifyer-core/playwright` (optional peer `@playwright/test`)
+- Package entry: `@sgedda/mockifyer-core/playwright` (optional peers `@playwright/test`, `typescript` for code scan only)
+
+### `mockifyer-atlas-har` import options
+
+| Flag | Meaning |
+|------|---------|
+| `--include <pattern>` | Whitelist URL (glob or `/regex/`; repeatable) |
+| `--exclude <pattern>` | Drop URL (glob or `/regex/`; repeatable) |
+| `--include-all` | Keep every entry (then apply `--exclude`) |
+| `--no-dedupe` | Keep page + service-worker duplicates (default dedupes, preferring a response body) |
+| `-s, --scenario` | Fallback step label when HAR pages/comments are absent |
+
+Per-entry labels prefer `entry.comment`, then `pages[].title` via `pageref`, then `-s`.
 
 ## Documentation
 

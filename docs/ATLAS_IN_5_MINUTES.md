@@ -74,22 +74,38 @@ Useful flags (from the CLI `--help`):
 | `--har <path>` | Input HAR 1.2 |
 | `--atlas-dir <path>` | Output directory (default `./atlas-report`) |
 | `--title <name>` | Atlas title |
-| `-s, --scenario <name>` | Scenario field on imported hops |
+| `-s, --scenario <name>` | Fallback scenario when an entry has no page/comment label |
 | `--include-all` | Keep every HAR entry (no API filter) |
-| `--include <pattern>` | Force-keep URL (glob or `/regex/`; repeatable) |
-| `--exclude <pattern>` | Force-drop URL (glob or `/regex/`; repeatable) |
+| `--include <pattern>` | Whitelist URL (glob or `/regex/`; repeatable — only matching kept) |
+| `--exclude <pattern>` | Force-drop URL (glob or `/regex/`; repeatable; matches ignore `?query`) |
 | `--keep-html-api` | Keep `text/html` from API-like hosts/paths (`api.`, `/api/`, …) |
 | `--no-redact` | Keep Authorization/Cookie/API-key headers and secret query params |
+| `--no-dedupe` | Keep page + service-worker duplicate requests (default: prefer entry with a response body) |
+
+**Per-entry step labels:** when a HAR has `log.pages[]` and entries with `pageref`, Atlas uses each page’s `title` (or id) as the hop `scenario`. Plain `entry.comment` values (e.g. Playwright `test.step` names) are used the same way. `-s/--scenario` is only the fallback.
 
 ```bash
 # Keep everything from the capture
 npx -p @sgedda/mockifyer-core mockifyer-atlas-har --har ./capture.har --include-all
 
-# Pin or drop specific URLs
+# Whitelist an API host, or drop static assets under --include-all
 npx -p @sgedda/mockifyer-core mockifyer-atlas-har \
   --har ./capture.har \
   --include '*://api.example.com/*' \
   --exclude '*/healthz'
+
+npx -p @sgedda/mockifyer-core mockifyer-atlas-har \
+  --har ./capture.har \
+  --include-all \
+  --exclude '*.js' \
+  --exclude '*.css' \
+  --exclude '*.png'
+
+# Multi-step HAR: labels come from pages/comments; -s is fallback only
+npx -p @sgedda/mockifyer-core mockifyer-atlas-har \
+  --har ./journey.har \
+  --atlas-dir ./atlas-out \
+  --scenario default
 
 # Keep secrets from the HAR (default is to redact)
 npx -p @sgedda/mockifyer-core mockifyer-atlas-har --har ./capture.har --no-redact
