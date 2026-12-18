@@ -24,6 +24,9 @@ import { createDashboardMockStore } from '../utils/create-dashboard-mock-store';
 import { isCentralizedDashboardProvider } from '../utils/dashboard-provider';
 import {
   DEMO_UPSTREAM_LOOSEN_MESSAGE,
+  demoModeScenarioStructuralMutationError,
+  scenarioHasProtectedUpstreamBlocks,
+  type DemoScenarioStructuralVerb,
 } from '../utils/demo-upstream-harden';
 import { resolveDashboardDemoOptions } from '../utils/demo-mode';
 import {
@@ -35,6 +38,7 @@ import {
   renameEntireScenario,
   parseScenarioImportRequest,
 } from '../utils/scenario-bundle';
+import { readDomainPathRulesFile } from '../utils/domain-path-rules-store';
 import { getAtlasStore } from '../utils/atlas-store';
 import { createNetworkLogStore } from '../utils/network-log-store';
 import { resetReplayModesInScenarioFolder } from '../utils/scenario-clone-replay-mode';
@@ -605,6 +609,46 @@ async function clearEphemeralScenarioSidecars(
 }
 
 /**
+ * Demo-mode: refuse delete/rename when the scenario still has upstream blocks.
+ * Returns a 403-style details string, or null when the mutation is allowed.
+ */
+async function demoModeScenarioStructuralGuard(
+  mockDataPath: string,
+  config: ReturnType<typeof getDashboardContext>['config'],
+  scenario: string,
+  verb: DemoScenarioStructuralVerb
+): Promise<string | null> {
+  if (!resolveDashboardDemoOptions(config).demoMode) {
+    return null;
+  }
+
+  let domainPathRules = readDomainPathRulesFile(mockDataPath, scenario);
+  let scenarioAllowUpstream: boolean | null | undefined;
+
+  if (isCentralizedDashboardProvider(config.provider)) {
+    const store = createDashboardMockStore(config, mockDataPath);
+    try {
+      const [fromStore, proxy] = await Promise.all([
+        store.getDomainPathRules(scenario),
+        store.getProxyConfig(scenario),
+      ]);
+      domainPathRules = { ...domainPathRules, ...fromStore };
+      scenarioAllowUpstream = proxy?.allowUpstream;
+    } finally {
+      await store.close().catch(() => undefined);
+    }
+  }
+
+  return demoModeScenarioStructuralMutationError(
+    scenarioHasProtectedUpstreamBlocks({
+      domainPathRules,
+      scenarioAllowUpstream,
+    }),
+    verb
+  );
+}
+
+/**
  * Empty recorded mocks for a scenario. Keeps the scenario, date config, lock, and domain-path rules.
  * POST /api/scenario-config/clear-mocks  { scenario }
  */
@@ -675,6 +719,19 @@ router.post('/delete', async (req: Request, res: Response) => {
     const scenarios = await listDashboardScenarios(mockDataPath, config);
     if (!scenarios.includes(sanitized)) {
       return res.status(404).json({ error: `Scenario "${sanitized}" does not exist` });
+    }
+
+    const demoStructuralError = await demoModeScenarioStructuralGuard(
+      mockDataPath,
+      config,
+      sanitized,
+      'delete'
+    );
+    if (demoStructuralError) {
+      return res.status(403).json({
+        error: 'Forbidden in demo mode',
+        details: demoStructuralError,
+      });
     }
 
     if (isCentralizedDashboardProvider(config.provider)) {
@@ -783,6 +840,19 @@ router.post('/rename', async (req: Request, res: Response) => {
           nameConflict === to
             ? `Scenario "${to}" already exists`
             : `Scenario name "${to}" conflicts with existing "${nameConflict}" (names must be unique ignoring case)`,
+      });
+    }
+
+    const demoStructuralError = await demoModeScenarioStructuralGuard(
+      mockDataPath,
+      config,
+      from,
+      'rename'
+    );
+    if (demoStructuralError) {
+      return res.status(403).json({
+        error: 'Forbidden in demo mode',
+        details: demoStructuralError,
       });
     }
 

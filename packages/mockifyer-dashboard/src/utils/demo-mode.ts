@@ -122,6 +122,8 @@ function pathStartsWith(normalized: string, prefix: string): boolean {
  * Domain-path / import upstream policy: demo mode may only add or tighten
  * allowUpstream:false blocks; removals and false→true flips are refused while
  * the rest of the request still applies (see demo-upstream-harden.ts).
+ * Scenarios that already carry any allowUpstream:false block cannot be deleted
+ * or renamed (delete+recreate / rename-away would drop the blocks).
  */
 export function isDemoModeAllowedMutation(method: string, path: string): boolean {
   const m = method.toUpperCase();
