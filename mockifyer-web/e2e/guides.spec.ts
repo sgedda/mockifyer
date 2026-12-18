@@ -34,6 +34,15 @@ test.describe('Guide Pages', () => {
     await expect(page.getByText(/MSW uses in-code handlers/i)).toBeVisible();
   });
 
+  test('should load Mockifyer vs Playwright comparison', async ({ page }) => {
+    await page.goto('/guides/mockifyer-vs-playwright');
+    await expect(
+      page.getByRole('heading', { name: /Mockifyer vs Playwright only/i })
+    ).toBeVisible();
+    await expect(page.getByText(/live scenario switching/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /When to use which/i })).toBeVisible();
+  });
+
   test('should load How to mock API calls in React Native guide', async ({ page }) => {
     await page.goto('/guides/how-to-mock-api-calls-in-react-native');
     await expect(
@@ -70,6 +79,7 @@ test.describe('Guide Pages', () => {
       '/guides/stable-react-native-e2e',
       '/guides/mock-drift',
       '/guides/react-native-without-msw',
+      '/guides/mockifyer-vs-playwright',
       '/guides/how-to-mock-api-calls-in-react-native',
       '/guides/atlas-from-playwright',
       '/guides/how-atlas-works',

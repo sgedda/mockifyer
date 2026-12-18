@@ -83,6 +83,7 @@ export const CONTENT_ROUTES_WITH_FULL_BODY = new Set([
   '/guides/stable-react-native-e2e',
   '/guides/mock-drift',
   '/guides/react-native-without-msw',
+  '/guides/mockifyer-vs-playwright',
   '/guides/browser-record-replay',
   '/guides/mockifyer-atlas',
   '/guides/atlas-from-playwright',
@@ -232,6 +233,27 @@ const GUIDE_BODIES: Record<string, Omit<PrerenderBodyContent, 'links'>> = {
         paragraphs: [
           'MSW relies on service workers in the browser and Node interception on the server. React Native has neither. Mockifyer patches fetch at the app layer so the same record-replay workflow works on simulators and devices.',
           'Use launch_client mode for Maestro or Detox, Hybrid storage for Expo, and the dashboard proxy when physical devices need a shared mock lane.',
+        ],
+      },
+    ],
+  },
+  '/guides/mockifyer-vs-playwright': {
+    h1: 'Mockifyer vs Playwright only, for a React Native app',
+    summary:
+      'Where Mockifyer adds something over Playwright page.route, page.clock and geolocation for React Native/Expo apps, where Playwright alone is enough, and how the two complement each other.',
+    sections: [
+      {
+        heading: 'Bottom line',
+        paragraphs: [
+          'Playwright alone covered date and location at startup, errors, delays, empty states and partial overrides in a side-by-side Resfeber run (13 of 17 tests). Mockifyer adds live scenario switching, native React Native and Maestro, server-side mocks, coherent date/location/data worlds, and reuse outside a single test run.',
+          "They complement each other: Playwright or Maestro drives and asserts; Mockifyer supplies the world. Mockifyer's own e2e suite is a Playwright suite that switches scenarios through the dashboard.",
+        ],
+      },
+      {
+        heading: 'When to use which',
+        paragraphs: [
+          'Use Playwright alone for scripted browser checks, one-off page.route injections, and zero extra dependencies. Add Mockifyer when scenarios must change live, run natively, reach backend upstream calls, keep data aligned to a simulated date, or be shared with people who do not write tests.',
+          'Recording is selective: request stubs keep calling the live API until a mock is activated. relativeUrlPassthrough same-origin is on main for hosted demos but not released on npm yet.',
         ],
       },
     ],
@@ -432,6 +454,7 @@ function buildComparisonsBody(): PrerenderBodyContent {
       ...NAV_LINKS.filter((link) => link.href !== '/comparisons'),
       { href: '/guides/how-to-mock-api-calls-in-react-native', label: 'How to Mock API Calls in React Native' },
       { href: '/guides/react-native-without-msw', label: 'MSW vs Recording in React Native' },
+      { href: '/guides/mockifyer-vs-playwright', label: 'Mockifyer vs Playwright only' },
       { href: '/guides/mock-drift', label: 'Stop Mock Drift' },
     ],
   }

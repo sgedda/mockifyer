@@ -518,6 +518,7 @@ const HTML_ROUTES_FALLBACK = [
   '/guides/atlas-from-playwright',
   '/guides/how-atlas-works',
   '/guides/react-native-without-msw',
+  '/guides/mockifyer-vs-playwright',
   '/guides/how-to-mock-api-calls-in-react-native',
   '/guides/browser-record-replay',
   '/guides/streaming',
