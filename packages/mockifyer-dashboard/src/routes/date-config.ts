@@ -74,6 +74,31 @@ function resolveRequestClientId(req: Request): string | undefined {
   return undefined;
 }
 
+function queryFlagEnabled(value: unknown): boolean {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (typeof raw !== 'string') {
+    return false;
+  }
+  return /^(1|true|yes)$/i.test(raw.trim());
+}
+
+/**
+ * Scenario name from `?scenario=` when the caller set `explicitScenario=1`
+ * (date poll for `proxy.scenario` / a launch scenario). Invalid names are ignored
+ * so a query value cannot select a path outside the mock-data root.
+ */
+function resolveExplicitDateScenarioQuery(req: Request): string | null {
+  if (!queryFlagEnabled(req.query.explicitScenario)) {
+    return null;
+  }
+  const raw = req.query.scenario;
+  const scenario = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof scenario !== 'string') {
+    return null;
+  }
+  return sanitizeScenarioCandidate(scenario);
+}
+
 function computeCurrentDate(dateManipulation: {
   fixedDate?: string | null;
   offset?: number;
@@ -147,12 +172,18 @@ router.get('/', async (req: Request, res: Response) => {
       const store = openCentralStore(mockDataPath, config);
       try {
         const clientId = resolveRequestClientId(req);
-        // Prefer clientId (lane) over ?scenario= so a stale/implicit body scenario from the
-        // app (e.g. scenario=default) cannot pin Date Config away from the lane mapping.
+        // Prefer clientId (lane) over an implicit ?scenario= (web used to send scenario=default)
+        // so that value cannot pin Date Config away from the lane mapping.
+        // explicitScenario=1 is the date-poll signal for proxy.scenario / a launch scenario:
+        // load that scenario's Date Config (lane date still overlays when set).
         // Dashboard UI that edits a scenario without a lane still uses ?scenario= alone.
-        const scenario = clientId
-          ? await store.getResolvedScenario(undefined, clientId)
-          : await resolveScenarioForRoute(mockDataPath, config.provider, scenarioParam, store);
+        const explicitScenarioName = resolveExplicitDateScenarioQuery(req);
+        const scenario =
+          clientId && !explicitScenarioName
+            ? await store.getResolvedScenario(undefined, clientId)
+            : explicitScenarioName
+              ? explicitScenarioName
+              : await resolveScenarioForRoute(mockDataPath, config.provider, scenarioParam, store);
         const redisDoc = await store.getDateConfig(scenario);
         const laneDateDoc = clientId
           ? await store.getLaneDateConfig(clientId).catch(() => null)
