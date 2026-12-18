@@ -53,6 +53,7 @@ import {
   tryMirrorDomainPathRulesToDisk,
   writeDomainPathRulesFile,
 } from '../utils/domain-path-rules-store';
+import { rejectDemoModeUpstreamFetch } from '../middleware/demo-guards';
 import { demoModeDomainPathRuleMutationError } from '../utils/demo-upstream-harden';
 import { resolveDashboardDemoOptions } from '../utils/demo-mode';
 import { favoriteIdForMock } from '../utils/favorites-store';
@@ -1841,6 +1842,9 @@ router.post('/*/refresh-from-live', async (req: Request, res: Response) => {
   try {
     const relativeName = req.params[0];
     const { mockDataPath, config } = getDashboardContext(req);
+    if (rejectDemoModeUpstreamFetch(config, res)) {
+      return;
+    }
     const clientId =
       typeof req.body?.clientId === 'string' && req.body.clientId.trim()
         ? req.body.clientId.trim()

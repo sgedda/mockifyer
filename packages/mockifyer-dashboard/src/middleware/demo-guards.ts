@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import {
   DEMO_MODE_BLOCKED_MESSAGE,
   isDemoModeAllowedMutation,
+  resolveDashboardDemoOptions,
   type DashboardDemoOptions,
 } from '../utils/demo-mode';
 
@@ -32,9 +33,29 @@ export function createDemoModeGuard(options: DashboardDemoOptions) {
       return;
     }
 
-    res.status(403).json({
-      error: 'Forbidden in demo mode',
-      details: DEMO_MODE_BLOCKED_MESSAGE,
-    });
+    res.status(403).json(demoModeForbiddenBody());
   };
+}
+
+/** 403 body for demo-mode blocks. Shared by the guard and upstream-fetch handlers. */
+export function demoModeForbiddenBody(): { error: string; details: string } {
+  return {
+    error: 'Forbidden in demo mode',
+    details: DEMO_MODE_BLOCKED_MESSAGE,
+  };
+}
+
+/**
+ * Stop a handler that would fetch upstream when demo mode is on.
+ * Returns true when the response has already been sent.
+ */
+export function rejectDemoModeUpstreamFetch(
+  config: { demoMode?: boolean } | undefined,
+  res: Response
+): boolean {
+  if (!resolveDashboardDemoOptions(config).demoMode) {
+    return false;
+  }
+  res.status(403).json(demoModeForbiddenBody());
+  return true;
 }

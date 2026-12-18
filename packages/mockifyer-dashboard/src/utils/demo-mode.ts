@@ -110,14 +110,32 @@ function pathStartsWith(normalized: string, prefix: string): boolean {
 }
 
 /**
+ * Routes that perform a server-side fetch of a stored or imported URL and may
+ * persist the body. Demo mode must not expose these: scenario import can plant
+ * any request URL, and these handlers do not use the proxy upstream allow-list.
+ */
+export function isDemoModeUpstreamFetchPath(method: string, path: string): boolean {
+  const m = method.toUpperCase();
+  if (m !== 'POST') return false;
+  const normalized = path.replace(/\/+$/, '') || '/';
+  if (normalized.endsWith('/refresh-from-live')) return true;
+  return (
+    normalized === '/api/drift/check' ||
+    normalized === '/api/drift/accept' ||
+    normalized === '/api/drift/accept-all-warnings'
+  );
+}
+
+/**
  * Mutating routes allowed in demo mode.
  * Path is the Express mount-relative path (e.g. `/api/scenario-config/set`).
  *
  * Allowed: mock/scenario catalog edits, lanes, date config, overrides, favorites,
- * fixture pool, drift accept, proxy/network ingest, domain-path-rules (harden
- * only — see demo-upstream-harden.ts), and manual demo reset.
+ * fixture pool, drift snooze/ignore-field, proxy/network ingest, domain-path-rules
+ * (harden only — see demo-upstream-harden.ts), and manual demo reset.
  * Blocked: proxy-config (recording / scenario allowUpstream), network-events
- * config/clear, memory wipe, atlas admin deletes, etc.
+ * config/clear, memory wipe, atlas admin deletes, and any route that fetches an
+ * upstream URL and can write that body back (`refresh-from-live`, drift check/accept).
  *
  * Domain-path / import upstream policy: demo mode may only add or tighten
  * allowUpstream:false blocks; removals and false→true flips are refused while
@@ -128,6 +146,10 @@ export function isDemoModeAllowedMutation(method: string, path: string): boolean
   if (m === 'OPTIONS' || m === 'GET' || m === 'HEAD') return true;
 
   const normalized = path.replace(/\/+$/, '') || '/';
+
+  if (isDemoModeUpstreamFetchPath(m, normalized)) {
+    return false;
+  }
 
   if (m === 'POST' && normalized === DEMO_RESET_PATH) {
     return true;
