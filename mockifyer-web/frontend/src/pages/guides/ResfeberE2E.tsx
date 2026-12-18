@@ -1294,6 +1294,9 @@ COUNT 'failOnMissingMock': 0`}
       <section className="border-t border-border pt-10">
         <p className="text-muted-foreground mb-4">Looking for more testing patterns?</p>
         <div className="flex flex-wrap gap-3">
+          <Link to="/guides/mockifyer-vs-playwright">
+            <Button variant="outline">Mockifyer vs Playwright only</Button>
+          </Link>
           <Link to="/e2e-tutorial">
             <Button variant="outline">WanderWeird E2E Tutorial</Button>
           </Link>

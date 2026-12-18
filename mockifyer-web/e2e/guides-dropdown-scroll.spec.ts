@@ -35,6 +35,7 @@ test.describe('Guides Dropdown After Scroll', () => {
     await expect(page.getByRole('menuitem', { name: 'Reproduce Tester Bugs' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Stable React Native E2E' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'React Native: Handlers vs Recording' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Mockifyer vs Playwright only' })).toBeVisible();
   });
 
   test('should keep header visible and open dropdown after scrolling on mobile', async ({ page }) => {

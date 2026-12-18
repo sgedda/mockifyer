@@ -55,6 +55,7 @@ const ROUTE_CONFIG = {
   "/guides/how-atlas-works": { priority: "0.7", changefreq: "monthly" },
   "/guides/how-to-mock-api-calls-in-react-native": { priority: "0.7", changefreq: "monthly" },
   "/guides/react-native-without-msw": { priority: "0.7", changefreq: "monthly" },
+  "/guides/mockifyer-vs-playwright": { priority: "0.7", changefreq: "monthly" },
   "/guides/reproduce-tester-bugs": { priority: "0.7", changefreq: "monthly" },
   "/guides/stable-react-native-e2e": { priority: "0.7", changefreq: "monthly" },
   "/guides/browser-record-replay": { priority: "0.7", changefreq: "monthly" },

@@ -280,6 +280,7 @@ export const GUIDE_ITEMS: GuideItem[] = [
   { href: '/guides/how-atlas-works', label: 'How Atlas Works' },
   { href: '/guides/atlas-from-playwright', label: 'Generate Atlas from Playwright E2E' },
   { href: '/guides/react-native-without-msw', label: 'React Native: Handlers vs Recording' },
+  { href: '/guides/mockifyer-vs-playwright', label: 'Mockifyer vs Playwright only' },
   { href: '/guides/browser-record-replay', label: 'Record and Replay HTTP in the Browser' },
   { href: '/guides/streaming', label: 'Mocking SSE and Streaming APIs' },
   { href: '/guides/resfeber-e2e', label: 'Testing a Real Travel App Against Third-Party APIs' },

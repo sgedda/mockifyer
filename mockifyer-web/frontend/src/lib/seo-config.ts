@@ -115,6 +115,12 @@ export const PAGE_SEO: Record<string, PageSeoConfig> = {
       'Compare MSW and Mockifyer for React Native. Recording works on device with no service worker, supports Expo and bare React Native.',
     path: '/guides/react-native-without-msw',
   },
+  '/guides/mockifyer-vs-playwright': {
+    title: 'Mockifyer vs Playwright only for React Native',
+    description:
+      'Compare Mockifyer and Playwright-only for React Native/Expo: live scenarios, Maestro, server mocks, coherent worlds, and when to use each.',
+    path: '/guides/mockifyer-vs-playwright',
+  },
   '/guides/browser-record-replay': {
     title: 'Record and Replay HTTP in the Browser',
     description:

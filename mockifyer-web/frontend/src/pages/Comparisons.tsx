@@ -1,5 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ExternalLink } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 interface ComparisonTool {
   name: string
@@ -241,6 +242,38 @@ export default function Comparisons() {
           A fair comparison of Mockifyer with other API mocking tools, based on official documentation.
         </p>
       </header>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Deep-dive comparisons</CardTitle>
+          <CardDescription>
+            Longer write-ups that go beyond the feature matrix below
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Link
+              to="/guides/mockifyer-vs-playwright"
+              className="block rounded-md border border-border p-4 transition-colors hover:border-primary/40"
+            >
+              <h3 className="font-semibold mb-1">Mockifyer vs Playwright only</h3>
+              <p className="text-sm text-muted-foreground">
+                Live scenarios, native React Native &amp; Maestro, server-side mocks, and when
+                Playwright alone is enough — based on a Resfeber side-by-side run.
+              </p>
+            </Link>
+            <Link
+              to="/guides/react-native-without-msw"
+              className="block rounded-md border border-border p-4 transition-colors hover:border-primary/40"
+            >
+              <h3 className="font-semibold mb-1">MSW vs Recording in React Native</h3>
+              <p className="text-sm text-muted-foreground">
+                Handlers versus record-replay on device: trade-offs for Expo and bare React Native.
+              </p>
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
