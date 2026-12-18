@@ -63,6 +63,10 @@ export function writeCrashIncidentHtmlFile(
   return undefined;
 }
 
+export function buildAtlasStepSummaryHtml(_events: readonly unknown[]): string {
+  return '';
+}
+
 export function buildAtlasDocHtmlFiles(_map: unknown): Record<string, string> {
   return {};
 }

@@ -600,6 +600,35 @@ pre.json {
 .atlas-endpoint-table tr:last-child td {
   border-bottom: none;
 }
+.atlas-step-summary {
+  margin: 0 0 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--card));
+}
+.atlas-step-summary h2 {
+  margin: 0 0 0.65rem;
+  font-size: 1rem;
+}
+.atlas-step-summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.atlas-step-summary-table th,
+.atlas-step-summary-table td {
+  text-align: left;
+  padding: 0.45rem 0.55rem;
+  border-bottom: 1px solid hsl(var(--border));
+  vertical-align: top;
+}
+.atlas-step-summary-table th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+  background: hsl(var(--muted));
+}
 .method {
   display: inline-block;
   padding: 0.15rem 0.45rem;
@@ -1514,6 +1543,7 @@ function slimNetworkEvent(
   const slim: Record<string, unknown> = {
     id: ev.id,
     timestamp: ev.timestamp,
+    scenario: ev.scenario,
     method: ev.method,
     url: ev.url,
     path: ev.path,
@@ -1543,6 +1573,39 @@ function slimNetworkEvent(
   if (ev.kind) slim.kind = ev.kind;
   if (ev.anomalyFlags?.length) slim.anomalyFlags = ev.anomalyFlags;
   return slim;
+}
+
+/** Static HTML step/scenario summary for crawlers (no JS required). */
+export function buildAtlasStepSummaryHtml(events: readonly NetworkEvent[]): string {
+  const steps = new Map<string, { count: number; endpoints: Set<string> }>();
+  for (const ev of events) {
+    const label = (ev.scenario || '').trim() || 'Unattributed';
+    let row = steps.get(label);
+    if (!row) {
+      row = { count: 0, endpoints: new Set() };
+      steps.set(label, row);
+    }
+    row.count += 1;
+    const endpoint = `${(ev.method || '?').toUpperCase()} ${ev.path || ev.url || ''}`.trim();
+    if (endpoint) row.endpoints.add(endpoint);
+  }
+  if (steps.size === 0) return '';
+
+  const rows = [...steps.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([label, row]) => {
+      const endpoints = [...row.endpoints].sort().map((ep) => escapeHtml(ep)).join('<br/>');
+      return `<tr><td>${escapeHtml(label)}</td><td>${row.count}</td><td>${endpoints || '—'}</td></tr>`;
+    })
+    .join('');
+
+  return `<section class="atlas-step-summary" aria-label="Step summary">
+  <h2>Steps</h2>
+  <table class="atlas-step-summary-table">
+    <thead><tr><th>Step</th><th>Requests</th><th>Endpoints</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+</section>`;
 }
 
 function interactiveClientScript(): string {
@@ -1975,6 +2038,14 @@ function expandErrorContextHops(list, analyzeFn) {
 }
 /** Default slow threshold (ms) — matches detectResponseAnomalies; override via DATA.slowThresholdMs / MOCKIFYER_ATLAS_SLOW_MS. */
 var ATLAS_DEFAULT_SLOW_MS = 3000;
+/** Round durations for display (avoid float noise like 99.64200000000001ms). */
+function formatDurationMs(ms) {
+  if (typeof ms !== 'number' || !isFinite(ms)) return '';
+  var abs = Math.abs(ms);
+  var rounded = abs >= 10 ? Math.round(ms) : Math.round(ms * 10) / 10;
+  if (Math.abs(rounded) >= 10 || rounded === Math.floor(rounded)) return String(rounded) + 'ms';
+  return rounded.toFixed(1) + 'ms';
+}
 function isSlowHop(e, thresholdMs) {
   var th = typeof thresholdMs === 'number' && thresholdMs > 0 ? thresholdMs : ATLAS_DEFAULT_SLOW_MS;
   var dur = typeof e.durationMs === 'number' ? e.durationMs : e._estimatedDurationMs;
@@ -2004,7 +2075,7 @@ function hopDurationBadgeHtml(e, thresholdMs) {
   if (dur == null) return '';
   var slow = typeof dur === 'number' && dur >= (thresholdMs || ATLAS_DEFAULT_SLOW_MS);
   var estimated = e.durationMs == null && e._estimatedDurationMs != null;
-  var label = String(dur) + 'ms' + (estimated ? '~' : '');
+  var label = formatDurationMs(dur) + (estimated ? '~' : '');
   if (!slow) {
     return ' <span class="badge' + (estimated ? ' dur-est' : '') + '" title="' + (estimated ? 'Estimated from child hop span (parent duration not captured)' : '') + '">' + label + '</span>';
   }
@@ -2017,7 +2088,7 @@ function renderSlowPanelHtml(e, thresholdMs, escFn) {
   var estimated = e.durationMs == null && e._estimatedDurationMs != null;
   var html = '<div class="slow-panel">';
   html += '<div class="slow-panel-title">Slow response' + (estimated ? ' (estimated)' : '') + '</div>';
-  html += '<div class="slow-item"><div class="slow-msg">' + escFn(String(dur) + 'ms' + (estimated ? '~' : '')) + '</div>';
+  html += '<div class="slow-item"><div class="slow-msg">' + escFn(formatDurationMs(dur) + (estimated ? '~' : '')) + '</div>';
   html += '<div class="slow-meta">threshold ≥ ' + escFn(String(th)) + 'ms';
   if (estimated) html += ' · estimated from child hop wall-clock span';
   html += '</div></div>';
@@ -2552,6 +2623,16 @@ function renderErrorPanelHtml(analysis, escFn) {
         };
       }
     }
+    var scenarioLabel = (e.scenario && String(e.scenario).trim()) || '';
+    if (scenarioLabel) {
+      return {
+        kind: 'scenario',
+        label: scenarioLabel,
+        detail: 'Step / scenario · ' + scenarioLabel,
+        badgeClass: 'trigger-navigation',
+        screen: scenarioLabel
+      };
+    }
     return { kind: 'unknown', label: 'Unattributed', detail: 'No screen / prefetch annotation on this hop', badgeClass: 'trigger-unknown' };
   }
   function hopTriggerBadgeHtml(e) {
@@ -2786,7 +2867,7 @@ function renderErrorPanelHtml(analysis, escFn) {
       html += '<td><strong>' + esc(e.method || '') + '</strong></td>';
       html += '<td class="req-col-path" title="' + esc(path) + '">' + esc(path) + '</td>';
       html += '<td class="req-col-num">' + (e.status != null ? esc(String(e.status)) : '—') + '</td>';
-      html += '<td class="req-col-num">' + (dur != null ? esc(String(dur) + 'ms' + (e.durationMs == null ? '~' : '')) : '—') + '</td>';
+      html += '<td class="req-col-num">' + (dur != null ? esc(formatDurationMs(dur) + (e.durationMs == null ? '~' : '')) : '—') + '</td>';
       html += '<td>' + esc(KIND_META[hopKind(e)].label) + '</td>';
       html += '<td><span class="badge ' + guiMeta.badgeClass + '">' + esc(guiMeta.label) + '</span></td>';
       html += '</tr>';
@@ -3873,7 +3954,7 @@ function renderErrorPanelHtml(analysis, escFn) {
     if (err.isError) html += '<span class="chain-box-n">' + esc(err.badgeLabel) + '</span>';
     else if (slow) {
       var dShow = hop.durationMs != null ? hop.durationMs : hop._estimatedDurationMs;
-      html += '<span class="chain-box-n">' + esc(String(dShow) + 'ms' + (hop.durationMs == null ? '~' : '') + ' slow') + '</span>';
+      html += '<span class="chain-box-n">' + esc(formatDurationMs(dShow) + (hop.durationMs == null ? '~' : '') + ' slow') + '</span>';
     }
     else if (ctx) html += '<span class="chain-box-n">context</span>';
     else if (hop.responseBodyPreview) html += '<span class="chain-box-n">body captured</span>';
@@ -4073,6 +4154,11 @@ function renderErrorPanelHtml(analysis, escFn) {
       st.events.push(ev);
     }
     list.forEach(function (ev) {
+      var scenarioLabel = (ev.scenario && String(ev.scenario).trim()) || '';
+      if (scenarioLabel) {
+        add('scenario:' + scenarioLabel, scenarioLabel, ev);
+        return;
+      }
       var screens = {};
       usageList(ev.usage).forEach(function (u) {
         if (u.screen) screens[u.screen] = true;
@@ -5212,7 +5298,7 @@ function renderErrorPanelHtml(analysis, escFn) {
             if (us.length) html += '<div class="used-by">' + us.map(formatUsage).map(esc).join(', ') + '</div>';
             html += '</div><div class="track"><div class="' + barClass(e) + '" style="left:' + left + '%;width:' + width + '%"></div></div>';
             var durRight = typeof e.durationMs === 'number' ? e.durationMs : e._estimatedDurationMs;
-            html += '<div class="meta">' + (durRight != null ? durRight + 'ms' + (e.durationMs == null ? '~' : '') : '—') + '</div></div>';
+            html += '<div class="meta">' + (durRight != null ? formatDurationMs(durRight) + (e.durationMs == null ? '~' : '') : '—') + '</div></div>';
             html += renderDupMemberRows(uniqueMeta, e, 0, 0);
           });
         }
@@ -5241,7 +5327,7 @@ function renderErrorPanelHtml(analysis, escFn) {
       });
     });
     var global = timing(all);
-    html += '<p class="meta">Same timeline, grouped by screen / prefetch</p>';
+    html += '<p class="meta">Same timeline, grouped by step / scenario / screen</p>';
     steps.forEach(function (st) {
       var stepUnique = applyUniqueFilter(st.events, { mode: uniqueMode, scope: uniqueScope, keep: uniqueKeep }, usageList);
       var stepList = uniqueMode === 'off' ? st.events : stepUnique.list;
@@ -5266,7 +5352,7 @@ function renderErrorPanelHtml(analysis, escFn) {
         html += '</div>';
         html += '<div class="track"><div class="' + barClass(e) + '" style="left:' + left + '%;width:' + width + '%"></div></div>';
         var durRight = typeof e.durationMs === 'number' ? e.durationMs : e._estimatedDurationMs;
-        html += '<div class="meta">' + (durRight != null ? durRight + 'ms' + (e.durationMs == null ? '~' : '') : '—') + '</div></div>';
+        html += '<div class="meta">' + (durRight != null ? formatDurationMs(durRight) + (e.durationMs == null ? '~' : '') : '—') + '</div></div>';
         html += renderDupMemberRows(stepUnique, e, 0, 0);
       });
       html += '</div>';
@@ -5555,7 +5641,7 @@ function renderErrorPanelHtml(analysis, escFn) {
       html += '<div class="track"><div class="' + barClass(e) + '" style="left:' + ((r.start / span) * 100) + '%;width:' + Math.max((r.dur / span) * 100, 0.4) + '%"></div>';
       html += '<div class="scrub-playhead" style="left:' + playPct + '%"></div></div>';
       var durRight = typeof e.durationMs === 'number' ? e.durationMs : e._estimatedDurationMs;
-      html += '<div class="meta">' + (durRight != null ? durRight + 'ms' + (e.durationMs == null ? '~' : '') : '—') + '</div></div>';
+      html += '<div class="meta">' + (durRight != null ? formatDurationMs(durRight) + (e.durationMs == null ? '~' : '') : '—') + '</div></div>';
     });
     html += '</div>';
     el.innerHTML = html;
@@ -6440,7 +6526,9 @@ function buildInteractiveAtlasBody(
     payload.crash = options.crash;
   }
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');
+  const stepSummaryHtml = buildAtlasStepSummaryHtml(merged);
   const body = `
+${stepSummaryHtml}
 <div id="atlas-app">
   <p class="meta atlas-intro">Architecture · Timeline · Data — click endpoints for snippets, hops for request &amp; response bodies.</p>
   <div class="tabs">

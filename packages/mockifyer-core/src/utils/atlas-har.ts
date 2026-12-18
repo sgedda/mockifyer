@@ -80,6 +80,14 @@ export interface HarTimings {
   ssl?: number;
 }
 
+export interface HarPage {
+  id?: string;
+  title?: string;
+  startedDateTime?: string;
+  pageTimings?: Record<string, number>;
+  comment?: string;
+}
+
 export interface HarEntry {
   startedDateTime: string;
   time: number;
@@ -90,6 +98,8 @@ export interface HarEntry {
   serverIPAddress?: string;
   connection?: string;
   comment?: string;
+  /** Links this entry to {@link HarLog.pages} `id`. */
+  pageref?: string;
   /** Chrome DevTools HAR extension — `fetch` / `xhr` / `document` / … */
   _resourceType?: string;
 }
@@ -97,7 +107,7 @@ export interface HarEntry {
 export interface HarLog {
   version: string;
   creator: { name: string; version: string; comment?: string };
-  pages?: unknown[];
+  pages?: HarPage[];
   entries: HarEntry[];
   comment?: string;
 }
@@ -182,6 +192,8 @@ function statusTextFor(status: number | undefined): string {
 
 function entryComment(ev: NetworkEvent): string | undefined {
   const parts: string[] = [];
+  const scenario = ev.scenario?.trim();
+  if (scenario) parts.push(`scenario=${scenario}`);
   if (ev.requestId) parts.push(`requestId=${ev.requestId}`);
   if (ev.parentRequestId) parts.push(`parentRequestId=${ev.parentRequestId}`);
   if (ev.source) parts.push(`source=${ev.source}`);
@@ -260,7 +272,35 @@ export function networkEventToHarEntry(ev: NetworkEvent): HarEntry {
       ssl: -1,
     },
     comment: entryComment(ev),
+    // Mark as fetch so Atlas → HAR → Atlas round-trips keep API hops under the default filter.
+    _resourceType: 'fetch',
   };
+}
+
+function buildHarPagesFromEvents(
+  events: readonly NetworkEvent[]
+): { pages: HarPage[]; pagerefByEventId: Map<string, string> } {
+  const order: string[] = [];
+  const seen = new Set<string>();
+  for (const ev of events) {
+    const label = ev.scenario?.trim() || 'default';
+    if (!seen.has(label)) {
+      seen.add(label);
+      order.push(label);
+    }
+  }
+  const pagerefByEventId = new Map<string, string>();
+  const pages: HarPage[] = order.map((label, index) => {
+    const id = `page_${index + 1}`;
+    return { id, title: label, startedDateTime: events.find((e) => (e.scenario?.trim() || 'default') === label)?.timestamp };
+  });
+  const idByLabel = new Map(order.map((label, index) => [label, `page_${index + 1}`]));
+  for (const ev of events) {
+    const label = ev.scenario?.trim() || 'default';
+    const pageId = idByLabel.get(label);
+    if (pageId && ev.id) pagerefByEventId.set(ev.id, pageId);
+  }
+  return { pages, pagerefByEventId };
 }
 
 /** Build a HAR 1.2 document from network events. */
@@ -269,21 +309,34 @@ export function buildAtlasHarDocument(
   options?: BuildAtlasHarOptions
 ): HarDocument {
   const includeIncidents = options?.includeIncidents === true;
-  const entries = networkEvents
+  const sorted = networkEvents
     .filter((ev) => isExportableHop(ev, includeIncidents))
     .slice()
-    .sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)))
-    .map(networkEventToHarEntry);
+    .sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
 
-  const scenario = options?.scenario?.trim() || networkEvents[0]?.scenario || 'default';
+  const { pages, pagerefByEventId } = buildHarPagesFromEvents(sorted);
+  const entries = sorted.map((ev) => {
+    const entry = networkEventToHarEntry(ev);
+    const pageref = ev.id ? pagerefByEventId.get(ev.id) : undefined;
+    if (pageref) entry.pageref = pageref;
+    return entry;
+  });
+
+  const scenarios = [...new Set(sorted.map((e) => e.scenario?.trim() || 'default'))];
+  const scenarioComment =
+    options?.scenario?.trim() ||
+    (scenarios.length === 1 ? scenarios[0] : scenarios.join(',')) ||
+    'default';
+
   return {
     log: {
       version: '1.2',
       creator: {
         name: 'Mockifyer Atlas',
         version: options?.creatorVersion?.trim() || '1.0.0',
-        comment: `scenario=${scenario}`,
+        comment: `scenario=${scenarioComment}`,
       },
+      pages,
       entries,
       comment: `${entries.length} hop(s)`,
     },
@@ -307,7 +360,10 @@ export interface NetworkEventsFromHarOptions {
    * only API-like traffic is imported.
    */
   includeAll?: boolean;
-  /** Force-keep URLs matching these globs or `/regex/` patterns. */
+  /**
+   * URL whitelist (glob or `/regex/`). When set without `includeAll`,
+   * only matching URLs are kept.
+   */
   include?: string[];
   /** Force-drop URLs matching these globs or `/regex/` patterns. */
   exclude?: string[];
@@ -322,6 +378,12 @@ export interface NetworkEventsFromHarOptions {
    * HAR `cookies` arrays are never copied into NetworkEvent hops.
    */
   redactSecrets?: boolean;
+  /**
+   * Dedupe page + service-worker duplicate requests (same method+URL).
+   * Prefers the entry that has a response body. Default true.
+   * Pass false (CLI `--no-dedupe`) to keep both.
+   */
+  dedupeServiceWorker?: boolean;
 }
 
 export interface NetworkEventsFromHarResult {
@@ -376,11 +438,123 @@ function decodeHarContentText(content: HarContent | undefined): string | undefin
   return content.text;
 }
 
+/**
+ * Resolve a per-entry step/scenario label from HAR metadata.
+ * Preference: `scenario=` in comment → plain comment → page title/id via pageref → fallback.
+ */
+export function resolveHarEntryScenario(
+  entry: HarEntry,
+  pagesById: ReadonlyMap<string, HarPage>,
+  fallback = 'default'
+): string {
+  const comment = entry.comment?.trim();
+  if (comment) {
+    const scenarioEq = /(?:^|[·|;,\s])scenario=([^\s·|;,]+)/i.exec(comment);
+    if (scenarioEq?.[1]?.trim()) return scenarioEq[1].trim();
+
+    // Playwright / manual step labels often live in comment without our key=value noise.
+    const looksTechnical =
+      /requestId=|parentRequestId=|source=|sessionId=|usedBy=|error=/i.test(comment);
+    if (!looksTechnical) return comment;
+  }
+
+  const pageref = entry.pageref?.trim();
+  if (pageref) {
+    const page = pagesById.get(pageref);
+    const title = page?.title?.trim();
+    if (title) return title;
+    const pageComment = page?.comment?.trim();
+    if (pageComment) return pageComment;
+    if (page?.id?.trim()) return page.id.trim();
+    return pageref;
+  }
+
+  return fallback;
+}
+
+function buildHarPagesById(har: HarDocument | { log?: { pages?: HarPage[] } } | unknown): Map<string, HarPage> {
+  const pages =
+    har &&
+    typeof har === 'object' &&
+    (har as HarDocument).log &&
+    Array.isArray((har as HarDocument).log.pages)
+      ? ((har as HarDocument).log.pages as HarPage[])
+      : [];
+  const map = new Map<string, HarPage>();
+  for (const page of pages) {
+    const id = page?.id?.trim();
+    if (id) map.set(id, page);
+  }
+  return map;
+}
+
+function responseBodyScore(entry: HarEntry): number {
+  const text = entry.response?.content?.text;
+  if (typeof text === 'string' && text.length > 0) return text.length;
+  const size = entry.response?.content?.size;
+  if (typeof size === 'number' && size > 0) return size;
+  const bodySize = entry.response?.bodySize;
+  if (typeof bodySize === 'number' && bodySize > 0) return bodySize;
+  return 0;
+}
+
+function harDedupeKey(entry: HarEntry): string {
+  const method = (entry.request?.method || 'GET').toUpperCase();
+  let url = entry.request?.url || '';
+  try {
+    const u = new URL(url);
+    u.hash = '';
+    url = u.toString();
+  } catch {
+    url = url.split('#')[0] || url;
+  }
+  return `${method} ${url}`;
+}
+
+/**
+ * Collapse duplicate HAR entries (common with an active service worker:
+ * page + SW each record the same request). Prefers the entry with a response body.
+ */
+export function dedupeHarServiceWorkerEntries(
+  entries: readonly HarEntry[],
+  options?: { enabled?: boolean }
+): HarEntry[] {
+  if (options?.enabled === false) return entries.slice();
+
+  const bestByKey = new Map<string, HarEntry>();
+  const order: string[] = [];
+
+  for (const entry of entries) {
+    if (!entry?.request) continue;
+    const key = harDedupeKey(entry);
+    const existing = bestByKey.get(key);
+    if (!existing) {
+      bestByKey.set(key, entry);
+      order.push(key);
+      continue;
+    }
+    const scoreNew = responseBodyScore(entry);
+    const scoreOld = responseBodyScore(existing);
+    if (scoreNew > scoreOld) {
+      bestByKey.set(key, entry);
+    } else if (scoreNew === scoreOld) {
+      // Prefer the earlier started entry when body scores tie.
+      const tNew = Date.parse(entry.startedDateTime || '');
+      const tOld = Date.parse(existing.startedDateTime || '');
+      if (Number.isFinite(tNew) && Number.isFinite(tOld) && tNew < tOld) {
+        bestByKey.set(key, entry);
+      }
+    }
+  }
+
+  return order.map((key) => bestByKey.get(key)!).filter(Boolean);
+}
+
 /** Convert one HAR entry into a NetworkEvent hop. */
 export function harEntryToNetworkEvent(
   entry: HarEntry,
   index: number,
-  options?: NetworkEventsFromHarOptions
+  options?: NetworkEventsFromHarOptions & { pagesById?: ReadonlyMap<string, HarPage> }
 ): NetworkEvent {
   const redactSecrets = options?.redactSecrets !== false;
   // Drop HAR cookie arrays — never copy request.cookies / response.cookies into hops.
@@ -403,7 +577,9 @@ export function harEntryToNetworkEvent(
     typeof entry.time === 'number' && Number.isFinite(entry.time) ? Math.max(0, entry.time) : undefined;
   const reqText = truncatePreview(entry.request?.postData?.text);
   const resText = truncatePreview(decodeHarContentText(entry.response?.content));
-  const scenario = options?.scenario?.trim() || 'default';
+  const fallbackScenario = options?.scenario?.trim() || 'default';
+  const pagesById = options?.pagesById ?? new Map<string, HarPage>();
+  const scenario = resolveHarEntryScenario(entry, pagesById, fallbackScenario);
 
   let url = rawUrl;
   let requestHeaders = headersFromHar(entry.request?.headers);
@@ -468,23 +644,42 @@ export function networkEventsFromHarDetailed(
     keepHtmlFromApiHosts: options?.keepHtmlFromApiHosts,
   });
 
+  const dedupeEnabled = options?.dedupeServiceWorker !== false;
+  const keptBeforeDedupe = filter.kept.length;
+  const kept = dedupeHarServiceWorkerEntries(filter.kept, { enabled: dedupeEnabled });
+  const dedupedCount = Math.max(0, keptBeforeDedupe - kept.length);
+
+  const pagesById = buildHarPagesById(har);
   const includeEmpty = options?.includeEmpty === true;
   const events: NetworkEvent[] = [];
-  filter.kept.forEach((entry, index) => {
+  kept.forEach((entry, index) => {
     if (!entry?.request) return;
     if (!includeEmpty && !entry.request.url && !entry.request.method) return;
-    events.push(harEntryToNetworkEvent(entry, index, options));
+    events.push(harEntryToNetworkEvent(entry, index, { ...options, pagesById }));
   });
 
   const redactSecrets = options?.redactSecrets !== false;
-  const filterSummary = formatHarImportSummary(filter);
-  const summary = redactSecrets
-    ? `${filterSummary} · secrets redacted`
-    : `${filterSummary} · secrets kept (--no-redact)`;
+  const filterSummary = formatHarImportSummary({
+    ...filter,
+    kept,
+    keptCount: kept.length,
+    filteredCount: filter.total - kept.length,
+  });
+  const dedupePart =
+    dedupeEnabled && dedupedCount > 0 ? ` · deduped ${dedupedCount} SW duplicate(s)` : '';
+  const secretPart = redactSecrets
+    ? 'secrets redacted'
+    : 'secrets kept (--no-redact)';
+  const summary = `${filterSummary}${dedupePart} · ${secretPart}`;
 
   return {
     events,
-    filter,
+    filter: {
+      ...filter,
+      kept,
+      keptCount: kept.length,
+      filteredCount: filter.total - kept.length,
+    },
     summary,
   };
 }
