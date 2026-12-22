@@ -91,8 +91,8 @@ program
   )
   .option(
     '--seed-mode <mode>',
-    `Seed strategy: ${SEED_MODES.join('|')} (default: ${DEFAULT_SEED_MODE}; env: ${SEED_MODE_ENV})`,
-    DEFAULT_SEED_MODE
+    // No Commander default: resolveSeedMode must see undefined so MOCKIFYER_SEED_MODE can apply.
+    `Seed strategy: ${SEED_MODES.join('|')} (default: ${DEFAULT_SEED_MODE}; env: ${SEED_MODE_ENV})`
   )
   .action(async (options: Record<string, unknown>) => {
     await runServe(options);

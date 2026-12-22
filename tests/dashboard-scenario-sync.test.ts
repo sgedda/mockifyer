@@ -14,7 +14,9 @@ import {
 } from '../packages/mockifyer-dashboard/src/utils/scenario-sync';
 import {
   DEFAULT_SEED_MODE,
+  SEED_MODE_ENV,
   parseSeedMode,
+  resolveSeedMode,
   seedScenariosFromDir,
 } from '../packages/mockifyer-dashboard/src/utils/scenario-seed';
 import {
@@ -93,6 +95,37 @@ describe('scenario sync helpers', () => {
     expect(parseSeedMode('REPLACE')).toBe('replace');
     expect(parseSeedMode('if-empty')).toBe('if-empty');
     expect(() => parseSeedMode('wipe')).toThrow(/Invalid seed mode/);
+  });
+
+  describe('resolveSeedMode (CLI vs MOCKIFYER_SEED_MODE)', () => {
+    const previousEnv = process.env[SEED_MODE_ENV];
+
+    afterEach(() => {
+      if (previousEnv === undefined) {
+        delete process.env[SEED_MODE_ENV];
+      } else {
+        process.env[SEED_MODE_ENV] = previousEnv;
+      }
+    });
+
+    it('uses MOCKIFYER_SEED_MODE when --seed-mode is omitted', () => {
+      process.env[SEED_MODE_ENV] = 'replace';
+      expect(resolveSeedMode(undefined)).toBe('replace');
+      expect(resolveSeedMode(null)).toBe('replace');
+      expect(resolveSeedMode('')).toBe('replace');
+    });
+
+    it('lets explicit --seed-mode win over MOCKIFYER_SEED_MODE', () => {
+      process.env[SEED_MODE_ENV] = 'replace';
+      expect(resolveSeedMode('if-empty')).toBe('if-empty');
+    });
+
+    it('defaults to merge when neither CLI nor env is set', () => {
+      delete process.env[SEED_MODE_ENV];
+      expect(resolveSeedMode(undefined)).toBe('merge');
+      expect(resolveSeedMode(null)).toBe('merge');
+      expect(resolveSeedMode('')).toBe('merge');
+    });
   });
 
   it('normalizeBundleForGit sorts mocks and omits exportedAt', () => {
