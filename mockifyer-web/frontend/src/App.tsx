@@ -7,6 +7,7 @@ import { useEffect, lazy, Suspense } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ThemeProvider } from './lib/use-theme'
 import PageSeoManager from './components/PageSeoManager'
+import { handleRouteScroll, scrollWindowToTop } from './lib/scroll-on-navigate'
 
 // Eager load homepage and key pages (for tests and SEO)
 import Introduction from './pages/Introduction'
@@ -40,41 +41,25 @@ const MockifyerVsPlaywright = lazy(() => import('./pages/guides/MockifyerVsPlayw
 const MockDataGenerator = lazy(() => import('./pages/MockDataGenerator'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
-function HashScrollHandler() {
-  const location = useLocation()
+/**
+ * Instantly scrolls to top on pathname changes, or to a `#hash` target
+ * (with retries for React.lazy pages). Avoids smooth scroll so CSS
+ * `scroll-behavior: smooth` cannot animate across route transitions.
+ */
+function RouteScrollHandler() {
+  const { pathname, hash } = useLocation()
 
   useEffect(() => {
-    if (location.hash) {
-      const id = location.hash.substring(1)
-      // Playground share state lives in the hash (`#mdg1.…`) — not an element id
-      if (id.startsWith('mdg1.')) {
-        return
-      }
-
-      const scrollToHash = () => {
-        const element = document.getElementById(id)
-        if (element) {
-          const headerOffset = 64
-          const elementPosition = element.getBoundingClientRect().top
-          const offsetPosition = elementPosition + window.pageYOffset - headerOffset
-          
-          window.scrollTo({
-            top: offsetPosition,
-            behavior: 'smooth'
-          })
-          return true
-        }
-        return false
-      }
-
-      // Try immediately
-      if (!scrollToHash()) {
-        // Retry after lazy components load
-        const timeoutId = setTimeout(scrollToHash, 100)
-        return () => clearTimeout(timeoutId)
-      }
-    }
-  }, [location])
+    const main = document.querySelector('main')
+    return handleRouteScroll({
+      hash,
+      scrollToTop: () => {
+        scrollWindowToTop({
+          scrollContainer: main instanceof HTMLElement ? main : null,
+        })
+      },
+    })
+  }, [pathname, hash])
 
   return null
 }
@@ -101,7 +86,7 @@ function App() {
       >
         <div className="min-h-screen bg-background">
           <PageSeoManager />
-          <HashScrollHandler />
+          <RouteScrollHandler />
           <Navigation />
           <main>
             <Suspense fallback={<LoadingFallback />}>
