@@ -14,13 +14,27 @@ import {
   type DashboardContextConfig,
 } from './utils/dashboard-context';
 import { resolveDashboardSqlitePath } from './utils/create-dashboard-mock-store';
+import {
+  DEFAULT_SEED_MODE,
+  SEED_DIR_ENV,
+  SEED_MODE_ENV,
+  SEED_MODES,
+  resolveSeedDir,
+  resolveSeedMode,
+  seedScenariosFromDir,
+} from './utils/scenario-seed';
+import { registerScenariosCommands } from './cli/scenarios-cli';
 
 const program = new Command();
 
 program
   .name('mockifyer-dashboard')
   .description('Standalone dashboard for viewing and managing Mockifyer mock data')
-  .version('1.0.0')
+  .version('1.0.0');
+
+registerScenariosCommands(program);
+
+program
   .option('-p, --path <path>', 'Path to mock data directory or SQLite database file')
   .option('--port <port>', 'Port to run the dashboard on', '3002')
   .option('--host <host>', 'Host to bind to', 'localhost')
@@ -71,19 +85,50 @@ program
     '--proxy-allowed-hosts <hosts>',
     'Comma-separated hostnames allowed for /api/proxy upstream fetches; exact or *.suffix (env: MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS). Demo mode with no list refuses all upstreams'
   )
-  .parse(process.argv);
+  .option(
+    '--seed-dir <path>',
+    `With --provider redis: seed scenarios from this directory before listen (env: ${SEED_DIR_ENV}). Accepts formatVersion:1 JSON bundles and/or filesystem scenario folders`
+  )
+  .option(
+    '--seed-mode <mode>',
+    `Seed strategy: ${SEED_MODES.join('|')} (default: ${DEFAULT_SEED_MODE}; env: ${SEED_MODE_ENV})`,
+    DEFAULT_SEED_MODE
+  )
+  .action(async (options: Record<string, unknown>) => {
+    await runServe(options);
+  });
 
-const options = program.opts();
+interface ServeCliOptions {
+  path?: string;
+  port?: string;
+  host?: string;
+  open?: boolean;
+  provider?: string;
+  redisUrl?: string;
+  redisCluster?: boolean;
+  keyPrefix?: string;
+  base?: string;
+  redisMirrorDisk?: boolean;
+  redisDiskFallback?: boolean;
+  redisDiskDual?: boolean;
+  demo?: boolean;
+  corsOrigins?: string;
+  clientLaneTtl?: string;
+  rateLimitRpm?: string;
+  proxyAllowedHosts?: string;
+  seedDir?: string;
+  seedMode?: string;
+}
 
-async function main() {
+async function runServe(rawOptions: Record<string, unknown>): Promise<void> {
+  const options = rawOptions as ServeCliOptions;
+
   try {
-    // Detect mock data path
     const mockDataPath = detectMockDataPath(options.path);
     const provider = options.provider || detectProvider(mockDataPath);
     const redisUrl = options.redisUrl || process.env.MOCKIFYER_REDIS_URL;
     const keyPrefix = options.keyPrefix || process.env.MOCKIFYER_REDIS_KEY_PREFIX;
-    
-    // Debug: Log detected path
+
     if (process.env.DEBUG) {
       console.log(chalk.gray(`\n🔍 Debug: Detected mock data path: ${mockDataPath}`));
       console.log(chalk.gray(`🔍 Debug: Current working directory: ${process.cwd()}`));
@@ -93,11 +138,10 @@ async function main() {
     const validProviders = new Set(['filesystem', 'sqlite', 'redis']);
     if (!validProviders.has(provider)) {
       console.error(chalk.red(`\n❌ Error: Unsupported database provider '${provider}'.`));
-      console.error(chalk.yellow("Supported providers: filesystem, sqlite, redis.\n"));
+      console.error(chalk.yellow('Supported providers: filesystem, sqlite, redis.\n'));
       process.exit(1);
     }
 
-    // Check if path exists (or create default directory)
     if (provider === 'filesystem' && !fs.existsSync(mockDataPath)) {
       console.log(chalk.yellow(`\n⚠️  Mock data path does not exist: ${mockDataPath}`));
       console.log(chalk.cyan('Creating directory...'));
@@ -105,10 +149,8 @@ async function main() {
       console.log(chalk.green('✓ Directory created\n'));
     }
 
-    // Get public directory (where frontend files are)
-    // When running with ts-node, __dirname points to src/, when compiled it points to dist/
     const publicDir = path.join(__dirname, '..', 'public');
-    
+
     if (!fs.existsSync(publicDir)) {
       console.error(chalk.red(`\n❌ Error: Public directory not found: ${publicDir}`));
       console.error(chalk.yellow('Please ensure the package is built correctly.\n'));
@@ -139,8 +181,48 @@ async function main() {
         ? Number.parseInt(String(options.rateLimitRpm), 10)
         : undefined;
 
+    const seedDir = resolveSeedDir(options.seedDir);
+    if (seedDir && provider !== 'redis') {
+      console.error(
+        chalk.red(
+          `\n❌ Error: --seed-dir / ${SEED_DIR_ENV} requires --provider redis (got '${provider}').\n`
+        )
+      );
+      process.exit(1);
+    }
+
+    if (seedDir && provider === 'redis') {
+      let seedMode;
+      try {
+        seedMode = resolveSeedMode(options.seedMode);
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(chalk.red(`\n❌ Error: ${message}\n`));
+        process.exit(1);
+      }
+
+      console.log(chalk.cyan(`\n🌱 Seeding Redis from ${chalk.bold(seedDir)} (mode=${seedMode})…`));
+      try {
+        await seedScenariosFromDir({
+          seedDir,
+          mockDataPath,
+          provider: 'redis',
+          redisUrl,
+          keyPrefix,
+          ...(options.redisCluster ? { redisCluster: true } : {}),
+          mode: seedMode,
+          log: (message) => console.log(chalk.cyan(`   ${message}`)),
+          warn: (message) => console.warn(chalk.yellow(`   ${message}`)),
+        });
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(chalk.red(`\n❌ Seed failed: ${message}\n`));
+        process.exit(1);
+      }
+    }
+
     const innerApp = createServer(publicDir, mockDataPath, {
-      provider,
+      provider: provider as DashboardContextConfig['provider'],
       redisUrl,
       keyPrefix,
       ...(options.redisCluster ? { redisCluster: true } : {}),
@@ -168,13 +250,13 @@ async function main() {
             return root;
           })();
 
-    const port = parseInt(options.port, 10);
-    const host = options.host;
+    const port = parseInt(String(options.port ?? '3002'), 10);
+    const host = options.host ?? 'localhost';
     const pathSuffix = mountPath === '/' ? '' : mountPath;
 
     const server = app.listen(port, host, () => {
       const url = `http://${host}:${port}${pathSuffix}/`;
-      
+
       console.log(chalk.green('\n✨ Mockifyer Dashboard is running!\n'));
       console.log(chalk.cyan(`   📊 Dashboard: ${chalk.bold(url)}`));
       if (mountPath !== '/') {
@@ -199,7 +281,7 @@ async function main() {
           chalk.cyan(`   🏷️  Key Prefix: ${chalk.bold(keyPrefix || 'mockifyer:v1 (default)')}`)
         );
         const dm = resolveRedisDiskMirrorOptions({
-          provider,
+          provider: provider as DashboardContextConfig['provider'],
           redisUrl,
           keyPrefix,
           redisDiskMirror,
@@ -210,19 +292,21 @@ async function main() {
           if (dm.readFallback) parts.push('read disk if store misses');
           console.log(chalk.cyan(`   💾 Store + disk: ${chalk.bold(parts.join(' · '))}`));
         }
+        if (seedDir) {
+          console.log(chalk.cyan(`   🌱 Seed dir: ${chalk.bold(seedDir)}`));
+        }
         console.log('');
       }
-      
-      if (!options.noOpen) {
+
+      if (options.open !== false) {
         open(url).catch(() => {
           console.log(chalk.yellow(`   ⚠️  Could not open browser automatically. Please visit ${url}`));
         });
       }
-      
+
       console.log(chalk.gray('   Press Ctrl+C to stop\n'));
     });
 
-    // Graceful shutdown
     process.on('SIGINT', () => {
       console.log(chalk.yellow('\n\n👋 Shutting down dashboard...'));
       server.close(() => {
@@ -236,12 +320,19 @@ async function main() {
         process.exit(0);
       });
     });
-
-  } catch (error: any) {
-    console.error(chalk.red(`\n❌ Error: ${error.message}\n`));
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(chalk.red(`\n❌ Error: ${message}\n`));
     process.exit(1);
   }
 }
 
-main();
+async function main(): Promise<void> {
+  await program.parseAsync(process.argv);
+}
 
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(chalk.red(`\n❌ Error: ${message}\n`));
+  process.exit(1);
+});

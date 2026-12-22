@@ -53,6 +53,24 @@ npx mockifyer-dashboard --base /dashboard
 - `--client-lane-ttl <seconds>` - TTL for client lane scenario keys (`MOCKIFYER_CLIENT_LANE_TTL_SEC`). Demo default: `7200`.
 - `--rate-limit-rpm <n>` - Max `/api` requests per IP per minute (`MOCKIFYER_DASHBOARD_RATE_LIMIT_RPM`). Demo default: `120`.
 - `--proxy-allowed-hosts <hosts>` - Comma-separated hostnames allowed for `/api/proxy` **real** upstream fetches (`MOCKIFYER_DASHBOARD_PROXY_ALLOWED_HOSTS`). Exact match or leading `*.` for subdomains. Mock replay is not gated. In `--demo` with no list configured, all upstream fetches are refused.
+- `--seed-dir <path>` - With `--provider redis`: seed scenarios from this directory before the server listens (`MOCKIFYER_SEED_DIR`). Accepts `formatVersion: 1` JSON bundles and/or filesystem scenario folders. Unset = skip seeding; missing path or invalid JSON fails startup.
+- `--seed-mode <mode>` - Seed strategy: `merge` (default), `replace`, or `if-empty` (`MOCKIFYER_SEED_MODE`).
+
+### Git ↔ Redis scenario sync
+
+```bash
+# Pull live Redis scenarios into git-friendly JSON
+npx mockifyer-dashboard scenarios pull --from http://localhost:3002 --out ./scenarios --all
+
+# Push committed scenarios (bundles and/or folders) to the dashboard
+npx mockifyer-dashboard scenarios push --from ./scenarios --to http://localhost:3002 --all
+
+# Auto-seed Redis on dashboard start (CI / deploy)
+npx mockifyer-dashboard --provider redis --redis-url redis://127.0.0.1:6379 \
+  --seed-dir ./scenarios --seed-mode merge
+```
+
+See [SCENARIO_IMPORT_EXPORT.md](./SCENARIO_IMPORT_EXPORT.md) for the full GitOps workflow, seed modes, and auth flags.
 
 Open the UI scoped to one visitor lane: `/settings?clientId=<lane-id>#client-lanes`.
 
@@ -70,6 +88,9 @@ See [docs/HOSTED_DASHBOARD.md](../../docs/HOSTED_DASHBOARD.md) for connecting a 
 - `MOCKIFYER_REDIS_KEY_PREFIX` - Redis key prefix (default `mockifyer:v1`)
 - `MOCKIFYER_REDIS_MIRROR_DISK` - If `true`/`1`: same as `--redis-mirror-disk` (can combine with CLI / `createServer` config)
 - `MOCKIFYER_REDIS_DISK_READ_FALLBACK` - If `true`/`1`: same as `--redis-disk-fallback`
+- `MOCKIFYER_SEED_DIR` - Same as `--seed-dir` (Redis only): seed from this directory on startup
+- `MOCKIFYER_SEED_MODE` - Same as `--seed-mode`: `merge` (default), `replace`, or `if-empty`
+- `MOCKIFYER_DASHBOARD_AUTH_USER` / `MOCKIFYER_DASHBOARD_AUTH_PASSWORD` - Optional Basic auth for `scenarios pull` / `push` (also `--user` / `--password` / `--token` / `--authorization`)
 - `MOCKIFYER_NETWORK_LOG_MAX_LIST_BYTES` - Maximum bytes for network log body previews (default varies by storage; ~200KB for filesystem, ~50KB for Redis/SQLite)
 - `MOCKIFYER_DASHBOARD_DEMO_MODE` - `true`/`1` for hosted demo mode (see `--demo`): editable mocks/scenarios, proxy recording off, rate limit + CORS + lane TTL defaults, manual `POST /api/demo/reset` (and Settings **Reset demo data**) restores the process-start baseline. No automatic timed reset. Upstream harden: scenario import / domain-path-rules can add `allowUpstream:false` rules and keep existing blocks; they cannot remove a block, set `allowUpstream:true`, or flip scenario `allowUpstream` from false→true (loosening is stripped with a clear message; other import fields still apply).
 - `MOCKIFYER_DASHBOARD_CORS_ORIGINS` - Comma-separated Origins (exact match). Unset → allow `*`

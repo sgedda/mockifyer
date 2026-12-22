@@ -200,6 +200,103 @@ Filesystem: renames the scenario folder and rewrites `scenario` inside mock JSON
 - **Filesystem:** `relativePath` is relative to the scenario directory (POSIX slashes). Paths are validated so imports cannot escape outside the scenario folder.
 - **Redis:** Exports use synthetic paths `redis/<64-hex>.json` where the hex is the content hash. On import, that hash is reused when the path matches; otherwise a hash is derived from the mock payload so imports from filesystem-style bundles still work.
 
+## GitOps: repo as source of truth ↔ Redis dashboard
+
+When the dashboard runs with `--provider redis`, keep committed scenario bundles (or filesystem scenario folders) in git and sync them with the central store.
+
+### Layout under a sync directory
+
+Either (or both) work under the same folder:
+
+```text
+scenarios/
+  staging.json              # formatVersion: 1 bundle (from pull / export)
+  check-in/                 # standard mock-data scenario folder
+    get-flights.json
+    date-config.json        # optional
+    domain-path-rules.json  # optional
+```
+
+Pulled files are **deterministic**: mocks sorted by `relativePath`, pretty-printed, **no `exportedAt`**, so `git diff` stays clean.
+
+### Pull from the dashboard into git
+
+```bash
+# One scenario
+npx mockifyer-dashboard scenarios pull \
+  --from http://localhost:3002 \
+  --out ./scenarios \
+  --scenario staging
+
+# Every scenario the dashboard knows about
+npx mockifyer-dashboard scenarios pull \
+  --from http://localhost:3002 \
+  --out ./scenarios \
+  --all
+```
+
+Then review with `git diff` / open a PR.
+
+Optional auth (same env vars as other Mockifyer tools):
+
+```bash
+npx mockifyer-dashboard scenarios pull --from https://dashboard.example \
+  --out ./scenarios --all \
+  --user "$MOCKIFYER_DASHBOARD_AUTH_USER" \
+  --password "$MOCKIFYER_DASHBOARD_AUTH_PASSWORD"
+# or: --token <bearer>   /   --authorization "Bearer …"
+```
+
+### Push from git to the dashboard
+
+```bash
+# Merge (default): overwrite matching mocks; keep others
+npx mockifyer-dashboard scenarios push \
+  --from ./scenarios \
+  --to http://localhost:3002 \
+  --all
+
+# Exact replace for one scenario
+npx mockifyer-dashboard scenarios push \
+  --from ./scenarios \
+  --to http://localhost:3002 \
+  --scenario staging \
+  --replace
+
+# Skip applying date / proxy fields from the bundle
+npx mockifyer-dashboard scenarios push \
+  --from ./scenarios --to http://localhost:3002 --scenario staging \
+  --no-date-config --no-proxy-config
+```
+
+`push` reads the same bundle files **and** scenario folders that `--seed-dir` understands.
+
+### Startup auto-seed (Redis)
+
+When starting the dashboard with Redis, seed committed scenarios **before** the server listens:
+
+```bash
+npx mockifyer-dashboard \
+  --provider redis \
+  --redis-url redis://127.0.0.1:6379 \
+  --path ./mock-data \
+  --seed-dir ./scenarios \
+  --seed-mode merge
+```
+
+| Flag / env | Meaning |
+| --- | --- |
+| `--seed-dir` / `MOCKIFYER_SEED_DIR` | Directory of bundles and/or scenario folders. **Unset = no seeding** (startup unchanged). Missing path or invalid JSON → **fail fast** with a clear error. |
+| `--seed-mode` / `MOCKIFYER_SEED_MODE` | `merge` (default), `replace`, or `if-empty`. |
+
+**Modes:**
+
+- **`merge` (default)** — non-destructive: write each mock from the seed; existing mocks with other paths/hashes stay.
+- **`replace`** — clear the scenario’s mocks first, then write the seed (scenario matches the files exactly).
+- **`if-empty`** — seed a scenario only when the store currently has **zero** mocks for it.
+
+Typical CI / deploy flow: merge PR → restart dashboard with `--seed-dir ./scenarios` (or `scenarios push` against a long-lived instance).
+
 ## Versioning
 
 Only `formatVersion: 1` is supported today. Future versions may add fields; clients should preserve unknown fields if re-exporting.
