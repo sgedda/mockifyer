@@ -69,14 +69,16 @@ app.use((req, res, next) => {
 // Trailing slash redirect (301) - must be before other routes
 // Only redirect GET/HEAD requests. Pair with express.static({ redirect: false })
 // so directory-backed paths like /guides cannot loop with /guides/.
-// Keep trailing slashes under /atlas/ so relative asset fetches (bodies-search.json) resolve.
+// Keep trailing slashes under /atlas/ and /pitch/ so directory index + relative
+// (or nested) asset URLs resolve. express.static({ redirect: false }) will not
+// serve index.html for a bare directory path without a trailing slash.
 app.use((req, res, next) => {
   if (
     (req.method === 'GET' || req.method === 'HEAD') &&
     req.path !== '/' &&
     req.path.endsWith('/')
   ) {
-    if (req.path.startsWith('/atlas/')) {
+    if (req.path.startsWith('/atlas/') || req.path.startsWith('/pitch/')) {
       return next();
     }
     const query = req.url.slice(req.path.length);
@@ -86,15 +88,19 @@ app.use((req, res, next) => {
   next();
 });
 
-// Static Atlas directory: bare path → trailing slash (relative fetches need a directory URL).
+// Static Atlas / pitch directories: bare path → trailing slash (directory index + assets).
 // Match originalUrl (not req.path): with default non-strict routing, Express collapses
 // `/atlas/<slug>/` to path `/atlas/<slug>` and would otherwise loop forever.
 app.use((req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') {
-    const match = req.originalUrl.match(/^\/atlas\/(wanderweird|resfeber)(\?|$)/);
-    if (match) {
-      const prefix = `/atlas/${match[1]}`;
+    const atlasMatch = req.originalUrl.match(/^\/atlas\/(wanderweird|resfeber)(\?|$)/);
+    if (atlasMatch) {
+      const prefix = `/atlas/${atlasMatch[1]}`;
       return res.redirect(301, `${prefix}/${req.originalUrl.slice(prefix.length)}`);
+    }
+    const pitchMatch = req.originalUrl.match(/^\/pitch(\?|$)/);
+    if (pitchMatch) {
+      return res.redirect(301, `/pitch/${req.originalUrl.slice('/pitch'.length)}`);
     }
   }
   next();
@@ -539,7 +545,8 @@ app.get('*', (req, res) => {
   if (
     req.path.startsWith('/assets/') ||
     req.path.startsWith('/videos/') ||
-    req.path.startsWith('/atlas/')
+    req.path.startsWith('/atlas/') ||
+    req.path.startsWith('/pitch/')
   ) {
     return res.status(404).send('Asset not found');
   }
