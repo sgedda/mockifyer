@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mockifyer — Control Every API State Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #09090b;
+    --bg-elevated: #0f1117;
+    --card: rgba(17, 19, 26, 0.86);
+    --card-solid: #11131a;
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text: #fafafa;
+    --text-secondary: #a1a1aa;
+    --text-muted: #71717a;
+    --blue: #3b82f6;
+    --blue-soft: rgba(59, 130, 246, 0.14);
+    --blue-border: rgba(59, 130, 246, 0.35);
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.12);
+    --emerald: #22c55e;
+    --emerald-soft: rgba(34, 197, 94, 0.13);
+    --emerald-border: rgba(34, 197, 94, 0.32);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.13);
+    --amber-border: rgba(245, 158, 11, 0.34);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.14);
+    --red-border: rgba(239, 68, 68, 0.35);
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    user-select: none;
+  }
+
+  /* Ambient developer backdrop */
+  .ambient-bg {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+      radial-gradient(900px 520px at 14% 10%, rgba(37, 99, 235, 0.11), transparent 65%),
+      radial-gradient(760px 460px at 88% 88%, rgba(56, 189, 248, 0.07), transparent 60%),
+      radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 28px 28px;
+  }
+
+  /* Top progress bar */
+  .progress-track {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.06);
+    z-index: 50;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 9.09%;
+    background: linear-gradient(90deg, #2563eb, #38bdf8);
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.5);
+  }
+
+  /* Deck stage */
+  .deck {
+    position: relative;
+    z-index: 1;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 36px 64px;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 20px 36px 62px;
+    max-width: 1368px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+    pointer-events: none;
+    transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .slide.active {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  /* Typography */
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 14px;
+  }
+  .eyebrow-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--cyan);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+  }
+  .eyebrow.emerald { color: #4ade80; }
+  .eyebrow.emerald .eyebrow-dot { background: #22c55e; box-shadow: 0 0 10px rgba(34, 197, 94, 0.7); }
+  .eyebrow.amber { color: #fbbf24; }
+  .eyebrow.amber .eyebrow-dot { background: #f59e0b; box-shadow: 0 0 10px rgba(245, 158, 11, 0.7); }
+  .eyebrow.red { color: #f87171; }
+  .eyebrow.red .eyebrow-dot { background: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.7); }
+
+  h1 {
+    font-size: clamp(44px, 5.2vw, 68px);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.05;
+    color: var(--text);
+  }
+  h2 {
+    font-size: clamp(30px, 3.3vw, 44px);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.12;
+    color: var(--text);
+  }
+  h3 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .lead {
+    font-size: clamp(16px, 1.55vw, 20px);
+    line-height: 1.55;
+    color: var(--text-secondary);
+    max-width: 760px;
+  }
+  .gradient-text {
+    background: linear-gradient(135deg, #ffffff 10%, #93c5fd 65%, #38bdf8 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  /* Badges & Pills */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .pill-blue { background: var(--blue-soft); border-color: var(--blue-border); color: #93c5fd; }
+  .pill-emerald { background: var(--emerald-soft); border-color: var(--emerald-border); color: #86efac; }
+  .pill-amber { background: var(--amber-soft); border-color: var(--amber-border); color: #fcd34d; }
+  .pill-red { background: var(--red-soft); border-color: var(--red-border); color: #fca5a5; }
+
+  .code-inline {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    white-space: nowrap;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 24px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  /* Slide 1: Hero */
+  .hero-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+    max-width: 1020px;
+  }
+  .brand-lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid var(--blue-border);
+  }
+  .brand-logo {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #2563eb, #38bdf8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 13px;
+    color: #fff;
+  }
+  .brand-meta {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: #cbd5e1;
+  }
+  .brand-meta span { color: var(--text-muted); margin: 0 6px; }
+
+  .hero-cmd {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 18px;
+    border-radius: 12px;
+    background: #0d1017;
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: #e2e8f0;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    user-select: text;
+  }
+  .hero-cmd .prompt { color: #38bdf8; }
+  .hero-pillars {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .pillar-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+    font-size: 14px;
+    color: #d4d4d8;
+  }
+  .pillar-chip svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+  /* Slide 2: Pain Grid */
+  .pain-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 26px;
+  }
+  .pain-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pain-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.04);
+    margin-bottom: 2px;
+  }
+  .pain-card p {
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+  }
+  .bottom-callout {
+    margin-top: 20px;
+    padding: 14px 18px;
+    border-radius: 12px;
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px solid rgba(59, 130, 246, 0.24);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 15px;
+    color: #dbeafe;
+  }
+
+  /* Slide 3: Architecture */
+  .arch-card {
+    margin-top: 22px;
+    padding: 20px 24px 16px;
+    border-radius: 16px;
+    background: #0c0e14;
+    border: 1px solid var(--border-strong);
+  }
+  .arch-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    max-height: 350px;
+  }
+  .arch-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 18px;
+  }
+  .arch-pill-card {
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+  }
+  .arch-pill-card .title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .arch-pill-card .desc {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+
+  /* Video Demo Slides (4–8) */
+  .demo-layout {
+    display: grid;
+    grid-template-columns: minmax(310px, 0.88fr) minmax(0, 1.38fr);
+    gap: 28px;
+    align-items: center;
+    height: 100%;
+    max-height: 690px;
+  }
+  .demo-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .demo-copy h2 {
+    font-size: clamp(26px, 2.7vw, 36px);
+  }
+  .demo-copy p {
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+  }
+  .flow-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin-top: 4px;
+  }
+  .flow-step {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 13px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+    font-size: 13.5px;
+    color: #e4e4e7;
+  }
+  .step-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--blue-soft);
+    color: #93c5fd;
+    flex-shrink: 0;
+  }
+  .step-num.emerald { background: var(--emerald-soft); color: #86efac; }
+  .step-num.amber { background: var(--amber-soft); color: #fcd34d; }
+  .step-num.red { background: var(--red-soft); color: #fca5a5; }
+
+  .aha-note {
+    padding: 11px 14px;
+    border-radius: 10px;
+    border-left: 3px solid var(--cyan);
+    background: rgba(56, 189, 248, 0.07);
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: #e0f2fe;
+  }
+  .aha-note.emerald { border-left-color: var(--emerald); background: rgba(34, 197, 94, 0.07); color: #dcfce7; }
+  .aha-note.amber { border-left-color: var(--amber); background: rgba(245, 158, 11, 0.08); color: #fef3c7; }
+  .aha-note.red { border-left-color: var(--red); background: rgba(239, 68, 68, 0.08); color: #fee2e2; }
+
+  .mini-code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 11px 14px;
+    border-radius: 10px;
+    background: #0c0e14;
+    border: 1px solid var(--border);
+    color: #cbd5e1;
+    overflow-x: auto;
+    user-select: text;
+  }
+
+  /* Custom Video Frame */
+  .video-shell {
+    display: flex;
+    flex-direction: column;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #050608;
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255,255,255,0.03);
+  }
+  .video-chrome-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 14px;
+    background: #101219;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+  .window-dots {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .window-dots span {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  .window-dots span:nth-child(1) { background: rgba(239, 68, 68, 0.65); }
+  .window-dots span:nth-child(2) { background: rgba(245, 158, 11, 0.65); }
+  .window-dots span:nth-child(3) { background: rgba(34, 197, 94, 0.65); }
+
+  .video-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    max-height: 530px;
+    background: #050608;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .video-stage video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .play-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+  }
+  .video-stage.paused .play-overlay { opacity: 1; }
+  .play-badge {
+    width: 60px;
+    height: 60px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+
+  .video-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 13px;
+    background: #0d0f16;
+    border-top: 1px solid var(--border);
+  }
+  .v-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.05);
+    color: #e4e4e7;
+    border-radius: 7px;
+    height: 28px;
+    padding: 0 9px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .v-btn:hover { background: rgba(255, 255, 255, 0.11); border-color: var(--border-strong); }
+  .v-btn.active { background: var(--blue-soft); border-color: var(--blue-border); color: #93c5fd; }
+
+  .v-scrubber {
+    flex: 1;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  .v-scrubber-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #3b82f6, #38bdf8);
+    border-radius: 999px;
+    pointer-events: none;
+  }
+  .v-time {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    min-width: 74px;
+    text-align: right;
+  }
+
+  /* Slide 9: Comparison Table */
+  .comp-table-wrap {
+    margin-top: 22px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    background: var(--card);
+  }
+  table.comp-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 14.5px;
+  }
+  .comp-table th {
+    padding: 14px 18px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid var(--border);
+  }
+  .comp-table th.col-mockifyer {
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.09);
+  }
+  .comp-table td {
+    padding: 13px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    vertical-align: top;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+  .comp-table tr:last-child td { border-bottom: none; }
+  .comp-table td:first-child {
+    font-weight: 600;
+    color: var(--text);
+    width: 24%;
+  }
+  .comp-table td.col-mockifyer {
+    color: #e2e8f0;
+    background: rgba(59, 130, 246, 0.04);
+  }
+  .tag-ok { color: #4ade80; font-weight: 600; }
+  .tag-warn { color: #fbbf24; font-weight: 600; }
+  .tag-no { color: #f87171; font-weight: 600; }
+
+  /* Slide 10: Setup + Atlas & MCP */
+  .setup-grid {
+    display: grid;
+    grid-template-columns: 1.02fr 1fr;
+    gap: 22px;
+    margin-top: 22px;
+    align-items: stretch;
+  }
+  .code-window {
+    border-radius: 14px;
+    overflow: hidden;
+    background: #0c0e14;
+    border: 1px solid var(--border-strong);
+    display: flex;
+    flex-direction: column;
+  }
+  .code-window-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: #12151e;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .code-block {
+    padding: 18px 20px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.65;
+    color: #e2e8f0;
+    overflow-x: auto;
+    user-select: text;
+    flex: 1;
+  }
+  .tok-kw { color: #93c5fd; }
+  .tok-fn { color: #38bdf8; }
+  .tok-str { color: #86efac; }
+  .tok-bool { color: #fbbf24; }
+  .tok-key { color: #e2e8f0; }
+  .tok-cm { color: #64748b; }
+
+  .pkg-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .pkg-chip {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    color: #cbd5e1;
+  }
+
+  .tooling-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+  .tool-card {
+    padding: 16px 18px;
+    border-radius: 13px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .tool-card.highlight {
+    border-color: var(--blue-border);
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.1), rgba(17, 19, 26, 0.92));
+  }
+  .tool-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .tool-card p {
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+  }
+
+  /* Slide 11: Closing */
+  .closing-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 22px;
+    max-width: 980px;
+    margin: 0 auto;
+  }
+  .closing-links {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    width: 100%;
+    margin-top: 6px;
+  }
+  .link-card {
+    text-decoration: none;
+    color: inherit;
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.2s, transform 0.2s, background 0.2s;
+  }
+  .link-card:hover {
+    border-color: var(--blue-border);
+    background: rgba(37, 99, 235, 0.08);
+    transform: translateY(-2px);
+  }
+  .link-card .url {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--cyan);
+  }
+  .link-card .desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.45;
+  }
+  .qa-footer {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+
+  /* Bottom Navigation Chrome */
+  .nav-bar {
+    position: fixed;
+    bottom: 14px;
+    left: 28px;
+    right: 28px;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .nav-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+    padding: 5px 8px;
+    border-radius: 11px;
+    background: rgba(15, 17, 23, 0.82);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+  }
+  .nav-brand {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+    padding: 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .nav-brand strong { color: var(--text); font-weight: 600; }
+  .slide-counter {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: #e4e4e7;
+    padding: 0 8px;
+    min-width: 68px;
+    text-align: center;
+  }
+  .nav-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    height: 30px;
+    min-width: 30px;
+    padding: 0 9px;
+    border-radius: 7px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .nav-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+  .nav-btn.active { background: var(--blue-soft); border-color: var(--blue-border); color: #93c5fd; }
+  .nav-btn:disabled { opacity: 0.3; cursor: default; }
+
+  /* Speaker Notes Drawer */
+  .notes-drawer {
+    position: fixed;
+    bottom: 64px;
+    right: 28px;
+    width: min(460px, calc(100vw - 56px));
+    max-height: 220px;
+    overflow-y: auto;
+    z-index: 60;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: rgba(13, 15, 22, 0.96);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(14px);
+    display: none;
+  }
+  .notes-drawer.open { display: block; }
+  .notes-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--cyan);
+  }
+  .notes-body {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #d4d4d8;
+  }
+
+  /* Overview Grid Modal */
+  .overview-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(9, 9, 11, 0.94);
+    backdrop-filter: blur(16px);
+    display: none;
+    flex-direction: column;
+    padding: 32px 44px;
+    overflow-y: auto;
+  }
+  .overview-modal.open { display: flex; }
+  .overview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    max-width: 1280px;
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 16px;
+    max-width: 1280px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .overview-tile {
+    text-align: left;
+    padding: 18px 20px;
+    border-radius: 13px;
+    background: var(--card-solid);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .overview-tile:hover { border-color: var(--blue-border); transform: translateY(-2px); }
+  .overview-tile.current { border-color: var(--cyan); background: rgba(56, 189, 248, 0.08); }
+  .overview-tile .num { font-family: var(--font-mono); font-size: 11.5px; color: var(--cyan); }
+  .overview-tile .title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .overview-tile .sub { font-size: 12.5px; color: var(--text-secondary); line-height: 1.4; }
+
+  @media (max-width: 1024px) {
+    .demo-layout { grid-template-columns: 1fr; overflow-y: auto; }
+    .setup-grid { grid-template-columns: 1fr; }
+    .closing-links { grid-template-columns: 1fr; }
+    .pain-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="ambient-bg"></div>
+<div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+<main class="deck" id="deck">
+
+  <!-- SLIDE 01: TITLE / HOOK -->
+  <section class="slide active" data-title="Mockifyer" data-sub="Control every API state live, without rebuilding." data-notes="Start crisp: Mockifyer is an open-source local-first tool for JavaScript, React Native, and Expo. No cloud account, no rebuilding native apps, no waiting on staging. Over the next 10 slides we'll walk through 5 real native iOS + Dashboard demos and see how Mockifyer complements Playwright and Maestro.">
+    <div class="hero-wrap">
+      <div class="brand-lockup">
+        <div class="brand-logo">M</div>
+        <div class="brand-meta">github.com/sgedda/mockifyer<span>·</span>mockifyer.dev</div>
+      </div>
+
+      <h1>Control every API state your app can hit — <span class="gradient-text">live, without rebuilding.</span></h1>
+
+      <p class="lead">Open-source record, replay, and live scenario switching for <strong style="color:#fff">React Native, Expo, Web, and Node</strong>. Mocks stay as JSON in your repo — no account, no cloud.</p>
+
+      <div class="hero-cmd">
+        <span class="prompt">$</span>
+        <span>npx -p @sgedda/mockifyer-core mockifyer try</span>
+      </div>
+
+      <div class="hero-pillars">
+        <div class="pillar-chip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+          Per-client live scenario lanes
+        </div>
+        <div class="pillar-chip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+          Live API by default · selective stubs
+        </div>
+        <div class="pillar-chip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
+          Atlas multi-hop tracing &amp; payload search
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 02: THE PAIN DEVELOPERS KNOW -->
+  <section class="slide" data-title="The Pain Developers Know" data-sub="Why testing real API states on mobile & web still hurts." data-notes="Every engineer in the room has hit at least three of these. Trying to reproduce a seasonal date, a 500 from a weather provider, or an empty state on iOS usually turns into temporary hardcoded hacks or wrestling with a shared staging DB.">
+    <div class="eyebrow red"><span class="eyebrow-dot"></span>01 · The Problem</div>
+    <h2>Testing hard-to-reach states shouldn't require hacking your app.</h2>
+    <p class="lead" style="margin-top:10px">When you need to verify a timezone, a seasonal date, an upstream 500, or an empty state, the usual options break down fast:</p>
+
+    <div class="pain-grid">
+      <div class="card pain-card">
+        <div class="pain-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
+        </div>
+        <h3>Hardcoded hacks &amp; native rebuilds</h3>
+        <p>Commenting out fetch calls, spoofing device clocks, or editing temporary flags forces rebuilds and risks leaking test code into PRs.</p>
+      </div>
+
+      <div class="card pain-card">
+        <div class="pain-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <h3>Shared staging collisions</h3>
+        <p>Seeding staging for an edge case breaks someone else's session — and third-party APIs won't give you August weather or a 503 on demand.</p>
+      </div>
+
+      <div class="card pain-card">
+        <div class="pain-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        </div>
+        <h3>Browser-only mocks stop at React Native</h3>
+        <p><span class="code-inline">page.route()</span> works inside Playwright browser tests, but native iOS and Android apps don't run inside a browser.</p>
+      </div>
+
+      <div class="card pain-card">
+        <div class="pain-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </div>
+        <h3>Blind across service hops &amp; data sources</h3>
+        <p>When a screen triggers a gateway call that fans out to downstream services, DevTools alone can't trace the chain or search payloads across mocks.</p>
+      </div>
+    </div>
+
+    <div class="bottom-callout">
+      <span>What if your app could switch between complete, realistic API worlds — <strong>live, per device, without touching code</strong>?</span>
+      <span class="pill pill-blue">Enter Mockifyer</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 03: THE AHA MENTAL MODEL (ARCHITECTURE) -->
+  <section class="slide" data-title="The Mental Model" data-sub="Selective interception, per-client lanes, and multi-hop tracing." data-notes="Key mental model: Mockifyer does NOT hijack your entire backend. Your app keeps calling the real live API by default. Recording saves request stubs in _scratch/ while traffic passes through. When you activate a scenario on a client lane in the Dashboard, only matching rules intercept — returning a mock, injecting a fault, or overriding a single field on a live response. Meanwhile, x-mockifyer-request-id correlates multi-hop service chains into Atlas.">
+    <div class="eyebrow"><span class="eyebrow-dot"></span>02 · Architecture</div>
+    <h2>Live API by default. Selective mocks &amp; tracing on demand.</h2>
+
+    <div class="arch-card">
+      <svg class="arch-svg" viewBox="0 0 1120 330" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 1.5 L8.5 5 L0 8.5 z" fill="#38bdf8"/>
+          </marker>
+          <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 1.5 L8.5 5 L0 8.5 z" fill="#22c55e"/>
+          </marker>
+          <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 1.5 L8.5 5 L0 8.5 z" fill="#f59e0b"/>
+          </marker>
+        </defs>
+
+        <!-- Column 1: Clients -->
+        <rect x="16" y="24" width="265" height="278" rx="14" fill="#111521" stroke="rgba(255,255,255,0.14)"/>
+        <text x="36" y="54" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="1.2">YOUR APP &amp; RUNNERS</text>
+
+        <rect x="34" y="72" width="229" height="46" rx="9" fill="#171d2d" stroke="rgba(56,189,248,0.35)"/>
+        <text x="48" y="93" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">React Native / Expo</text>
+        <text x="48" y="109" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="11">lane: resfeber-ios</text>
+
+        <rect x="34" y="130" width="229" height="46" rx="9" fill="#171d2d" stroke="rgba(255,255,255,0.12)"/>
+        <text x="48" y="151" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">Web App (Browser)</text>
+        <text x="48" y="167" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">lane: resfeber-web</text>
+
+        <rect x="34" y="188" width="229" height="46" rx="9" fill="#171d2d" stroke="rgba(255,255,255,0.12)"/>
+        <text x="48" y="209" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">Playwright &amp; Maestro E2E</text>
+        <text x="48" y="225" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">lane: ci-worker-1</text>
+
+        <rect x="34" y="250" width="229" height="34" rx="8" fill="rgba(59,130,246,0.12)" stroke="rgba(59,130,246,0.35)"/>
+        <text x="148.5" y="271" text-anchor="middle" fill="#93c5fd" font-family="JetBrains Mono, monospace" font-size="10.5">useGlobalFetch: true · clientId</text>
+
+        <!-- Arrow 1 -> 2 -->
+        <line x1="281" y1="163" x2="365" y2="163" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrBlue)"/>
+        <text x="323" y="147" text-anchor="middle" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="10">fetch / axios</text>
+        <text x="323" y="182" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9.5">trace-id</text>
+
+        <!-- Column 2: Mockifyer Engine + Dashboard + Atlas -->
+        <rect x="373" y="24" width="356" height="278" rx="14" fill="#0f172a" stroke="rgba(59,130,246,0.55)" stroke-width="1.5"/>
+        <text x="395" y="54" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="1.2">MOCKIFYER DASHBOARD &amp; ENGINE</text>
+
+        <!-- Active Rule Box -->
+        <rect x="393" y="72" width="316" height="82" rx="10" fill="rgba(245,158,11,0.09)" stroke="rgba(245,158,11,0.4)"/>
+        <text x="409" y="96" fill="#fcd34d" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">Selective Rule Hit (Active Scenario)</text>
+        <text x="409" y="116" fill="#e2e8f0" font-family="JetBrains Mono, monospace" font-size="11.5">• Full mock JSON  • Fault (500 / delay)</text>
+        <text x="409" y="135" fill="#e2e8f0" font-family="JetBrains Mono, monospace" font-size="11.5">• Surgical field / date override</text>
+
+        <!-- Passthrough Box -->
+        <rect x="393" y="168" width="316" height="52" rx="10" fill="rgba(34,197,94,0.08)" stroke="rgba(34,197,94,0.38)"/>
+        <text x="409" y="191" fill="#86efac" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">Default: Transparent Passthrough</text>
+        <text x="409" y="208" fill="#a1a1aa" font-family="JetBrains Mono, monospace" font-size="11">Saves stub in _scratch/ · calls live API</text>
+
+        <!-- Atlas / Search Box -->
+        <rect x="393" y="234" width="316" height="50" rx="10" fill="rgba(56,189,248,0.09)" stroke="rgba(56,189,248,0.38)"/>
+        <text x="409" y="256" fill="#7dd3fc" font-family="Inter, sans-serif" font-size="13" font-weight="600">Atlas Hops &amp; Cross-Source Search</text>
+        <text x="409" y="273" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11">Nested traces · search mocks &amp; payloads</text>
+
+        <!-- Arrows 2 -> 3 -->
+        <line x1="729" y1="194" x2="818" y2="194" stroke="#22c55e" stroke-width="2.2" marker-end="url(#arrGreen)"/>
+        <text x="738" y="182" fill="#86efac" font-family="JetBrains Mono, monospace" font-size="10.5">live traffic</text>
+
+        <path d="M 729 112 C 770 112, 770 112, 818 112" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrAmber)"/>
+        <text x="738" y="100" fill="#fcd34d" font-family="JetBrains Mono, monospace" font-size="10.5">hybrid / real</text>
+
+        <!-- Column 3: Real APIs & Downstream -->
+        <rect x="826" y="24" width="278" height="278" rx="14" fill="#111521" stroke="rgba(255,255,255,0.14)"/>
+        <text x="846" y="54" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11" letter-spacing="1.2">REAL UPSTREAM &amp; SERVICES</text>
+
+        <rect x="844" y="76" width="242" height="58" rx="10" fill="#171d2d" stroke="rgba(34,197,94,0.35)"/>
+        <text x="860" y="100" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">Your Backend / BFF</text>
+        <text x="860" y="119" fill="#86efac" font-family="JetBrains Mono, monospace" font-size="11">/api/weather · /api/events</text>
+
+        <line x1="965" y1="134" x2="965" y2="164" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrBlue)"/>
+        <text x="975" y="153" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="10">hop 2</text>
+
+        <rect x="844" y="168" width="242" height="54" rx="10" fill="#171d2d" stroke="rgba(255,255,255,0.12)"/>
+        <text x="860" y="191" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">3rd-Party APIs &amp; Data</text>
+        <text x="860" y="209" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">Weather · Geo · Payments · DB</text>
+
+        <rect x="844" y="236" width="242" height="48" rx="9" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.1)"/>
+        <text x="860" y="257" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11">./mock-data/ (Git-tracked)</text>
+        <text x="860" y="273" fill="#71717a" font-family="JetBrains Mono, monospace" font-size="10.5">Plain JSON · zero cloud DB</text>
+      </svg>
+    </div>
+
+    <div class="arch-strip">
+      <div class="arch-pill-card">
+        <div class="title"><span class="pill pill-emerald" style="padding:2px 8px">Default</span> Live API stays live</div>
+        <div class="desc">Nothing breaks when you turn Mockifyer on — requests pass through until you activate a mock.</div>
+      </div>
+      <div class="arch-pill-card">
+        <div class="title"><span class="pill pill-amber" style="padding:2px 8px">Selective</span> Stubs in <span class="code-inline">_scratch/</span></div>
+        <div class="desc">Only request stubs are captured automatically. Promote and edit just the endpoints you care about.</div>
+      </div>
+      <div class="arch-pill-card">
+        <div class="title"><span class="pill pill-blue" style="padding:2px 8px">Traceable</span> Multi-hop visibility</div>
+        <div class="desc">Follow calls from app → gateway → downstream services and search across mocks &amp; data sources.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 04: AHA #1 — LIVE SCENARIO SWITCHING -->
+  <section class="slide" data-title="Aha #1: Live Scenario Switching" data-sub="Native iOS Simulator + Dashboard switching live, zero rebuild." data-notes="Point to the left half (real native iOS Simulator running Resfeber) and right half (Mockifyer Dashboard). Watch the lane flip from midsummer-stockholm to nye-istanbul and back — the native app updates immediately without rebuilding, restarting Metro, or reloading.">
+    <div class="demo-layout">
+      <div class="demo-copy">
+        <div class="eyebrow"><span class="eyebrow-dot"></span>Aha #1 · Live Scenario Switch</div>
+        <h2>Flip entire app worlds live on native iOS.</h2>
+        <p>Side-by-side: a real React Native iOS Simulator (<strong>Resfeber</strong>) connected to the Mockifyer Dashboard via its own client lane.</p>
+
+        <div class="flow-steps">
+          <div class="flow-step"><span class="step-num">1</span>Start in <span class="code-inline">midsummer-stockholm</span> (Stockholm waterfront)</div>
+          <div class="flow-step"><span class="step-num amber">2</span>Switch lane to <span class="code-inline">nye-istanbul</span> (Süleymaniye Mosque)</div>
+          <div class="flow-step"><span class="step-num emerald">3</span>Flip right back to <span class="code-inline">midsummer-stockholm</span></div>
+        </div>
+
+        <div class="aha-note">
+          <strong>Zero rebuild. Zero app restart.</strong> Every API-driven screen, hero, greeting, and weather strip updates in place.
+        </div>
+      </div>
+
+      <div class="video-shell" data-video-shell>
+        <div class="video-chrome-top">
+          <div class="window-dots"><span></span><span></span><span></span></div>
+          <span>native-ios-simulator + mockifyer-dashboard · 01-live-scenario-switch.mp4</span>
+          <span class="pill pill-blue" style="padding:2px 8px;font-size:10.5px">23s</span>
+        </div>
+        <div class="video-stage">
+          <video muted loop playsinline preload="auto" src="/pitch/clips/01-live-scenario-switch.mp4"></video>
+          <div class="play-overlay"><div class="play-badge"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg></div></div>
+        </div>
+        <div class="video-controls">
+          <button class="v-btn" data-action="toggle" aria-label="Play or pause">Pause</button>
+          <div class="v-scrubber" data-action="seek"><div class="v-scrubber-fill"></div></div>
+          <span class="v-time">00:00 / 00:23</span>
+          <button class="v-btn active" data-action="loop">Loop</button>
+          <button class="v-btn" data-action="speed">1×</button>
+          <button class="v-btn" data-action="fs" aria-label="Fullscreen">⛶</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 05: AHA #2 — MIX REAL & MOCK -->
+  <section class="slide" data-title="Aha #2: Mix Real APIs & Mocks" data-sub="Keep live APIs flowing; mock only what you activate." data-notes="Traditional mock servers force an all-or-nothing choice. Here we start on _scratch (100% live API traffic), activate just the nye-istanbul scenario when we need it, and flip straight back to real data. Everything you haven't explicitly mocked stays real.">
+    <div class="demo-layout">
+      <div class="demo-copy">
+        <div class="eyebrow emerald"><span class="eyebrow-dot"></span>Aha #2 · Selective Mocking</div>
+        <h2>Mix real live APIs with mocks — no all-or-nothing server.</h2>
+        <p>Keep hitting your real backend by default. Activate a mock only for the exact scenario or endpoint you're working on.</p>
+
+        <div class="flow-steps">
+          <div class="flow-step"><span class="step-num emerald">1</span>Start on <span class="code-inline">_scratch</span> — live API responses flowing</div>
+          <div class="flow-step"><span class="step-num amber">2</span>Activate <span class="code-inline">nye-istanbul</span> on the active lane</div>
+          <div class="flow-step"><span class="step-num emerald">3</span>Switch back to <span class="code-inline">_scratch</span> — real API resumes instantly</div>
+        </div>
+
+        <div class="aha-note emerald">
+          <strong>Selective by design:</strong> Recording saves stubs only — live traffic keeps flowing until you explicitly activate a mock.
+        </div>
+      </div>
+
+      <div class="video-shell" data-video-shell>
+        <div class="video-chrome-top">
+          <div class="window-dots"><span></span><span></span><span></span></div>
+          <span>_scratch (live) ↔ nye-istanbul · 02-mix-real-and-mock.mp4</span>
+          <span class="pill pill-emerald" style="padding:2px 8px;font-size:10.5px">22s</span>
+        </div>
+        <div class="video-stage">
+          <video muted loop playsinline preload="auto" src="/pitch/clips/02-mix-real-and-mock.mp4"></video>
+          <div class="play-overlay"><div class="play-badge"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg></div></div>
+        </div>
+        <div class="video-controls">
+          <button class="v-btn" data-action="toggle">Pause</button>
+          <div class="v-scrubber" data-action="seek"><div class="v-scrubber-fill"></div></div>
+          <span class="v-time">00:00 / 00:22</span>
+          <button class="v-btn active" data-action="loop">Loop</button>
+          <button class="v-btn" data-action="speed">1×</button>
+          <button class="v-btn" data-action="fs">⛶</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 06: AHA #3 — TIMEZONES, SEASONS & EDGE STATES -->
+  <section class="slide" data-title="Aha #3: Timezones & Seasons" data-sub="4 cities, timezones, and seasons in 28 seconds." data-notes="Testing date-sensitive and locale-sensitive UI is notoriously painful. Watch Resfeber jump through 4 cities — Stockholm, Kuala Lumpur, Istanbul, and Lisbon — updating local greetings, seasonal content, and timezone-aware views without touching the Mac or simulator clock.">
+    <div class="demo-layout">
+      <div class="demo-copy">
+        <div class="eyebrow"><span class="eyebrow-dot"></span>Aha #3 · Time-Travel &amp; Locales</div>
+        <h2>Test 4 cities, timezones &amp; seasons in 28 seconds.</h2>
+        <p>Verify greetings, seasonal layouts, currencies, and local clocks across the globe — without touching device clocks or seeding a database.</p>
+
+        <div class="flow-steps">
+          <div class="flow-step"><span class="step-num">1</span><strong>Stockholm</strong> · Midsummer daylight &amp; local context</div>
+          <div class="flow-step"><span class="step-num">2</span><strong>Kuala Lumpur</strong> · UTC+8 arrival &amp; tropical weather</div>
+          <div class="flow-step"><span class="step-num">3</span><strong>Istanbul</strong> · New Year's Eve winter greeting</div>
+          <div class="flow-step"><span class="step-num">4</span><strong>Lisbon</strong> · Atlantic timezone &amp; local state</div>
+        </div>
+
+        <div class="aha-note">
+          <strong>One coherent world:</strong> Date, location, and API payloads stay in sync across every screen.
+        </div>
+      </div>
+
+      <div class="video-shell" data-video-shell>
+        <div class="video-chrome-top">
+          <div class="window-dots"><span></span><span></span><span></span></div>
+          <span>4-city timezone &amp; season tour · 03-multi-timezone-and-seasons.mp4</span>
+          <span class="pill pill-blue" style="padding:2px 8px;font-size:10.5px">28s</span>
+        </div>
+        <div class="video-stage">
+          <video muted loop playsinline preload="auto" src="/pitch/clips/03-multi-timezone-and-seasons.mp4"></video>
+          <div class="play-overlay"><div class="play-badge"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg></div></div>
+        </div>
+        <div class="video-controls">
+          <button class="v-btn" data-action="toggle">Pause</button>
+          <div class="v-scrubber" data-action="seek"><div class="v-scrubber-fill"></div></div>
+          <span class="v-time">00:00 / 00:28</span>
+          <button class="v-btn active" data-action="loop">Loop</button>
+          <button class="v-btn" data-action="speed">1×</button>
+          <button class="v-btn" data-action="fs">⛶</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 07: AHA #4 — ERROR INJECTION & RECOVERY -->
+  <section class="slide" data-title="Aha #4: Fault Injection & Recovery" data-sub="Trigger real error states and verify recovery live." data-notes="Nobody tests error recovery enough because reproducing a real upstream outage mid-session is annoying. Here we flip the lane to weather-down, inspect the native app's fallback UI, then switch back to midsummer-stockholm and verify clean recovery.">
+    <div class="demo-layout">
+      <div class="demo-copy">
+        <div class="eyebrow red"><span class="eyebrow-dot"></span>Aha #4 · Fault Injection</div>
+        <h2>Break one upstream API. Watch your app recover live.</h2>
+        <p>Inject HTTP errors or latency mid-session to verify fallback UI, retry flows, and graceful degradation — without taking down staging.</p>
+
+        <div class="flow-steps">
+          <div class="flow-step"><span class="step-num red">1</span>Flip lane to <span class="code-inline">weather-down</span> mid-session</div>
+          <div class="flow-step"><span class="step-num amber">2</span>Verify native error state &amp; resilient UI behavior</div>
+          <div class="flow-step"><span class="step-num emerald">3</span>Restore <span class="code-inline">midsummer-stockholm</span> — watch live recovery</div>
+        </div>
+
+        <div class="aha-note red">
+          <strong>Test the unhappy path in 10 seconds:</strong> Errors, empty lists, and timeouts become one-click scenarios anyone on the team can trigger.
+        </div>
+      </div>
+
+      <div class="video-shell" data-video-shell>
+        <div class="video-chrome-top">
+          <div class="window-dots"><span></span><span></span><span></span></div>
+          <span>weather-down → midsummer-stockholm · 04-error-recovery.mp4</span>
+          <span class="pill pill-red" style="padding:2px 8px;font-size:10.5px">22s</span>
+        </div>
+        <div class="video-stage">
+          <video muted loop playsinline preload="auto" src="/pitch/clips/04-error-recovery.mp4"></video>
+          <div class="play-overlay"><div class="play-badge"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg></div></div>
+        </div>
+        <div class="video-controls">
+          <button class="v-btn" data-action="toggle">Pause</button>
+          <div class="v-scrubber" data-action="seek"><div class="v-scrubber-fill"></div></div>
+          <span class="v-time">00:00 / 00:22</span>
+          <button class="v-btn active" data-action="loop">Loop</button>
+          <button class="v-btn" data-action="speed">1×</button>
+          <button class="v-btn" data-action="fs">⛶</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 08: AHA #5 — HYBRID PASSTHROUGH + SURGICAL FIELD OVERRIDE -->
+  <section class="slide" data-title="Aha #5: Hybrid Field Overrides" data-sub="Pass through real API responses, override just the date fields." data-notes="This is the developer favorite: you want REAL live data from /api/weather, not a stale fixture, EXCEPT you need the dates to match your simulated timeline. Mockifyer passes through the live response and applies responseDateOverrides driven by currentDate (Dec 2026 -> Aug 2027 -> Mar 2027).">
+    <div class="demo-layout">
+      <div class="demo-copy">
+        <div class="eyebrow amber"><span class="eyebrow-dot"></span>Aha #5 · Hybrid Passthrough</div>
+        <h2>Keep real API data. Override just the fields you need.</h2>
+        <p>Live <span class="code-inline">/api/weather</span> responses pass straight through from the real API while <span class="code-inline">responseDateOverrides</span> shifts dates from <span class="code-inline">currentDate</span>.</p>
+
+        <div class="flow-steps">
+          <div class="flow-step"><span class="step-num emerald">1</span>Real <span class="code-inline">/api/weather</span> payload passes through live</div>
+          <div class="flow-step"><span class="step-num amber">2</span>Change <span class="code-inline">currentDate</span>: Dec 2026 → Aug 2027 → Mar 2027</div>
+        </div>
+
+        <pre class="mini-code"><span class="tok-cm">// Scenario date config — real payload, controlled time</span>
+{
+  <span class="tok-str">"currentDate"</span>: <span class="tok-str">"2027-08-15T12:00:00Z"</span>,
+  <span class="tok-str">"responseDateOverrides"</span>: { <span class="tok-str">"/api/weather"</span>: <span class="tok-bool">true</span> }
+}</pre>
+
+        <div class="aha-note amber">
+          <strong>Real responses, controlled time:</strong> No maintaining fake weather fixtures just to test future dates.
+        </div>
+      </div>
+
+      <div class="video-shell" data-video-shell>
+        <div class="video-chrome-top">
+          <div class="window-dots"><span></span><span></span><span></span></div>
+          <span>live /api/weather + responseDateOverrides · 05-override-real-field-date.mp4</span>
+          <span class="pill pill-amber" style="padding:2px 8px;font-size:10.5px">22s</span>
+        </div>
+        <div class="video-stage">
+          <video muted loop playsinline preload="auto" src="/pitch/clips/05-override-real-field-date.mp4"></video>
+          <div class="play-overlay"><div class="play-badge"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg></div></div>
+        </div>
+        <div class="video-controls">
+          <button class="v-btn" data-action="toggle">Pause</button>
+          <div class="v-scrubber" data-action="seek"><div class="v-scrubber-fill"></div></div>
+          <span class="v-time">00:00 / 00:22</span>
+          <button class="v-btn active" data-action="loop">Loop</button>
+          <button class="v-btn" data-action="speed">1×</button>
+          <button class="v-btn" data-action="fs">⛶</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 09: WHY NOT JUST PLAYWRIGHT / PROXIES? -->
+  <section class="slide" data-title="Mockifyer vs Playwright Only" data-sub="They complement each other: Playwright drives, Mockifyer supplies the world." data-notes="Based directly on the side-by-side Resfeber guide on mockifyer.dev. Playwright alone is great for scripted browser assertions and one-off routes. Mockifyer fills the gaps outside a single browser test: live mid-session switching without reloads, native React Native + Maestro, server-side / multi-service hops, and shared per-client lanes.">
+    <div class="eyebrow"><span class="eyebrow-dot"></span>03 · Positioning</div>
+    <h2>Why not just Playwright <span class="code-inline" style="font-size:0.75em">page.route()</span>?</h2>
+    <p class="lead" style="margin-top:8px">Playwright is great for browser assertions. Mockifyer covers everything outside a single browser test run — and pairs cleanly with Playwright &amp; Maestro.</p>
+
+    <div class="comp-table-wrap">
+      <table class="comp-table">
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Playwright Only</th>
+            <th class="col-mockifyer">Mockifyer (+ Playwright / Maestro)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Native iOS &amp; Android</td>
+            <td><span class="tag-no">No</span> — browser-only; cannot drive native React Native apps.</td>
+            <td class="col-mockifyer"><span class="tag-ok">Yes</span> — runs in-app on iOS, Android, Expo, and Maestro E2E.</td>
+          </tr>
+          <tr>
+            <td>Live scenario switching</td>
+            <td><span class="tag-warn">Reload needed</span> — setup lives in test code; mid-session switches drift.</td>
+            <td class="col-mockifyer"><span class="tag-ok">Instant</span> — flip scenarios live from Dashboard or dev menu, no reload.</td>
+          </tr>
+          <tr>
+            <td>Server &amp; multi-service hops</td>
+            <td><span class="tag-no">Browser only</span> — <span class="code-inline">page.route()</span> never sees backend upstream calls.</td>
+            <td class="col-mockifyer"><span class="tag-ok">Full chain</span> — mock &amp; trace BFF/server hops via <span class="code-inline">x-mockifyer-request-id</span>.</td>
+          </tr>
+          <tr>
+            <td>Simulated date + real data</td>
+            <td><span class="tag-warn">Partial</span> — <span class="code-inline">page.clock</span> moves browser time, but live APIs stay on today.</td>
+            <td class="col-mockifyer"><span class="tag-ok">Coherent world</span> — <span class="code-inline">responseDateOverrides</span> aligns live payloads to <span class="code-inline">currentDate</span>.</td>
+          </tr>
+          <tr>
+            <td>Parallel dev, QA &amp; CI</td>
+            <td><span class="tag-warn">Per test only</span> — non-test teammates can't pick scenarios.</td>
+            <td class="col-mockifyer"><span class="tag-ok">Per-client lanes</span> — <span class="code-inline">resfeber-ios</span>, <span class="code-inline">resfeber-web</span>, and CI lanes never collide.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="bottom-callout" style="margin-top:16px">
+      <span><strong>Bottom line:</strong> Playwright &amp; Maestro drive and assert. <strong>Mockifyer supplies the world</strong> across native, web, server, and QA.</span>
+      <span class="pill pill-emerald">Complementary</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 10: 10-LINE SETUP + ATLAS TRACING, SEARCH & MCP -->
+  <section class="slide" data-title="Setup, Atlas Tracing & MCP" data-sub="10 lines of setup + multi-hop tracing, cross-source search, and AI MCP." data-notes="Highlight the minimal fetch setup with useGlobalFetch: true and selective recording defaults (recordNewMocksAsPassthrough: true, recordResponses: false). Then emphasize Sebastian's three power tools: Atlas multi-hop tracing across services down to underlying data, full-text search across data sources and mocks, and the MCP server so AI coding agents can inspect and switch lanes too.">
+    <div class="eyebrow"><span class="eyebrow-dot"></span>04 · Developer Experience &amp; Observability</div>
+    <h2>10-line setup. Full multi-service tracing &amp; search.</h2>
+
+    <div class="setup-grid">
+      <div class="code-window">
+        <div class="code-window-bar">
+          <div class="window-dots"><span></span><span></span><span></span></div>
+          <span>app-startup.ts</span>
+          <span style="color:#86efac">selective defaults</span>
+        </div>
+        <pre class="code-block"><span class="tok-kw">import</span> { <span class="tok-fn">setupMockifyer</span> } <span class="tok-kw">from</span> <span class="tok-str">'@sgedda/mockifyer-fetch'</span>;
+
+<span class="tok-fn">setupMockifyer</span>({
+  <span class="tok-key">mockDataPath</span>: <span class="tok-str">'./mock-data'</span>,
+  <span class="tok-key">clientId</span>: <span class="tok-str">'resfeber-ios'</span>,
+  <span class="tok-key">useGlobalFetch</span>: <span class="tok-bool">true</span>,
+  <span class="tok-key">recordMode</span>: <span class="tok-bool">true</span>,
+  <span class="tok-key">recordNewMocksAsPassthrough</span>: <span class="tok-bool">true</span>,
+  <span class="tok-key">recordResponses</span>: <span class="tok-bool">false</span>, <span class="tok-cm">// stubs only; live API stays live</span>
+});</pre>
+        <div class="pkg-strip">
+          <span class="pkg-chip">@sgedda/mockifyer-core</span>
+          <span class="pkg-chip">@sgedda/mockifyer-fetch</span>
+          <span class="pkg-chip">@sgedda/mockifyer-axios</span>
+          <span class="pkg-chip">dashboard</span>
+          <span class="pkg-chip">atlas</span>
+          <span class="pkg-chip">mcp-server</span>
+        </div>
+      </div>
+
+      <div class="tooling-stack">
+        <div class="tool-card highlight">
+          <div class="tool-card-head">
+            <h3>Atlas &amp; Multi-Hop Service Tracing</h3>
+            <span class="pill pill-blue" style="padding:3px 9px;font-size:11px">Press t to trace</span>
+          </div>
+          <p>Correlate requests across services down to underlying data via <span class="code-inline">x-mockifyer-request-id</span>. Inspect nested call trees, multi-hop chains, mocked vs. live calls, and export interactive HTML Atlas reports.</p>
+        </div>
+
+        <div class="tool-card">
+          <div class="tool-card-head">
+            <h3>Search Across Data Sources &amp; Mocks</h3>
+            <span class="pill pill-emerald" style="padding:3px 9px;font-size:11px">Dashboard &amp; Atlas</span>
+          </div>
+          <p>Instantly search payloads, endpoints, headers, and fields across live captured hops, upstream data sources, and repo-stored JSON mocks — find where a value originates in seconds.</p>
+        </div>
+
+        <div class="tool-card">
+          <div class="tool-card-head">
+            <h3>Mockifyer MCP Server for AI Agents</h3>
+            <span class="pill pill-amber" style="padding:3px 9px;font-size:11px">MCP</span>
+          </div>
+          <p>Let coding agents inspect network traces, switch your client lane (<span class="code-inline">"set lane to weather-down"</span>), and edit mock overrides directly from your workflow.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 11: CLOSING / TRY IT -->
+  <section class="slide" data-title="Try Mockifyer" data-sub="Local-first, open-source, JSON in your repo." data-notes="Wrap up with the 10-second try command — zero signup, zero cloud. Invite questions or offer to inspect a live multi-hop trace or scenario switch together.">
+    <div class="closing-wrap">
+      <div class="eyebrow emerald"><span class="eyebrow-dot"></span>Get Started in 10 Seconds</div>
+      <h1>Your mocks belong in your repo — <span class="gradient-text">not a fragile staging box.</span></h1>
+      <p class="lead" style="text-align:center">Run the self-contained local demo right now — records one call, replays offline, zero account required.</p>
+
+      <div class="hero-cmd" style="font-size:15px;padding:15px 22px">
+        <span class="prompt">$</span>
+        <span>npx -p @sgedda/mockifyer-core mockifyer try</span>
+      </div>
+
+      <div class="closing-links">
+        <a class="link-card" href="https://mockifyer.dev" target="_blank" rel="noopener">
+          <h3>Documentation &amp; Features</h3>
+          <div class="url">mockifyer.dev</div>
+          <div class="desc">Quickstart, Dashboard, Atlas traces, Date Config, and React Native guides.</div>
+        </a>
+        <a class="link-card" href="https://github.com/sgedda/mockifyer" target="_blank" rel="noopener">
+          <h3>Open-Source Repository</h3>
+          <div class="url">github.com/sgedda/mockifyer</div>
+          <div class="desc">Core, Fetch, Axios, Dashboard, Atlas, and MCP packages.</div>
+        </a>
+        <a class="link-card" href="https://mockifyer.dev/guides/mockifyer-vs-playwright" target="_blank" rel="noopener">
+          <h3>Playwright Comparison Guide</h3>
+          <div class="url">mockifyer.dev/guides/mockifyer-vs-playwright</div>
+          <div class="desc">Side-by-side breakdown of Playwright + Mockifyer on React Native.</div>
+        </a>
+      </div>
+
+      <div class="qa-footer">
+        <span>Questions? Let's switch a live scenario or trace a multi-hop flow.</span>
+        <span>·</span>
+        <span>Keys: ←/→ · G overview · S notes · F fullscreen</span>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- Bottom Navigation Bar -->
+<nav class="nav-bar" aria-label="Slide controls">
+  <div class="nav-group">
+    <div class="nav-brand"><strong>Mockifyer</strong> · Developer Pitch</div>
+  </div>
+  <div class="nav-group">
+    <button class="nav-btn" id="prevBtn" title="Previous slide (←)">←</button>
+    <div class="slide-counter" id="slideCounter">01 / 11</div>
+    <button class="nav-btn" id="nextBtn" title="Next slide (→)">→</button>
+  </div>
+  <div class="nav-group">
+    <button class="nav-btn" id="overviewBtn" title="Slide overview (G)">Grid</button>
+    <button class="nav-btn" id="notesBtn" title="Speaker notes (S)">Notes</button>
+    <button class="nav-btn" id="fsBtn" title="Fullscreen (F)">Fullscreen</button>
+  </div>
+</nav>
+
+<!-- Speaker Notes Drawer -->
+<aside class="notes-drawer" id="notesDrawer" aria-label="Speaker notes">
+  <div class="notes-head">
+    <span>Speaker Notes</span>
+    <span id="notesSlideTag">01 / 11</span>
+  </div>
+  <div class="notes-body" id="notesBody"></div>
+</aside>
+
+<!-- Slide Overview Modal -->
+<div class="overview-modal" id="overviewModal" aria-label="Slide overview">
+  <div class="overview-header">
+    <div>
+      <div class="eyebrow" style="margin-bottom:4px"><span class="eyebrow-dot"></span>Slide Overview</div>
+      <h2 style="font-size:26px">Jump to any slide</h2>
+    </div>
+    <button class="nav-btn" id="closeOverviewBtn" style="border:1px solid var(--border-strong);padding:0 14px;height:36px">Esc · Close</button>
+  </div>
+  <div class="overview-grid" id="overviewGrid"></div>
+</div>
+
+<script>
+(() => {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total = slides.length;
+  let current = 0;
+
+  const progressFill = document.getElementById('progressFill');
+  const slideCounter = document.getElementById('slideCounter');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const overviewBtn = document.getElementById('overviewBtn');
+  const notesBtn = document.getElementById('notesBtn');
+  const fsBtn = document.getElementById('fsBtn');
+  const notesDrawer = document.getElementById('notesDrawer');
+  const notesBody = document.getElementById('notesBody');
+  const notesSlideTag = document.getElementById('notesSlideTag');
+  const overviewModal = document.getElementById('overviewModal');
+  const overviewGrid = document.getElementById('overviewGrid');
+  const closeOverviewBtn = document.getElementById('closeOverviewBtn');
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const fmtTime = (sec) => {
+    if (!Number.isFinite(sec)) return '00:00';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${pad(m)}:${pad(s)}`;
+  };
+
+  // Build overview tiles
+  slides.forEach((s, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'overview-tile';
+    btn.innerHTML = `
+      <span class="num">${pad(idx + 1)} / ${pad(total)}</span>
+      <span class="title">${s.dataset.title || 'Slide ' + (idx + 1)}</span>
+      <span class="sub">${s.dataset.sub || ''}</span>
+    `;
+    btn.addEventListener('click', () => {
+      goTo(idx);
+      closeOverview();
+    });
+    overviewGrid.appendChild(btn);
+  });
+
+  // Wire up custom video shells
+  document.querySelectorAll('[data-video-shell]').forEach((shell) => {
+    const stage = shell.querySelector('.video-stage');
+    const video = shell.querySelector('video');
+    const toggleBtn = shell.querySelector('[data-action="toggle"]');
+    const loopBtn = shell.querySelector('[data-action="loop"]');
+    const speedBtn = shell.querySelector('[data-action="speed"]');
+    const fsVideoBtn = shell.querySelector('[data-action="fs"]');
+    const scrubber = shell.querySelector('[data-action="seek"]');
+    const fill = shell.querySelector('.v-scrubber-fill');
+    const timeEl = shell.querySelector('.v-time');
+
+    const syncUI = () => {
+      const paused = video.paused;
+      stage.classList.toggle('paused', paused);
+      toggleBtn.textContent = paused ? 'Play' : 'Pause';
+      const dur = video.duration || 0;
+      const cur = video.currentTime || 0;
+      fill.style.width = dur > 0 ? `${(cur / dur) * 100}%` : '0%';
+      timeEl.textContent = `${fmtTime(cur)} / ${fmtTime(dur)}`;
+    };
+
+    const togglePlay = () => {
+      if (video.paused) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    };
+
+    stage.addEventListener('click', togglePlay);
+    toggleBtn.addEventListener('click', togglePlay);
+
+    loopBtn.addEventListener('click', () => {
+      video.loop = !video.loop;
+      loopBtn.classList.toggle('active', video.loop);
+    });
+
+    speedBtn.addEventListener('click', () => {
+      const nextRate = video.playbackRate === 1 ? 1.5 : 1;
+      video.playbackRate = nextRate;
+      speedBtn.textContent = nextRate === 1 ? '1×' : '1.5×';
+      speedBtn.classList.toggle('active', nextRate !== 1);
+    });
+
+    fsVideoBtn.addEventListener('click', () => {
+      if (video.requestFullscreen) video.requestFullscreen();
+      else if (shell.requestFullscreen) shell.requestFullscreen();
+    });
+
+    scrubber.addEventListener('click', (e) => {
+      const rect = scrubber.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      if (Number.isFinite(video.duration)) {
+        video.currentTime = ratio * video.duration;
+        syncUI();
+      }
+    });
+
+    video.addEventListener('play', syncUI);
+    video.addEventListener('pause', syncUI);
+    video.addEventListener('timeupdate', syncUI);
+    video.addEventListener('loadedmetadata', syncUI);
+    syncUI();
+  });
+
+  function manageVideos(activeIndex) {
+    slides.forEach((slide, idx) => {
+      const video = slide.querySelector('video');
+      if (!video) return;
+      if (idx === activeIndex) {
+        video.currentTime = 0;
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    });
+  }
+
+  function goTo(index) {
+    const clamped = Math.max(0, Math.min(total - 1, index));
+    slides[current].classList.remove('active');
+    current = clamped;
+    slides[current].classList.add('active');
+
+    const numStr = `${pad(current + 1)} / ${pad(total)}`;
+    slideCounter.textContent = numStr;
+    notesSlideTag.textContent = numStr;
+    notesBody.textContent = slides[current].dataset.notes || '';
+    progressFill.style.width = `${((current + 1) / total) * 100}%`;
+
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === total - 1;
+
+    Array.from(overviewGrid.children).forEach((tile, idx) => {
+      tile.classList.toggle('current', idx === current);
+    });
+
+    if (history.replaceState) {
+      history.replaceState(null, '', `#${current + 1}`);
+    }
+    manageVideos(current);
+  }
+
+  function openOverview() {
+    overviewModal.classList.add('open');
+    overviewBtn.classList.add('active');
+  }
+  function closeOverview() {
+    overviewModal.classList.remove('open');
+    overviewBtn.classList.remove('active');
+  }
+  function toggleOverview() {
+    overviewModal.classList.contains('open') ? closeOverview() : openOverview();
+  }
+  function toggleNotes() {
+    const open = notesDrawer.classList.toggle('open');
+    notesBtn.classList.toggle('active', open);
+  }
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+
+  prevBtn.addEventListener('click', () => goTo(current - 1));
+  nextBtn.addEventListener('click', () => goTo(current + 1));
+  overviewBtn.addEventListener('click', toggleOverview);
+  closeOverviewBtn.addEventListener('click', closeOverview);
+  notesBtn.addEventListener('click', toggleNotes);
+  fsBtn.addEventListener('click', toggleFullscreen);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape') {
+      if (overviewModal.classList.contains('open')) closeOverview();
+      else if (notesDrawer.classList.contains('open')) toggleNotes();
+      return;
+    }
+    if (overviewModal.classList.contains('open')) return;
+
+    switch (e.key) {
+      case 'ArrowRight':
+      case 'PageDown':
+      case ' ':
+        e.preventDefault();
+        goTo(current + 1);
+        break;
+      case 'ArrowLeft':
+      case 'PageUp':
+        e.preventDefault();
+        goTo(current - 1);
+        break;
+      case 'Home':
+        e.preventDefault();
+        goTo(0);
+        break;
+      case 'End':
+        e.preventDefault();
+        goTo(total - 1);
+        break;
+      case 'g':
+      case 'G':
+        e.preventDefault();
+        toggleOverview();
+        break;
+      case 's':
+      case 'S':
+        e.preventDefault();
+        toggleNotes();
+        break;
+      case 'f':
+      case 'F':
+        e.preventDefault();
+        toggleFullscreen();
+        break;
+      case 'p':
+      case 'P': {
+        const v = slides[current].querySelector('video');
+        if (v) {
+          e.preventDefault();
+          v.paused ? v.play().catch(() => {}) : v.pause();
+        }
+        break;
+      }
+    }
+  });
+
+  // Support hash deep-linking (#1..#11)
+  const initialHash = parseInt(window.location.hash.replace('#', ''), 10);
+  if (Number.isFinite(initialHash) && initialHash >= 1 && initialHash <= total) {
+    goTo(initialHash - 1);
+  } else {
+    goTo(0);
+  }
+})();
+</script>
+</body>
+</html>
