@@ -541,6 +541,44 @@ describe('network-log-store merges lane scenarios', () => {
     expect(explicit.json.scenarioResolution?.hadBodyScenarioOverride).toBe(true);
   });
 
+  it('GET /api/date-config uses explicitScenario over the lane mapping', async () => {
+    await requestJson(server, 'POST', '/api/date-config', {
+      scenario: 'heatwave',
+      fixedDate: '2024-08-01T00:00:00.000Z',
+    });
+    await requestJson(server, 'POST', '/api/date-config', {
+      scenario: 'default',
+      fixedDate: '2020-01-01T00:00:00.000Z',
+    });
+
+    const implicit = await requestJson(
+      server,
+      'GET',
+      '/api/date-config?scenario=default&clientId=visitor-a'
+    );
+    expect(implicit.status).toBe(200);
+    expect(implicit.json.scenario).toBe('heatwave');
+    expect(implicit.json.dateManipulation).toEqual({ fixedDate: '2024-08-01T00:00:00.000Z' });
+
+    const pinned = await requestJson(
+      server,
+      'GET',
+      '/api/date-config?scenario=default&clientId=visitor-a&explicitScenario=1'
+    );
+    expect(pinned.status).toBe(200);
+    expect(pinned.json.scenario).toBe('default');
+    expect(pinned.json.configSource).toBe('redis');
+    expect(pinned.json.dateManipulation).toEqual({ fixedDate: '2020-01-01T00:00:00.000Z' });
+
+    const traversal = await requestJson(
+      server,
+      'GET',
+      '/api/date-config?scenario=../../tmp&clientId=visitor-a&explicitScenario=1'
+    );
+    expect(traversal.status).toBe(200);
+    expect(traversal.json.scenario).toBe('heatwave');
+  });
+
   it('GET /api/date-config prefers clientId over ?scenario=default', async () => {
     await requestJson(server, 'PUT', '/api/client-lanes/visitor-a/date', {
       fixedDate: '2025-06-15T12:00:00.000Z',
