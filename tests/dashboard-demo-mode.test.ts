@@ -6,6 +6,7 @@ import type { AddressInfo } from 'net';
 import { createServer } from '../packages/mockifyer-dashboard/src/server';
 import {
   isDemoModeAllowedMutation,
+  isDemoModeUpstreamFetchPath,
   resolveDashboardDemoOptions,
 } from '../packages/mockifyer-dashboard/src/utils/demo-mode';
 
@@ -54,6 +55,18 @@ describe('dashboard demo mode helpers', () => {
     expect(isDemoModeAllowedMutation('POST', '/api/date-config')).toBe(true);
     expect(isDemoModeAllowedMutation('POST', '/api/demo/reset')).toBe(true);
     expect(isDemoModeAllowedMutation('POST', '/api/mocks/domain-path-rules')).toBe(true);
+    expect(isDemoModeAllowedMutation('POST', '/api/drift/snooze')).toBe(true);
+    expect(isDemoModeAllowedMutation('POST', '/api/drift/ignore-field')).toBe(true);
+    expect(
+      isDemoModeAllowedMutation('POST', '/api/mocks/redis/abc/refresh-from-live')
+    ).toBe(false);
+    expect(isDemoModeAllowedMutation('POST', '/api/mocks/GET-example.json/refresh-from-live')).toBe(
+      false
+    );
+    expect(isDemoModeUpstreamFetchPath('POST', '/api/drift/check')).toBe(true);
+    expect(isDemoModeAllowedMutation('POST', '/api/drift/check')).toBe(false);
+    expect(isDemoModeAllowedMutation('POST', '/api/drift/accept')).toBe(false);
+    expect(isDemoModeAllowedMutation('POST', '/api/drift/accept-all-warnings')).toBe(false);
     expect(isDemoModeAllowedMutation('POST', '/api/proxy-config')).toBe(false);
     expect(isDemoModeAllowedMutation('DELETE', '/api/network-events')).toBe(false);
     expect(isDemoModeAllowedMutation('DELETE', '/api/memory')).toBe(false);
@@ -152,6 +165,37 @@ describe('dashboard demo mode HTTP', () => {
     expect(put.status).toBe(200);
     const onDisk = JSON.parse(fs.readFileSync(mockPath, 'utf8'));
     expect(onDisk.response.data.edited).toBe(true);
+  });
+
+  it('blocks refresh-from-live and drift fetches that would persist upstream bodies', async () => {
+    const mockPath = path.join(mockDataPath, 'default', 'GET-example.json');
+    const original = fs.readFileSync(mockPath, 'utf8');
+
+    const refresh = await request(
+      server,
+      'POST',
+      '/api/mocks/GET-example.json/refresh-from-live',
+      {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: 'visitor' }),
+      }
+    );
+    expect(refresh.status).toBe(403);
+    expect(refresh.body).toMatch(/demo mode/i);
+    expect(fs.readFileSync(mockPath, 'utf8')).toBe(original);
+
+    const driftCheck = await request(server, 'POST', '/api/drift/check?scenario=default', {
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    expect(driftCheck.status).toBe(403);
+
+    const driftAccept = await request(server, 'POST', '/api/drift/accept', {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ method: 'GET', path: 'https://example.test/api' }),
+    });
+    expect(driftAccept.status).toBe(403);
+    expect(fs.readFileSync(mockPath, 'utf8')).toBe(original);
   });
 
   it('blocks proxy-config mutations in demo mode', async () => {

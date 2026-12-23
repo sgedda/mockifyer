@@ -12,6 +12,7 @@ import type {
   DriftHistoryReport,
   DriftCheckOptions,
 } from '@sgedda/mockifyer-core/utils/drift';
+import { rejectDemoModeUpstreamFetch } from '../middleware/demo-guards';
 import { getDashboardContext } from '../utils/dashboard-context';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -140,7 +141,10 @@ router.get('/history', async (req: Request, res: Response) => {
  */
 router.post('/check', async (req: Request, res: Response) => {
   try {
-    const { mockDataPath } = getDashboardContext(req);
+    const { mockDataPath, config } = getDashboardContext(req);
+    if (rejectDemoModeUpstreamFetch(config, res)) {
+      return;
+    }
     const scenario = resolveScenario(req, res, mockDataPath);
     if (!scenario) return;
 
@@ -172,7 +176,10 @@ router.post('/check', async (req: Request, res: Response) => {
  */
 router.post('/accept', async (req: Request, res: Response) => {
   try {
-    const { mockDataPath } = getDashboardContext(req);
+    const { mockDataPath, config } = getDashboardContext(req);
+    if (rejectDemoModeUpstreamFetch(config, res)) {
+      return;
+    }
     const scenario = resolveScenario(req, res, mockDataPath);
     if (!scenario) return;
     const { method, path: urlPath } = req.body;
@@ -206,7 +213,10 @@ router.post('/accept', async (req: Request, res: Response) => {
  */
 router.post('/accept-all-warnings', async (req: Request, res: Response) => {
   try {
-    const { mockDataPath } = getDashboardContext(req);
+    const { mockDataPath, config } = getDashboardContext(req);
+    if (rejectDemoModeUpstreamFetch(config, res)) {
+      return;
+    }
     const scenario = resolveScenario(req, res, mockDataPath);
     if (!scenario) return;
 
