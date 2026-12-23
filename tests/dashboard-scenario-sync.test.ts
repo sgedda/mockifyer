@@ -15,6 +15,7 @@ import {
 import {
   DEFAULT_SEED_MODE,
   parseSeedMode,
+  resolveSeedMode,
   seedScenariosFromDir,
 } from '../packages/mockifyer-dashboard/src/utils/scenario-seed';
 import {
@@ -95,6 +96,22 @@ describe('scenario sync helpers', () => {
     expect(() => parseSeedMode('wipe')).toThrow(/Invalid seed mode/);
   });
 
+  it('resolveSeedMode honours MOCKIFYER_SEED_MODE when the CLI flag is unset', () => {
+    const previous = process.env.MOCKIFYER_SEED_MODE;
+    process.env.MOCKIFYER_SEED_MODE = 'if-empty';
+    try {
+      expect(resolveSeedMode(undefined)).toBe('if-empty');
+      expect(resolveSeedMode('')).toBe('if-empty');
+      expect(resolveSeedMode('replace')).toBe('replace');
+    } finally {
+      if (previous === undefined) {
+        delete process.env.MOCKIFYER_SEED_MODE;
+      } else {
+        process.env.MOCKIFYER_SEED_MODE = previous;
+      }
+    }
+  });
+
   it('normalizeBundleForGit sorts mocks and omits exportedAt', () => {
     const bundle = makeBundle('demo', [
       { relativePath: 'z.json', url: 'https://api.example.com/z' },
@@ -151,6 +168,49 @@ describe('scenario sync helpers', () => {
 
   it('fails when seed directory does not exist', () => {
     expect(() => discoverScenarioSources(path.join(tmpDir, 'missing'))).toThrow(/does not exist/);
+  });
+
+  it('records which settings a bundle or folder actually specified', () => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'partial.json'),
+      JSON.stringify({
+        formatVersion: SCENARIO_BUNDLE_FORMAT_VERSION,
+        sourceScenario: 'partial',
+        mocks: [],
+      })
+    );
+    const folder = path.join(tmpDir, 'folder-only');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(
+      path.join(folder, 'one.json'),
+      JSON.stringify(makeMock('https://api.example.com/folder', 'folder-only'), null, 2)
+    );
+
+    const sources = discoverScenarioSources(tmpDir);
+    const partial = sources.find((s) => s.name === 'partial');
+    const folderSource = sources.find((s) => s.name === 'folder-only');
+    expect(partial?.bundleHadDateKey).toBe(false);
+    expect(partial?.bundleHadProxyKey).toBe(false);
+    expect(partial?.bundleHadDomainPathRulesKey).toBe(false);
+    expect(folderSource?.bundleHadDateKey).toBe(false);
+    expect(folderSource?.bundleHadProxyKey).toBe(false);
+    expect(folderSource?.bundleHadDomainPathRulesKey).toBe(false);
+  });
+
+  it('rejects scenario names that can escape the mock-data directory', () => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'evil.json'),
+      JSON.stringify({
+        formatVersion: SCENARIO_BUNDLE_FORMAT_VERSION,
+        sourceScenario: '../escaped',
+        mocks: [],
+        domainPathRules: { 'evil.example': { recordResponses: true } },
+      })
+    );
+    expect(() => discoverScenarioSources(tmpDir)).toThrow(/Invalid scenario name/);
+    expect(() => writeScenarioBundleFile(tmpDir, makeBundle('ok', []), '../escaped')).toThrow(
+      /Invalid scenario name/
+    );
   });
 
   it('writeScenarioBundleFile round-trips with discoverScenarioSources', () => {
@@ -309,6 +369,148 @@ describe('scenario sync helpers', () => {
     expect(await listCount('demo')).toBe(1);
   });
 
+  it('folder merge seed keeps Redis proxy, date, and path-rule settings', async () => {
+    const store = createDashboardMockStore({ provider: 'sqlite', keyPrefix }, mockDataPath);
+    try {
+      await store.setProxyConfig('offline', {
+        recordOnMiss: true,
+        allowUpstream: false,
+        recordResponses: false,
+        updatedAt: new Date().toISOString(),
+      });
+      await store.setDateConfig('offline', {
+        dateManipulation: { fixedDate: '2020-01-01T00:00:00.000Z' },
+        updatedAt: new Date().toISOString(),
+      });
+      await store.replaceDomainPathRules('offline', {
+        'api.example.com': { recordResponses: true, allowUpstream: false },
+      });
+    } finally {
+      await store.close().catch(() => undefined);
+    }
+
+    const folder = path.join(seedDir, 'offline');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(
+      path.join(folder, 'one.json'),
+      JSON.stringify(makeMock('https://api.example.com/folder-seed', 'offline'), null, 2)
+    );
+
+    await seedScenariosFromDir({
+      seedDir,
+      mockDataPath,
+      provider: 'sqlite',
+      keyPrefix,
+      mode: 'merge',
+      log: () => undefined,
+      warn: () => undefined,
+    });
+
+    const after = createDashboardMockStore({ provider: 'sqlite', keyPrefix }, mockDataPath);
+    try {
+      expect(await after.getProxyConfig('offline')).toMatchObject({ allowUpstream: false });
+      expect(await after.getDateConfig('offline')).toMatchObject({
+        dateManipulation: { fixedDate: '2020-01-01T00:00:00.000Z' },
+      });
+      expect(await after.getDomainPathRules('offline')).toMatchObject({
+        'api.example.com': { allowUpstream: false },
+      });
+      expect((await after.list('offline')).length).toBe(1);
+    } finally {
+      await after.close().catch(() => undefined);
+    }
+  });
+
+  it('omitted bundle keys do not clear Redis date or proxy settings', async () => {
+    const store = createDashboardMockStore({ provider: 'sqlite', keyPrefix }, mockDataPath);
+    try {
+      await store.setProxyConfig('partial', {
+        recordOnMiss: false,
+        allowUpstream: false,
+        recordResponses: false,
+        updatedAt: new Date().toISOString(),
+      });
+      await store.setDateConfig('partial', {
+        dateManipulation: { fixedDate: '2021-01-01T00:00:00.000Z' },
+        updatedAt: new Date().toISOString(),
+      });
+    } finally {
+      await store.close().catch(() => undefined);
+    }
+
+    fs.writeFileSync(
+      path.join(seedDir, 'partial.json'),
+      JSON.stringify({
+        formatVersion: SCENARIO_BUNDLE_FORMAT_VERSION,
+        sourceScenario: 'partial',
+        mocks: [
+          {
+            relativePath: 'one.json',
+            data: makeMock('https://api.example.com/partial', 'partial'),
+          },
+        ],
+      })
+    );
+
+    await seedScenariosFromDir({
+      seedDir,
+      mockDataPath,
+      provider: 'sqlite',
+      keyPrefix,
+      mode: 'merge',
+      log: () => undefined,
+      warn: () => undefined,
+    });
+
+    const after = createDashboardMockStore({ provider: 'sqlite', keyPrefix }, mockDataPath);
+    try {
+      expect(await after.getProxyConfig('partial')).toMatchObject({ allowUpstream: false });
+      expect(await after.getDateConfig('partial')).toMatchObject({
+        dateManipulation: { fixedDate: '2021-01-01T00:00:00.000Z' },
+      });
+    } finally {
+      await after.close().catch(() => undefined);
+    }
+  });
+
+  it('explicit null proxyConfig in a bundle still clears Redis proxy settings', async () => {
+    const store = createDashboardMockStore({ provider: 'sqlite', keyPrefix }, mockDataPath);
+    try {
+      await store.setProxyConfig('cleared', {
+        recordOnMiss: true,
+        allowUpstream: false,
+        recordResponses: false,
+        updatedAt: new Date().toISOString(),
+      });
+    } finally {
+      await store.close().catch(() => undefined);
+    }
+
+    fs.writeFileSync(
+      path.join(seedDir, 'cleared.json'),
+      serializeScenarioBundleForGit(makeBundle('cleared', [
+        { relativePath: 'one.json', url: 'https://api.example.com/cleared' },
+      ]))
+    );
+
+    await seedScenariosFromDir({
+      seedDir,
+      mockDataPath,
+      provider: 'sqlite',
+      keyPrefix,
+      mode: 'merge',
+      log: () => undefined,
+      warn: () => undefined,
+    });
+
+    const after = createDashboardMockStore({ provider: 'sqlite', keyPrefix }, mockDataPath);
+    try {
+      expect(await after.getProxyConfig('cleared')).toBeNull();
+    } finally {
+      await after.close().catch(() => undefined);
+    }
+  });
+
   it('fails when seed directory is missing', async () => {
     await expect(
       seedScenariosFromDir({
@@ -428,6 +630,37 @@ describe('scenario sync helpers', () => {
       expect(JSON.stringify(items[0]!.mockData)).toContain('b-only');
     } finally {
       await store.close().catch(() => undefined);
+    }
+  });
+
+  it('push of a scenario folder does not clear Redis proxy settings', async () => {
+    const store = createDashboardMockStore({ provider: 'sqlite', keyPrefix }, mockDataPath);
+    try {
+      await store.setProxyConfig('folder-push', {
+        recordOnMiss: true,
+        allowUpstream: false,
+        recordResponses: false,
+        updatedAt: new Date().toISOString(),
+      });
+    } finally {
+      await store.close().catch(() => undefined);
+    }
+
+    const fromDir = path.join(tmpDir, 'folder-push-src');
+    const folder = path.join(fromDir, 'folder-push');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(
+      path.join(folder, 'one.json'),
+      JSON.stringify(makeMock('https://api.example.com/folder-push', 'folder-push'), null, 2)
+    );
+
+    await runScenariosPush({ from: fromDir, to: baseUrl, scenario: 'folder-push' });
+
+    const after = createDashboardMockStore({ provider: 'sqlite', keyPrefix }, mockDataPath);
+    try {
+      expect(await after.getProxyConfig('folder-push')).toMatchObject({ allowUpstream: false });
+    } finally {
+      await after.close().catch(() => undefined);
     }
   });
 

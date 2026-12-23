@@ -295,6 +295,8 @@ npx mockifyer-dashboard \
 - **`replace`** — clear the scenario’s mocks first, then write the seed (scenario matches the files exactly).
 - **`if-empty`** — seed a scenario only when the store currently has **zero** mocks for it.
 
+Seed and `scenarios push` apply date, proxy, and domain-path settings only when the source actually contains them. A bundle that omits `dateManipulation` / `proxyConfig` / `domainPathRules` leaves the live values unchanged. Filesystem scenario folders never overwrite Redis proxy config (`recordOnMiss` / `allowUpstream`), because those settings are not stored in the folder.
+
 Typical CI / deploy flow: merge PR → restart dashboard with `--seed-dir ./scenarios` (or `scenarios push` against a long-lived instance).
 
 ## Versioning

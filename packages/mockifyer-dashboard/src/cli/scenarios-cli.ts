@@ -5,6 +5,7 @@ import type { Command } from 'commander';
 import type { ScenarioExportBundle } from '../utils/scenario-bundle';
 import { assertValidImportBundle } from '../utils/scenario-bundle';
 import {
+  assertSafeScenarioName,
   discoverScenarioSources,
   normalizeBundleForGit,
   writeScenarioBundleFile,
@@ -160,8 +161,10 @@ export async function runScenariosPull(opts: ScenarioPullOptions): Promise<{ wri
   }
 
   const names = opts.all
-    ? await listRemoteScenarios(baseUrl, auth)
-    : [opts.scenario!.trim()];
+    ? (await listRemoteScenarios(baseUrl, auth)).map((name) =>
+        assertSafeScenarioName(name, `${baseUrl}/api/scenario-config`)
+      )
+    : [assertSafeScenarioName(opts.scenario!.trim(), '--scenario')];
 
   if (names.length === 0) {
     throw new Error('No scenarios found on the dashboard to pull');
@@ -216,9 +219,9 @@ export async function runScenariosPush(opts: ScenarioPushOptions): Promise<{
       ...normalizeBundleForGit(source.bundle),
       targetScenario: source.name,
       replaceExistingMocks: opts.replace === true,
-      applyDateConfig: opts.noDateConfig !== true,
-      applyProxyConfig: opts.noProxyConfig !== true,
-      applyDomainPathRules: true,
+      applyDateConfig: opts.noDateConfig !== true && source.bundleHadDateKey,
+      applyProxyConfig: opts.noProxyConfig !== true && source.bundleHadProxyKey,
+      applyDomainPathRules: source.bundleHadDomainPathRulesKey,
     };
 
     const url = `${baseUrl}/api/scenario-config/import`;

@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { parseScenarioName } from '@sgedda/mockifyer-core';
 import {
   SCENARIO_BUNDLE_FORMAT_VERSION,
   assertValidImportBundle,
@@ -24,6 +25,8 @@ const NON_SCENARIO_DIR_NAMES = new Set([
 ]);
 
 const SCENARIO_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
+const DATE_CONFIG_BASENAME = 'date-config.json';
+const DOMAIN_PATH_RULES_BASENAME = 'domain-path-rules.json';
 
 export interface DiscoveredScenarioSource {
   /** Scenario name used as import target / output filename stem. */
@@ -32,6 +35,37 @@ export interface DiscoveredScenarioSource {
   /** Absolute path to the `.json` bundle file or scenario folder. */
   path: string;
   bundle: ScenarioExportBundle;
+  /**
+   * True when the source actually specified date settings.
+   * Bundle files: raw JSON contained `dateManipulation`.
+   * Scenario folders: `date-config.json` exists.
+   * Must not be inferred from the normalized bundle — import parsing fills omitted keys with null.
+   */
+  bundleHadDateKey: boolean;
+  /**
+   * True when the source actually specified proxy settings.
+   * Filesystem scenario folders never store Redis proxy config, so this is always false for folders.
+   */
+  bundleHadProxyKey: boolean;
+  /**
+   * True when the source actually specified domain-path rules.
+   * Bundle files: raw JSON contained `domainPathRules`.
+   * Scenario folders: `domain-path-rules.json` exists.
+   */
+  bundleHadDomainPathRulesKey: boolean;
+}
+
+/**
+ * Reject scenario names that are unsafe to join under mock-data or use as Redis keys.
+ */
+export function assertSafeScenarioName(name: string, context: string): string {
+  const parsed = parseScenarioName(name);
+  if (!parsed) {
+    throw new Error(
+      `Invalid scenario name "${name}" in ${context}. Use only letters, numbers, hyphens, and underscores.`
+    );
+  }
+  return parsed;
 }
 
 /**
@@ -108,22 +142,31 @@ export function loadScenarioSourceFromPath(
         `File is not a Mockifyer scenario bundle (expected formatVersion: ${SCENARIO_BUNDLE_FORMAT_VERSION}): ${resolved}`
       );
     }
+    const raw = parsed as Record<string, unknown>;
     const bundle = assertValidImportBundle(parsed);
-    const name =
+    const name = assertSafeScenarioName(
       options?.scenarioName?.trim() ||
-      (bundle.sourceScenario && bundle.sourceScenario !== 'unknown'
-        ? bundle.sourceScenario
-        : scenarioNameFromBasename(path.basename(resolved)));
+        (bundle.sourceScenario && bundle.sourceScenario !== 'unknown'
+          ? bundle.sourceScenario
+          : scenarioNameFromBasename(path.basename(resolved))),
+      resolved
+    );
     return {
       name,
       kind: 'bundle-file',
       path: resolved,
       bundle: { ...bundle, sourceScenario: name },
+      bundleHadDateKey: Object.prototype.hasOwnProperty.call(raw, 'dateManipulation'),
+      bundleHadProxyKey: Object.prototype.hasOwnProperty.call(raw, 'proxyConfig'),
+      bundleHadDomainPathRulesKey: Object.prototype.hasOwnProperty.call(raw, 'domainPathRules'),
     };
   }
 
   if (stat.isDirectory()) {
-    const name = options?.scenarioName?.trim() || path.basename(resolved);
+    const name = assertSafeScenarioName(
+      options?.scenarioName?.trim() || path.basename(resolved),
+      resolved
+    );
     const parent = path.dirname(resolved);
     const bundle = buildFilesystemScenarioBundle(parent, name, 'filesystem');
     return {
@@ -131,6 +174,10 @@ export function loadScenarioSourceFromPath(
       kind: 'scenario-folder',
       path: resolved,
       bundle: { ...bundle, sourceScenario: name },
+      // Folders can carry date + path rules on disk. Redis proxy settings are not stored in the folder.
+      bundleHadDateKey: fs.existsSync(path.join(resolved, DATE_CONFIG_BASENAME)),
+      bundleHadProxyKey: false,
+      bundleHadDomainPathRulesKey: fs.existsSync(path.join(resolved, DOMAIN_PATH_RULES_BASENAME)),
     };
   }
 
@@ -223,10 +270,10 @@ export function writeScenarioBundleFile(
   bundle: ScenarioExportBundle,
   scenarioName?: string
 ): string {
-  const name = (scenarioName ?? bundle.sourceScenario).trim();
-  if (!name) {
-    throw new Error('Cannot write scenario bundle without a scenario name');
-  }
+  const name = assertSafeScenarioName(
+    (scenarioName ?? bundle.sourceScenario).trim(),
+    outDir
+  );
   fs.mkdirSync(outDir, { recursive: true });
   const filePath = path.join(outDir, `${name}.json`);
   fs.writeFileSync(
