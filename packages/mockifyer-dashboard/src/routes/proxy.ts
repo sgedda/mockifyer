@@ -330,6 +330,41 @@ router.post('/', async (req: Request, res: Response) => {
       const logScenario = resolveNetworkLogScenario(mockDataPath, null, bodyScenario);
       networkLogCtx = await openProxyNetworkLog(mockDataPath, config, logScenario, hopIdentity);
 
+      // relativeUrlPassthrough: 'same-origin'. An unmapped strict lane has no scenario to
+      // serve, and the match URL is the virtual host (often production). Fetching it here
+      // bypasses clientHandlesUpstream — the browser never gets to call the page origin,
+      // and an allow-listed host receives the visitor's request. Defer before any upstream.
+      if (clientHandlesUpstream) {
+        if (debugProxy) {
+          console.log(
+            `[ProxyRoute] client-upstream defer (strict lane unresolved): ${upperMethod} ${url} (lane=${clientId || '—'})`
+          );
+        }
+        logNetworkEvent({
+          method: upperMethod,
+          url,
+          clientId: clientId || null,
+          deviceId: deviceId || null,
+          source: 'mock-miss',
+          status: 0,
+          requestHash: hash,
+          requestHeaders: toRecordStringHeaders(headers),
+          ...proxyNetworkBodyFields(body),
+          errorMessage: 'Upstream deferred to client (relativeUrlPassthrough: same-origin)',
+        });
+        return res.json({
+          proxied: false,
+          source: 'client-upstream',
+          needsClientUpstream: true,
+          hash,
+          clientId: clientId || null,
+          deviceId: deviceId || null,
+          scenarioResolution: resolution,
+          recordedToStore: false,
+          ...proxyTraceResponseFields(res, networkLogCtx, hopIdentity),
+        });
+      }
+
       const effectiveAllowUpstream = typeof allowUpstream === 'boolean' ? allowUpstream : true;
       if (debugProxy) {
         console.log(
