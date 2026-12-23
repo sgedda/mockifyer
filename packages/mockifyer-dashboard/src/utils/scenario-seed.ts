@@ -157,24 +157,18 @@ export async function seedScenariosFromDir(opts: SeedScenariosOptions): Promise<
     }
 
     const replaceExistingMocks = mode === 'replace';
-    const bundleHadDateKey = Object.prototype.hasOwnProperty.call(source.bundle, 'dateManipulation');
-    const bundleHadProxyKey = Object.prototype.hasOwnProperty.call(source.bundle, 'proxyConfig');
-    const bundleHadDomainPathRulesKey = Object.prototype.hasOwnProperty.call(
-      source.bundle,
-      'domainPathRules'
-    );
 
     const applied = await applyScenarioImport({
       mockDataPath: opts.mockDataPath,
       targetScenario: source.name,
       bundle: source.bundle,
       replaceExistingMocks,
-      applyDateConfig: true,
-      bundleHadDateKey,
-      applyProxyConfig: true,
-      bundleHadProxyKey,
-      applyDomainPathRules: true,
-      bundleHadDomainPathRulesKey,
+      applyDateConfig: source.bundleHadDateKey,
+      bundleHadDateKey: source.bundleHadDateKey,
+      applyProxyConfig: source.bundleHadProxyKey,
+      bundleHadProxyKey: source.bundleHadProxyKey,
+      applyDomainPathRules: source.bundleHadDomainPathRulesKey,
+      bundleHadDomainPathRulesKey: source.bundleHadDomainPathRulesKey,
       provider: opts.provider,
       redisUrl: opts.redisUrl,
       keyPrefix: opts.keyPrefix,

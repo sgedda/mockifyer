@@ -91,8 +91,7 @@ program
   )
   .option(
     '--seed-mode <mode>',
-    `Seed strategy: ${SEED_MODES.join('|')} (default: ${DEFAULT_SEED_MODE}; env: ${SEED_MODE_ENV})`,
-    DEFAULT_SEED_MODE
+    `Seed strategy: ${SEED_MODES.join('|')} (default: ${DEFAULT_SEED_MODE}; env: ${SEED_MODE_ENV})`
   )
   .action(async (options: Record<string, unknown>) => {
     await runServe(options);
