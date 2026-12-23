@@ -182,7 +182,8 @@ export async function captureReadableStreamChunks(
 ): Promise<CapturedStreamRecording> {
   const { maxBytes, maxDurationMs } = resolveStreamRecordCaps(caps);
   const reader = readable.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal: TEXT_DECODER_FATAL });
+  // Preserve a leading BOM on the wire. The replay consumer decodes it once.
+  const decoder = new TextDecoder('utf-8', { fatal: TEXT_DECODER_FATAL, ignoreBOM: true });
   const chunks: StoredStreamChunk[] = [];
   const startedAt = Date.now();
   let firstChunkAt: number | null = null;
@@ -349,15 +350,19 @@ function sliceUtf8ToMaxBytes(text: string, maxBytes: number): string {
   if (maxBytes <= 0) {
     return '';
   }
-  if (utf8ByteLength(text) <= maxBytes) {
-    return text;
+  // Slice the original string so a chunk boundary never acts as a new BOM boundary.
+  if (typeof TextEncoder !== 'undefined' && typeof TextEncoder.prototype.encodeInto === 'function') {
+    const { read } = new TextEncoder().encodeInto(text, new Uint8Array(maxBytes));
+    return text.slice(0, read);
   }
-  if (typeof TextEncoder !== 'undefined' && typeof TextDecoder !== 'undefined') {
-    const encoded = new TextEncoder().encode(text);
-    const sliced = encoded.slice(0, maxBytes);
-    return new TextDecoder('utf-8', { fatal: false }).decode(sliced);
+  let end = 0;
+  let bytes = 0;
+  for (const char of text) {
+    bytes += utf8ByteLength(char);
+    if (bytes > maxBytes) break;
+    end += char.length;
   }
-  return text.slice(0, maxBytes);
+  return text.slice(0, end);
 }
 
 /**

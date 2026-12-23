@@ -104,6 +104,34 @@ describe('detectStreamKind', () => {
 });
 
 describe('captureReadableStreamChunks', () => {
+  it('lets the replay consumer strip exactly one leading BOM', async () => {
+    const wire = '\uFEFF\uFEFFdata: A\n\ndata: B\n\n';
+    const captured = await captureReadableStreamChunks(encodeChunks([wire]), 'sse');
+    const replay = createReplayReadableStream(captured.stream, 'immediate');
+
+    expect(await readAllText(replay)).toBe(wire.slice(1));
+    expect(captured.concatenated).toBe(wire);
+  });
+
+  it('keeps an interior BOM when the byte cap cuts the next chunk', async () => {
+    const captured = await captureReadableStreamChunks(encodeChunks(['A', '\uFEFFBC']), 'sse', {
+      maxBytes: 5,
+    });
+
+    expect(captured.concatenated).toBe('A\uFEFFB');
+    expect(captured.stream.truncated).toBe(true);
+  });
+
+  it('stops before a multibyte character that cannot fit in the recording', async () => {
+    const captured = await captureReadableStreamChunks(encodeChunks(['aç']), 'bytes', {
+      maxBytes: 2,
+    });
+
+    expect(captured.concatenated).toBe('a');
+    expect(captured.stream.chunks.map((chunk) => chunk.data)).toEqual(['a']);
+    expect(captured.stream.truncated).toBe(true);
+  });
+
   it('timestamps chunks and concatenates the body', async () => {
     const readable = encodeChunks(['hello ', 'world']);
     const captured = await captureReadableStreamChunks(readable, 'bytes');
