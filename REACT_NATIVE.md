@@ -74,6 +74,8 @@ To force a scenario **above** `MOCKIFYER_SCENARIO`, `config.scenarios.default`, 
 
 3. **`defaultScenario: 'smoke'`** on `setupMockifyerForReactNative` — same scenario priority when launch args did not supply a scenario. Does **not** force the runtime toggle on (app config only).
 
+With Hybrid, the launch scenario also applies on the Metro side. Project → device sync pulls `mock-data/<scenario>/`, and new recordings and clears go to that same folder, not to the `scenario-config.json` scenario. The device logs `[ExpoFileSystemProvider] Using launch-argument scenario: <name>` (visible in the Metro console).
+
 Clear with `setScenarioLaunchOverride(null)`.
 
 ### Preset: **`initMockifyerForReactNativeDashboard`**
@@ -124,7 +126,7 @@ Typical responsibilities:
 | `GET` | `/mockifyer-scenario-config` | Current scenario for the app |
 | `POST` | `/mockifyer-clear` | Clear project mocks (optional) |
 
-Middleware resolves **`projectRoot`** and **`mockDataPath`** (e.g. `./mock-data`). Scenario comes from **`mock-data/scenario-config.json`** or **`MOCKIFYER_SCENARIO`**.
+Middleware resolves **`projectRoot`** and **`mockDataPath`** (e.g. `./mock-data`). **Scenario resolution:** when a launch scenario is active (native `scenario` launch argument or `setScenarioLaunchOverride`), Hybrid adds `?scenario=<name>` to the manifest/file sync, `POST /mockifyer-save` and `POST /mockifyer-clear`, so Metro reads and writes that folder. Otherwise Metro uses `MOCKIFYER_SCENARIO` / `mock-data/scenario-config.json`. An explicit `scenario` has to be a single safe folder name. Otherwise save/clear return **400** (`Invalid scenario name`). Requires `@sgedda/mockifyer-core` ≥ 1.10.204 and `@sgedda/mockifyer-fetch` ≥ 1.8.111.
 
 **Build step:** if Metro `require`s `dist/metro-sync-middleware.js`, run **`npm run build`** in **`packages/mockifyer-fetch`** (and **`packages/mockifyer-core`**) so `dist/` exists, or use a project `metro.config.js` that builds those packages when missing.
 
@@ -295,6 +297,8 @@ setupMockifyer({
 ```
 
 See **`example-projects/maestro-login-flow`** for a minimal **`login.yaml`** (replace `appId` and accessibility `id`s for your app).
+
+To pick a scenario instead of a client lane, launch with `arguments: { scenario: ${SCENARIO} }`. See `example-projects/wanderweird-travel/apps/mobile/.maestro/launch-scenario.yaml` (run with `maestro test .maestro/launch-scenario.yaml -e SCENARIO=guide-demo-2 -e TEMPERATURE=99`). The key is `scenario`, not `mockScenario`.
 
 ---
 
