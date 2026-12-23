@@ -41,6 +41,7 @@ interface CliOptions {
   exclude?: string[];
   keepHtmlFromApiHosts?: boolean;
   noRedact?: boolean;
+  noDedupe?: boolean;
   help?: boolean;
 }
 
@@ -88,6 +89,8 @@ function parseArgs(): CliOptions {
       options.keepHtmlFromApiHosts = true;
     } else if (arg === '--no-redact') {
       options.noRedact = true;
+    } else if (arg === '--no-dedupe') {
+      options.noDedupe = true;
     }
   }
 
@@ -125,12 +128,13 @@ Options:
       --har <path>           Input HAR 1.2 (Chrome/Proxyman export) → Atlas HTML
       --atlas-dir <path>     Output dir for Atlas HTML (default: ./atlas-report)
       --title <name>         Atlas title when importing HAR (default: HAR Import)
-  -s, --scenario <name>      Scenario comment / hop scenario field
+  -s, --scenario <name>      Fallback scenario when entry has no page/comment label
       --include-all          Keep every HAR entry (no API filter)
-      --include <pattern>    Force-keep URL (glob or /regex/; repeatable)
+      --include <pattern>    Whitelist URL (glob or /regex/; repeatable; only matching kept)
       --exclude <pattern>    Force-drop URL (glob or /regex/; repeatable)
       --keep-html-api        Keep text/html from API-like hosts/paths
       --no-redact            Keep Authorization/Cookie/API-key headers and secret query params
+      --no-dedupe            Keep page+service-worker duplicate requests (default: dedupe)
       --include-incidents    Include incident rows (Atlas → HAR only)
   -h, --help                 Show this help
 
@@ -144,9 +148,13 @@ Examples:
   # From a Chrome DevTools HAR export (API filter on, secrets redacted)
   mockifyer-atlas-har --har ./capture.har --atlas-dir ./atlas-out --title "My App"
 
-  # Keep everything, or pin specific URLs
+  # Keep everything, or whitelist / drop specific URLs
   mockifyer-atlas-har --har ./capture.har --include-all
   mockifyer-atlas-har --har ./capture.har --include '*://api.example.com/*' --exclude '*/healthz'
+  mockifyer-atlas-har --har ./capture.har --include-all --exclude '*.js' --exclude '*.css'
+
+  # Per-entry step labels come from HAR pages[] / pageref / comment; -s is fallback
+  mockifyer-atlas-har --har ./journey.har --scenario default
 
   # Keep secrets from the HAR (default is to redact)
   mockifyer-atlas-har --har ./capture.har --no-redact
@@ -205,6 +213,7 @@ function writeAtlasFromHar(options: CliOptions): void {
     exclude: options.exclude,
     keepHtmlFromApiHosts: options.keepHtmlFromApiHosts,
     redactSecrets: options.noRedact !== true,
+    dedupeServiceWorker: options.noDedupe !== true,
   });
   console.log(summary);
 

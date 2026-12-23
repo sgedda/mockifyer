@@ -72,14 +72,17 @@ export type HarFilterReason =
   | 'static-ext'
   | 'resource-type'
   | 'excluded'
+  | 'not-included'
   | 'other';
 
 export interface FilterHarEntriesOptions {
   /** Keep every entry (no API filter). Default false. */
   includeAll?: boolean;
   /**
-   * URL patterns (glob with `*`/`?`, or `/regex/flags`) that force-keep
-   * matching entries (including text/html).
+   * URL patterns (glob with `*`/`?`, or `/regex/flags`).
+   * When set without `includeAll`, acts as a **whitelist** (only matching URLs
+   * are kept). With `includeAll`, matching URLs are force-kept (redundant with
+   * keep-all, but still useful alongside excludes).
    */
   include?: string[];
   /** URL patterns that force-drop matching entries. */
@@ -256,11 +259,36 @@ export function compileUrlPattern(pattern: string): RegExp {
   return new RegExp(`^${escaped}$`, 'i');
 }
 
+/** Candidate strings so globs like `*.js` still match URLs with `?v=` cache busters. */
+export function urlMatchCandidates(url: string): string[] {
+  const raw = url || '';
+  const out: string[] = [];
+  const push = (value: string | undefined) => {
+    if (!value) return;
+    if (!out.includes(value)) out.push(value);
+  };
+  push(raw);
+  try {
+    const u = new URL(raw);
+    push(`${u.origin}${u.pathname}`);
+    push(u.pathname);
+    push(`${u.pathname}${u.search}`);
+  } catch {
+    const noHash = raw.split('#')[0] || raw;
+    push(noHash);
+    const q = noHash.indexOf('?');
+    if (q >= 0) push(noHash.slice(0, q));
+  }
+  return out;
+}
+
 function matchesAny(url: string, patterns: string[] | undefined): boolean {
   if (!patterns?.length) return false;
+  const candidates = urlMatchCandidates(url);
   for (const p of patterns) {
     try {
-      if (compileUrlPattern(p).test(url)) return true;
+      const re = compileUrlPattern(p);
+      if (candidates.some((c) => re.test(c))) return true;
     } catch {
       // Invalid regex — ignore that pattern.
     }
@@ -281,6 +309,13 @@ function hasNonGetBody(entry: HarEntry): boolean {
 /**
  * Classify whether a HAR entry should be kept for Atlas, and why it was dropped.
  * Returns `null` when kept.
+ *
+ * Semantics:
+ * - `--exclude` always wins (force-drop).
+ * - When `--include` patterns are set (and not `--include-all`), they act as a
+ *   whitelist — only matching URLs are kept.
+ * - `--include-all` keeps everything not excluded.
+ * - Otherwise the default API-like heuristic filter applies.
  */
 export function classifyHarEntryDropReason(
   entry: HarEntry,
@@ -292,6 +327,13 @@ export function classifyHarEntryDropReason(
   if (matchesAny(url, options.exclude)) {
     return 'excluded';
   }
+
+  const hasInclude = Boolean(options.include?.length);
+  if (hasInclude && !options.includeAll) {
+    // Whitelist mode: only keep matching URLs (exclude already applied).
+    return matchesAny(url, options.include) ? null : 'not-included';
+  }
+
   if (matchesAny(url, options.include)) {
     return null;
   }

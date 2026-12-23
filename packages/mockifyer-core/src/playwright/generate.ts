@@ -6,10 +6,7 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createEmptyAtlasDocMap } from '../utils/atlas-doc';
 import { buildAtlasDocHtmlFiles } from '../utils/atlas-doc-html';
-import {
-  scanCodeForEndpoints,
-  type ScannedEndpoint,
-} from '../utils/atlas-code-scanner';
+import type { ScannedEndpoint } from '../utils/atlas-code-scanner';
 import type { NetworkEvent } from '../utils/network-event-types';
 import { resolveAtlasPlaywrightConfig } from './config';
 import { filterIgnoredPaths, scrubNetworkEvent } from './scrub';
@@ -22,11 +19,14 @@ import { writeTestVideosMetadata } from './test-metadata';
 
 const scanCache = new Map<string, ScannedEndpoint[]>();
 
-function scanEndpoints(dirs: string[]): ScannedEndpoint[] {
+async function scanEndpoints(dirs: string[]): Promise<ScannedEndpoint[]> {
   if (!dirs.length) return [];
   const cacheKey = dirs.join('\0');
   const cached = scanCache.get(cacheKey);
   if (cached) return cached;
+
+  // Lazy-load so skipCodeScan / empty codeScanDirs never requires `typescript`.
+  const { scanCodeForEndpoints } = await import('../utils/atlas-code-scanner');
 
   const all: ScannedEndpoint[] = [];
   for (const dir of dirs) {
@@ -114,7 +114,7 @@ export async function generateAtlasReport(
   const scrubOpts = { ignoreKeyPatterns: config.ignoreKeyPatterns };
   const scrubbedEvents = filtered.map((ev) => scrubNetworkEvent(ev, scrubOpts));
 
-  const allEndpoints = config.skipCodeScan ? [] : scanEndpoints(config.codeScanDirs);
+  const allEndpoints = config.skipCodeScan ? [] : await scanEndpoints(config.codeScanDirs);
 
   const map = createEmptyAtlasDocMap(config.title);
   map.updatedAt = new Date().toISOString();

@@ -71,13 +71,26 @@ describe('atlas HAR import filter', () => {
     expect(formatHarImportSummary(result)).toBe('Imported 14 of 14 entries');
   });
 
-  it('--include force-keeps matching URLs (including HTML)', () => {
+  it('--include whitelists matching URLs (including HTML) and drops the rest', () => {
     const result = filterHarEntriesForAtlas(mixed.log.entries, {
       include: ['https://www.example.com/page.html', '*://cdn.example.com/logo.png'],
     });
-    const urls = result.kept.map((e) => e.request.url);
-    expect(urls).toContain('https://www.example.com/page.html');
-    expect(urls).toContain('https://cdn.example.com/logo.png');
+    const urls = result.kept.map((e) => e.request.url).sort();
+    expect(urls).toEqual([
+      'https://cdn.example.com/logo.png',
+      'https://www.example.com/page.html',
+    ]);
+    expect(result.filteredByReason['not-included']).toBeGreaterThanOrEqual(1);
+  });
+
+  it('--include API host whitelist drops static assets', () => {
+    const result = filterHarEntriesForAtlas(mixed.log.entries, {
+      include: ['*://api.example.com/*'],
+    });
+    const urls = result.kept.map((e) => e.request.url).sort();
+    expect(urls.every((u) => u.includes('api.example.com'))).toBe(true);
+    expect(urls).not.toContain('https://www.example.com/app.js');
+    expect(urls).not.toContain('https://cdn.example.com/logo.png');
     expect(urls).toContain('https://api.example.com/v1/weather?city=Atlantis');
   });
 
@@ -90,6 +103,45 @@ describe('atlas HAR import filter', () => {
     expect(urls).not.toContain('https://api.example.com/v1/trips');
     expect(urls).toContain('https://api.example.com/v1/status');
     expect(result.filteredByReason.excluded).toBeGreaterThanOrEqual(2);
+  });
+
+  it('--exclude matches URLs even with query-string cache busters', () => {
+    const entries = [
+      {
+        startedDateTime: '2026-01-15T12:00:00.000Z',
+        time: 10,
+        request: {
+          method: 'GET',
+          url: 'https://cdn.example.com/app.js?v=123',
+          httpVersion: 'HTTP/1.1',
+          cookies: [],
+          headers: [],
+          queryString: [{ name: 'v', value: '123' }],
+          headersSize: -1,
+          bodySize: 0,
+        },
+        response: {
+          status: 200,
+          statusText: 'OK',
+          httpVersion: 'HTTP/1.1',
+          cookies: [],
+          headers: [],
+          content: { size: 3, mimeType: 'application/javascript', text: 'x()' },
+          redirectURL: '',
+          headersSize: -1,
+          bodySize: 3,
+        },
+        cache: {},
+        timings: { send: 0, wait: 8, receive: 2 },
+        _resourceType: 'script',
+      },
+    ] as HarEntry[];
+    const result = filterHarEntriesForAtlas(entries, {
+      includeAll: true,
+      exclude: ['*.js'],
+    });
+    expect(result.keptCount).toBe(0);
+    expect(result.filteredByReason.excluded).toBe(1);
   });
 
   it('--keep-html-api keeps text/html from API-like hosts/paths', () => {
