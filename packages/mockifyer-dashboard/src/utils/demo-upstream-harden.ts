@@ -8,6 +8,9 @@
  *   `rejected` (import) or HTTP 403 (single domain-path-rules mutation that only loosens).
  * - Replace imports cannot wipe existing allowUpstream:false rules — those keys are kept.
  * - Scenario proxy `allowUpstream` may not flip from false → true (or be cleared to default true).
+ * - Scenarios that carry any allowUpstream:false block (scenario-level or domain-path)
+ *   cannot be deleted or renamed (delete+recreate / rename-away would drop blocks).
+ * - Clear-mocks and POST /api/demo/reset are unaffected (rules stay / baseline restores).
  */
 
 import type { DomainPathRule, DomainPathRulesMap } from '@sgedda/mockifyer-core';
@@ -19,6 +22,38 @@ export function isDomainPathUpstreamBlock(
   rule: DomainPathRule | null | undefined
 ): boolean {
   return rule != null && rule.allowUpstream === false;
+}
+
+/**
+ * True when the scenario has any allowUpstream:false protection — either the
+ * scenario-level proxy setting or at least one domain-path rule.
+ */
+export function scenarioHasProtectedUpstreamBlocks(input: {
+  domainPathRules?: DomainPathRulesMap | null;
+  scenarioAllowUpstream?: boolean | null;
+}): boolean {
+  if (input.scenarioAllowUpstream === false) {
+    return true;
+  }
+  const rules = input.domainPathRules ?? {};
+  return Object.values(rules).some((rule) => isDomainPathUpstreamBlock(rule));
+}
+
+export type DemoScenarioStructuralVerb = 'delete' | 'rename';
+
+/**
+ * Refuse delete/rename of a scenario that still carries upstream blocks in demo mode.
+ * Returns null when allowed.
+ */
+export function demoModeScenarioStructuralMutationError(
+  hasProtectedUpstreamBlocks: boolean,
+  verb: DemoScenarioStructuralVerb
+): string | null {
+  if (!hasProtectedUpstreamBlocks) {
+    return null;
+  }
+  const action = verb === 'delete' ? 'deleted' : 'renamed';
+  return `${DEMO_UPSTREAM_LOOSEN_MESSAGE} (refused: scenario with allowUpstream:false block(s) cannot be ${action})`;
 }
 
 function normalizeDomainPathKey(domainPath: string): string {

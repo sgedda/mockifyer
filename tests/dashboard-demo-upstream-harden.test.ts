@@ -12,8 +12,10 @@ import {
 } from '../packages/mockifyer-dashboard/src/utils/scenario-bundle';
 import {
   demoModeDomainPathRuleMutationError,
+  demoModeScenarioStructuralMutationError,
   mergeDomainPathRulesForDemoMode,
   resolveDemoProxyAllowUpstream,
+  scenarioHasProtectedUpstreamBlocks,
 } from '../packages/mockifyer-dashboard/src/utils/demo-upstream-harden';
 import { isDemoModeAllowedMutation } from '../packages/mockifyer-dashboard/src/utils/demo-mode';
 
@@ -118,6 +120,47 @@ describe('demo upstream harden helpers', () => {
       expect(decision.allowUpstream).toBe(false);
     }
     expect(decision.rejected.length).toBeGreaterThan(0);
+  });
+
+  it('detects protected upstream blocks on scenario or domain-path rules', () => {
+    expect(
+      scenarioHasProtectedUpstreamBlocks({
+        domainPathRules: {},
+        scenarioAllowUpstream: true,
+      })
+    ).toBe(false);
+
+    expect(
+      scenarioHasProtectedUpstreamBlocks({
+        scenarioAllowUpstream: false,
+      })
+    ).toBe(true);
+
+    expect(
+      scenarioHasProtectedUpstreamBlocks({
+        domainPathRules: {
+          'api.example.com': { recordResponses: false, allowUpstream: false },
+        },
+      })
+    ).toBe(true);
+
+    expect(
+      scenarioHasProtectedUpstreamBlocks({
+        domainPathRules: {
+          'api.example.com': { recordResponses: true, allowUpstream: true },
+        },
+      })
+    ).toBe(false);
+  });
+
+  it('refuses delete/rename when a scenario has protected upstream blocks', () => {
+    expect(demoModeScenarioStructuralMutationError(false, 'delete')).toBeNull();
+    expect(demoModeScenarioStructuralMutationError(true, 'delete')).toMatch(
+      /cannot be deleted/i
+    );
+    expect(demoModeScenarioStructuralMutationError(true, 'rename')).toMatch(
+      /cannot be renamed/i
+    );
   });
 });
 
@@ -336,5 +379,141 @@ describe('demo mode scenario import upstream harden', () => {
     );
     expect(onDisk['resfeber.app/api']).toBeUndefined();
     expect(onDisk['api.new.com']).toBeTruthy();
+  });
+});
+
+describe('demo mode scenario delete/rename with upstream blocks', () => {
+  let tmp: string;
+  let server: http.Server;
+  let mockDataPath: string;
+
+  beforeEach(async () => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mockifyer-demo-scen-'));
+    const publicDir = path.join(tmp, 'public');
+    mockDataPath = path.join(tmp, 'mock-data');
+    fs.mkdirSync(publicDir, { recursive: true });
+    fs.mkdirSync(path.join(mockDataPath, 'default'), { recursive: true });
+    fs.writeFileSync(
+      path.join(mockDataPath, 'scenario-config.json'),
+      JSON.stringify({ currentScenario: 'default' })
+    );
+
+    const blockedDir = path.join(mockDataPath, 'blocked_scen');
+    fs.mkdirSync(blockedDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(blockedDir, DOMAIN_PATH_RULES_FILENAME),
+      JSON.stringify({
+        'resfeber.app/api': {
+          recordResponses: false,
+          allowUpstream: false,
+          updatedAt: '2020-01-01T00:00:00.000Z',
+        },
+      })
+    );
+    fs.writeFileSync(
+      path.join(blockedDir, 'GET-blocked.json'),
+      JSON.stringify(makeMock('https://resfeber.app/api/ping'))
+    );
+
+    const openDir = path.join(mockDataPath, 'open_scen');
+    fs.mkdirSync(openDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(openDir, 'GET-open.json'),
+      JSON.stringify(makeMock('https://example.test/open'))
+    );
+
+    const app = createServer(publicDir, mockDataPath, {
+      provider: 'filesystem',
+      demoMode: true,
+      rateLimitRpm: 0,
+      corsOrigins: [],
+    });
+    server = await new Promise<http.Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+  });
+
+  afterEach(async () => {
+    await new Promise<void>((resolve, reject) => {
+      server.close((err) => (err ? reject(err) : resolve()));
+    });
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it('refuses deleting a scenario that has allowUpstream:false domain-path blocks', async () => {
+    const res = await request(server, 'POST', '/api/scenario-config/delete', {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario: 'blocked_scen' }),
+    });
+    expect(res.status).toBe(403);
+    const json = JSON.parse(res.body);
+    expect(json.error).toMatch(/forbidden in demo mode/i);
+    expect(json.details).toMatch(/cannot be deleted/i);
+    expect(fs.existsSync(path.join(mockDataPath, 'blocked_scen'))).toBe(true);
+    const rules = JSON.parse(
+      fs.readFileSync(
+        path.join(mockDataPath, 'blocked_scen', DOMAIN_PATH_RULES_FILENAME),
+        'utf8'
+      )
+    );
+    expect(rules['resfeber.app/api'].allowUpstream).toBe(false);
+  });
+
+  it('allows deleting a scenario with no upstream blocks', async () => {
+    const res = await request(server, 'POST', '/api/scenario-config/delete', {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario: 'open_scen' }),
+    });
+    expect(res.status).toBe(200);
+    expect(fs.existsSync(path.join(mockDataPath, 'open_scen'))).toBe(false);
+  });
+
+  it('refuses renaming a scenario that has upstream blocks', async () => {
+    const res = await request(server, 'POST', '/api/scenario-config/rename', {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario: 'blocked_scen', newName: 'renamed_blocked' }),
+    });
+    expect(res.status).toBe(403);
+    expect(res.body).toMatch(/cannot be renamed/i);
+    expect(fs.existsSync(path.join(mockDataPath, 'blocked_scen'))).toBe(true);
+    expect(fs.existsSync(path.join(mockDataPath, 'renamed_blocked'))).toBe(false);
+  });
+
+  it('allows clear-mocks on a blocked scenario (rules stay)', async () => {
+    const res = await request(server, 'POST', '/api/scenario-config/clear-mocks', {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario: 'blocked_scen' }),
+    });
+    expect(res.status).toBe(200);
+    expect(fs.existsSync(path.join(mockDataPath, 'blocked_scen', 'GET-blocked.json'))).toBe(
+      false
+    );
+    const rules = JSON.parse(
+      fs.readFileSync(
+        path.join(mockDataPath, 'blocked_scen', DOMAIN_PATH_RULES_FILENAME),
+        'utf8'
+      )
+    );
+    expect(rules['resfeber.app/api'].allowUpstream).toBe(false);
+  });
+
+  it('demo reset still restores baseline including blocked scenarios', async () => {
+    const rulesPath = path.join(mockDataPath, 'blocked_scen', DOMAIN_PATH_RULES_FILENAME);
+    const originalRules = fs.readFileSync(rulesPath, 'utf8');
+
+    fs.writeFileSync(
+      path.join(mockDataPath, 'blocked_scen', 'GET-extra.json'),
+      JSON.stringify(makeMock('https://example.test/extra'))
+    );
+
+    const reset = await request(server, 'POST', '/api/demo/reset', {
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    expect(reset.status).toBe(200);
+    expect(fs.existsSync(path.join(mockDataPath, 'blocked_scen', 'GET-extra.json'))).toBe(
+      false
+    );
+    expect(fs.readFileSync(rulesPath, 'utf8')).toBe(originalRules);
   });
 });
