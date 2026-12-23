@@ -482,7 +482,7 @@ COUNT 'failOnMissingMock': 0`}
         
         <div className="p-4 border border-primary/20 bg-primary/5 rounded-md mb-6">
           <p className="text-sm text-muted-foreground">
-            <strong>Note:</strong> Dashboard reporting from web builds requires <code className="bg-muted px-1 rounded">@sgedda/mockifyer-core</code> and <code className="bg-muted px-1 rounded">@sgedda/mockifyer-fetch</code> with the browser network-log fix (merged as PR #603, release pending), configured via <code className="bg-muted px-1 rounded">config.networkLog.dashboardBaseUrl</code>.
+            <strong>Note:</strong> Dashboard reporting from web builds requires <code className="bg-muted px-1 rounded">@sgedda/mockifyer-core</code> 1.12.0+ and <code className="bg-muted px-1 rounded">@sgedda/mockifyer-fetch</code> 1.10.0+ (the browser network-log fix from PR #603), configured via <code className="bg-muted px-1 rounded">config.networkLog.dashboardBaseUrl</code>.
           </p>
         </div>
 
