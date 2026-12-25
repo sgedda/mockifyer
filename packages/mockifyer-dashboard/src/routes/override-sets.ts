@@ -9,6 +9,8 @@ import {
   parseScenarioName,
   readOverrideSetFromFs,
   upsertOverrideSetEntry,
+  validateResponseDateOverrides,
+  validateResponseFieldOverrides,
   writeOverrideSetToFs,
   type OverrideSetDocument,
   type OverrideSetEntry,
@@ -172,6 +174,21 @@ router.put('/:setId/entries/:hash', async (req: Request, res: Response) => {
       }
       return writeOverrideSetToFs(mockDataPath, scenario, document);
     };
+
+    if (!clear) {
+      if (body.responseFieldOverrides !== undefined) {
+        const fieldError = validateResponseFieldOverrides(body.responseFieldOverrides);
+        if (fieldError) {
+          return res.status(400).json({ error: fieldError });
+        }
+      }
+      if (body.responseDateOverrides !== undefined) {
+        const dateError = validateResponseDateOverrides(body.responseDateOverrides);
+        if (dateError) {
+          return res.status(400).json({ error: dateError });
+        }
+      }
+    }
 
     const current = await load();
     const entry: OverrideSetEntry | null = clear

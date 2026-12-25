@@ -1,6 +1,21 @@
 import { MockResponseDateOverride } from '../types';
 
 /**
+ * True when a path segment would walk or assign through the prototype chain.
+ * Date overrides must never read or write `__proto__`, `prototype`, or `constructor`.
+ */
+export function isUnsafeResponseDataPathSegment(segment: string | number): boolean {
+  return (
+    typeof segment === 'string' &&
+    (segment === '__proto__' || segment === 'prototype' || segment === 'constructor')
+  );
+}
+
+function pathHasUnsafePrototypeSegment(path: string): boolean {
+  return parseResponseDataPath(path.trim()).some((segment) => isUnsafeResponseDataPathSegment(segment));
+}
+
+/**
  * Parses a dot-separated path; numeric segments become array indices.
  * Example: "items.0.expiresAt" → ["items", 0, "expiresAt"]
  */
@@ -20,6 +35,9 @@ export function parseResponseDataPath(path: string): (string | number)[] {
 function getAtPath(root: unknown, segments: (string | number)[]): unknown {
   let cur: unknown = root;
   for (const s of segments) {
+    if (isUnsafeResponseDataPathSegment(s)) {
+      return undefined;
+    }
     if (cur === null || cur === undefined) {
       return undefined;
     }
@@ -37,6 +55,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function setAtPath(root: unknown, segments: (string | number)[], value: unknown): void {
   if (segments.length === 0) {
+    return;
+  }
+  if (segments.some((segment) => isUnsafeResponseDataPathSegment(segment))) {
     return;
   }
   let cur: unknown = root;
@@ -58,6 +79,30 @@ function setAtPath(root: unknown, segments: (string | number)[], value: unknown)
   }
   const last = segments[segments.length - 1];
   (cur as Record<string | number, unknown>)[last as string | number] = value;
+}
+
+const VALID_DATE_OVERRIDE_BASES = new Set(['now', 'response']);
+
+/** Validates date override entries for dashboard/API persistence. */
+export function validateResponseDateOverrides(raw: unknown): string | null {
+  if (raw === null || raw === undefined) return null;
+  if (!Array.isArray(raw)) return 'responseDateOverrides must be an array or null';
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') {
+      return 'Each responseDateOverrides entry must be an object with a non-empty path string';
+    }
+    const entry = item as MockResponseDateOverride;
+    if (typeof entry.path !== 'string' || !entry.path.trim()) {
+      return 'Each responseDateOverrides entry must be an object with a non-empty path string';
+    }
+    if (pathHasUnsafePrototypeSegment(entry.path)) {
+      return 'Each responseDateOverrides entry path must not contain __proto__, prototype, or constructor';
+    }
+    if (entry.base !== undefined && !VALID_DATE_OVERRIDE_BASES.has(entry.base)) {
+      return "responseDateOverrides.base must be 'now' or 'response' when provided";
+    }
+  }
+  return null;
 }
 
 function deepCloneJson<T>(data: T): T {
@@ -330,6 +375,9 @@ export function applyResponseDateOverridesToData<T>(
   for (const override of overrides) {
     const segments = parseResponseDataPath(override.path);
     if (segments.length === 0) {
+      continue;
+    }
+    if (segments.some((segment) => isUnsafeResponseDataPathSegment(segment))) {
       continue;
     }
     const original = getAtPath(clone, segments);

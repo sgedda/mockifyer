@@ -10,6 +10,8 @@ import {
   upsertOverrideGroupEntry,
   ensureOverrideGroupEntry,
   validateMockOverrideGroup,
+  validateResponseDateOverrides,
+  validateResponseFieldOverrides,
   writeClientOverrideGroupConfig,
   type MockOverrideGroup,
   type MockOverrideGroupEntry,
@@ -388,6 +390,18 @@ router.patch('/:id/entries', async (req: Request, res: Response) => {
     } else if (req.body?.ensure === true) {
       next = ensureOverrideGroupEntry(group, filename);
     } else {
+      if (Array.isArray(req.body?.responseFieldOverrides)) {
+        const fieldError = validateResponseFieldOverrides(req.body.responseFieldOverrides);
+        if (fieldError) {
+          return res.status(400).json({ error: fieldError });
+        }
+      }
+      if (Array.isArray(req.body?.responseDateOverrides)) {
+        const dateError = validateResponseDateOverrides(req.body.responseDateOverrides);
+        if (dateError) {
+          return res.status(400).json({ error: dateError });
+        }
+      }
       const entry: MockOverrideGroupEntry = {
         filename,
         responseFieldOverrides: Array.isArray(req.body?.responseFieldOverrides)
