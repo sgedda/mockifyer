@@ -6,6 +6,7 @@ import type {
 } from '../types';
 import { sha256Hex } from './crypto-digest';
 import { generateRequestKey } from './mock-matcher';
+import { validateResponseDateOverrides } from './mock-response-date-overrides';
 
 /** Built-in override set id used when none is specified (GUI + lane default). */
 export const DEFAULT_OVERRIDE_SET_ID = 'default';
@@ -237,6 +238,10 @@ export function parseOverrideSetDocument(raw: unknown, fallbackId?: string): Ove
       if (e.responseDateOverrides != null) {
         if (!Array.isArray(e.responseDateOverrides)) {
           throw new Error(`responseDateOverrides for ${hash} must be an array`);
+        }
+        const dateError = validateResponseDateOverrides(e.responseDateOverrides);
+        if (dateError) {
+          throw new Error(`${dateError} (${hash})`);
         }
         entry.responseDateOverrides = e.responseDateOverrides as MockResponseDateOverride[];
       }

@@ -1,12 +1,8 @@
 import type { CopyArrayItemParams, MockData, MockResponseFieldOverride } from '../types';
-import { parseResponseDataPath } from './mock-response-date-overrides';
-
-function isUnsafePrototypeSegment(segment: string | number): boolean {
-  return (
-    typeof segment === 'string' &&
-    (segment === '__proto__' || segment === 'prototype' || segment === 'constructor')
-  );
-}
+import {
+  isUnsafeResponseDataPathSegment,
+  parseResponseDataPath,
+} from './mock-response-date-overrides';
 
 function hasOwnKey(container: Record<string, unknown>, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(container, key);
@@ -46,7 +42,7 @@ function setContainerChild(container: unknown, key: string | number, value: unkn
 function getAtPath(root: unknown, segments: (string | number)[]): unknown {
   let cur: unknown = root;
   for (const s of segments) {
-    if (isUnsafePrototypeSegment(s)) return undefined;
+    if (isUnsafeResponseDataPathSegment(s)) return undefined;
     cur = getContainerChild(cur, s);
     if (cur === null || cur === undefined) return undefined;
   }
@@ -58,7 +54,7 @@ function setAtPath(root: unknown, segments: (string | number)[], value: unknown)
   let cur: unknown = root;
   for (let i = 0; i < segments.length - 1; i++) {
     const key = segments[i]!;
-    if (isUnsafePrototypeSegment(key)) return;
+    if (isUnsafeResponseDataPathSegment(key)) return;
     const next = segments[i + 1]!;
     const child = getContainerChild(cur, key);
     if (child === undefined || child === null) {
@@ -69,7 +65,7 @@ function setAtPath(root: unknown, segments: (string | number)[], value: unknown)
     cur = child;
   }
   const last = segments[segments.length - 1]!;
-  if (isUnsafePrototypeSegment(last)) return;
+  if (isUnsafeResponseDataPathSegment(last)) return;
   if (last === '__proto__' || last === 'prototype' || last === 'constructor') return;
   setContainerChild(cur, last, value);
 }
@@ -82,7 +78,7 @@ export function removeAtPath(root: unknown, segments: (string | number)[]): void
 
   let parent: unknown = root;
   for (let i = 0; i < segments.length - 1; i++) {
-    if (isUnsafePrototypeSegment(segments[i]!)) return;
+    if (isUnsafeResponseDataPathSegment(segments[i]!)) return;
     parent = getContainerChild(parent, segments[i]!);
     if (parent === null || parent === undefined) return;
   }
@@ -90,7 +86,7 @@ export function removeAtPath(root: unknown, segments: (string | number)[]): void
   if (parent === null || typeof parent !== 'object') return;
 
   const last = segments[segments.length - 1]!;
-  if (isUnsafePrototypeSegment(last)) return;
+  if (isUnsafeResponseDataPathSegment(last)) return;
   if (last === '__proto__' || last === 'prototype' || last === 'constructor') return;
   if (Array.isArray(parent)) {
     if (typeof last !== 'number' || !Number.isInteger(last) || last < 0 || last >= parent.length) {
@@ -328,7 +324,7 @@ export function validateResponseFieldOverrides(raw: unknown): string | null {
     if (typeof path !== 'string' || !path.trim()) {
       return 'Each responseFieldOverrides entry must have a non-empty path string';
     }
-    if (parseResponseDataPath(path.trim()).some((segment) => isUnsafePrototypeSegment(segment))) {
+    if (parseResponseDataPath(path.trim()).some((segment) => isUnsafeResponseDataPathSegment(segment))) {
       return 'Each responseFieldOverrides entry path must not contain __proto__, prototype, or constructor';
     }
     if (entry.mode !== undefined && !VALID_FIELD_OVERRIDE_MODES.has(entry.mode)) {

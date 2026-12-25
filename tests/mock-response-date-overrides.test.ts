@@ -5,6 +5,7 @@ import {
   parseResponseDataPath,
   totalOverrideOffsetMs,
   prepareMockResponseBody,
+  validateResponseDateOverrides,
 } from '@sgedda/mockifyer-core';
 import type { MockData, MockResponseDateOverride } from '@sgedda/mockifyer-core';
 
@@ -260,5 +261,37 @@ describe('mock response date overrides', () => {
       fixedNow
     ) as typeof data;
     expect(out.departure).toBeNull();
+  });
+
+  it('does not walk or assign through __proto__, prototype, or constructor', () => {
+    const originalToString = Object.prototype.toString;
+    const data = { createdAt: '2020-01-01T00:00:00.000Z' };
+    try {
+      const out = applyResponseDateOverridesToData(
+        data,
+        [
+          { path: '__proto__.toString' },
+          { path: 'constructor.prototype.toString' },
+          { path: '__proto__' },
+        ],
+        fixedNow
+      ) as typeof data;
+
+      expect(Object.prototype.toString).toBe(originalToString);
+      expect(typeof Object.prototype.toString).toBe('function');
+      expect(String({ ok: true })).toBe('[object Object]');
+      expect(out).toEqual(data);
+    } finally {
+      Object.prototype.toString = originalToString;
+    }
+  });
+
+  it('validateResponseDateOverrides rejects prototype path segments', () => {
+    expect(validateResponseDateOverrides([{ path: 'expiresAt' }])).toBeNull();
+    expect(validateResponseDateOverrides(null)).toBeNull();
+    expect(validateResponseDateOverrides([{ path: '__proto__.toString' }])).toContain('__proto__');
+    expect(
+      validateResponseDateOverrides([{ path: 'constructor.prototype.toString' }])
+    ).toContain('constructor');
   });
 });

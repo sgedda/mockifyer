@@ -17,6 +17,7 @@ import {
   getMockEndpointKey,
   type AiContextMode,
   validateResponseFieldOverrides,
+  validateResponseDateOverrides,
   copyArrayItemInResponseData,
   type MockResponseFieldOverride,
   validatePoolRef,
@@ -1535,32 +1536,14 @@ router.put('/*', async (req: Request, res: Response) => {
         // Keep behavior consistent with filesystem provider: allow saving responseDateOverrides.
         if (Object.prototype.hasOwnProperty.call(req.body, 'responseDateOverrides')) {
           const raw = req.body.responseDateOverrides;
-          if (raw === null) {
+          const validationError = validateResponseDateOverrides(raw);
+          if (validationError) {
+            return res.status(400).json({ error: validationError });
+          }
+          if (raw === null || (Array.isArray(raw) && raw.length === 0)) {
             delete (existingData as any).responseDateOverrides;
-          } else if (Array.isArray(raw)) {
-            for (const item of raw) {
-              if (!item || typeof item !== 'object' || typeof (item as any).path !== 'string' || !(item as any).path.trim()) {
-                return res.status(400).json({
-                  error: 'Each responseDateOverrides entry must be an object with a non-empty path string',
-                });
-              }
-              if (
-                (item as any).base !== undefined &&
-                (item as any).base !== 'now' &&
-                (item as any).base !== 'response'
-              ) {
-                return res.status(400).json({
-                  error: "responseDateOverrides.base must be 'now' or 'response' when provided",
-                });
-              }
-            }
-            if (raw.length === 0) {
-              delete (existingData as any).responseDateOverrides;
-            } else {
-              (existingData as any).responseDateOverrides = raw;
-            }
           } else {
-            return res.status(400).json({ error: 'responseDateOverrides must be an array or null' });
+            (existingData as any).responseDateOverrides = raw;
           }
         }
 
@@ -1639,28 +1622,14 @@ router.put('/*', async (req: Request, res: Response) => {
 
     if (Object.prototype.hasOwnProperty.call(req.body, 'responseDateOverrides')) {
       const raw = req.body.responseDateOverrides;
-      if (raw === null) {
+      const validationError = validateResponseDateOverrides(raw);
+      if (validationError) {
+        return res.status(400).json({ error: validationError });
+      }
+      if (raw === null || (Array.isArray(raw) && raw.length === 0)) {
         delete existingData.responseDateOverrides;
-      } else if (Array.isArray(raw)) {
-        for (const item of raw) {
-          if (!item || typeof item !== 'object' || typeof item.path !== 'string' || !item.path.trim()) {
-            return res.status(400).json({
-              error: 'Each responseDateOverrides entry must be an object with a non-empty path string',
-            });
-          }
-          if (item.base !== undefined && item.base !== 'now' && item.base !== 'response') {
-            return res.status(400).json({
-              error: "responseDateOverrides.base must be 'now' or 'response' when provided",
-            });
-          }
-        }
-        if (raw.length === 0) {
-          delete existingData.responseDateOverrides;
-        } else {
-          existingData.responseDateOverrides = raw;
-        }
       } else {
-        return res.status(400).json({ error: 'responseDateOverrides must be an array or null' });
+        existingData.responseDateOverrides = raw;
       }
     }
 

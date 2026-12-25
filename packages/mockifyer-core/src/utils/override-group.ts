@@ -5,6 +5,8 @@ import type {
 } from '../types/override-group';
 import { OVERRIDE_GROUP_ID_PATTERN } from '../types/override-group';
 import type { MockResponseDateOverride, MockResponseFieldOverride } from '../types';
+import { validateResponseDateOverrides } from './mock-response-date-overrides';
+import { validateResponseFieldOverrides } from './mock-response-field-overrides';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -30,8 +32,16 @@ export function validateMockOverrideGroup(raw: unknown): string | null {
     if (entry.responseFieldOverrides != null && !Array.isArray(entry.responseFieldOverrides)) {
       return `entries[${i}].responseFieldOverrides must be an array`;
     }
+    if (entry.responseFieldOverrides != null) {
+      const fieldError = validateResponseFieldOverrides(entry.responseFieldOverrides);
+      if (fieldError) return `entries[${i}].${fieldError}`;
+    }
     if (entry.responseDateOverrides != null && !Array.isArray(entry.responseDateOverrides)) {
       return `entries[${i}].responseDateOverrides must be an array`;
+    }
+    if (entry.responseDateOverrides != null) {
+      const dateError = validateResponseDateOverrides(entry.responseDateOverrides);
+      if (dateError) return `entries[${i}].${dateError}`;
     }
   }
   return null;
