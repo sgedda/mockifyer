@@ -1,6 +1,6 @@
 {
   "counts": {
-    "avgResponseTime": 159,
+    "avgResponseTime": 269,
     "edges": 14,
     "errorRate": 0.12,
     "hosts": 11,
@@ -89,7 +89,7 @@
       "key": "GET 127.0.0.1:4200/api/discover",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 314,
+      "p50Ms": 513,
       "path": "/api/discover",
       "requestShape": null,
       "responseShape": {
@@ -155,7 +155,7 @@
       "key": "GET 127.0.0.1:4202/passport/u-wanderer",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 14,
+      "p50Ms": 21,
       "path": "/passport/u-wanderer",
       "requestShape": null,
       "responseShape": {
@@ -179,7 +179,7 @@
       "key": "GET 127.0.0.1:4202/trips",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 4,
+      "p50Ms": 5,
       "path": "/trips",
       "requestShape": null,
       "responseShape": {
@@ -220,7 +220,7 @@
       "key": "GET 127.0.0.1:4203/discover",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 277,
+      "p50Ms": 467,
       "path": "/discover",
       "requestShape": null,
       "responseShape": {
@@ -286,7 +286,7 @@
       "key": "GET 127.0.0.1:4204/navigation",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 21,
+      "p50Ms": 28,
       "path": "/navigation",
       "requestShape": null,
       "responseShape": {
@@ -306,7 +306,7 @@
       "key": "GET 127.0.0.1:4205/navigation",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 362,
+      "p50Ms": 575,
       "path": "/navigation",
       "requestShape": null,
       "responseShape": {
@@ -341,7 +341,7 @@
       "key": "GET api.adviceslip.com/advice",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 254,
+      "p50Ms": 422,
       "path": "/advice",
       "requestShape": null,
       "responseShape": {
@@ -378,7 +378,7 @@
       "key": "GET bored-api.appbrewery.com/random",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 57,
+      "p50Ms": 151,
       "path": "/random",
       "requestShape": null,
       "responseShape": {
@@ -406,7 +406,7 @@
       "key": "GET www.apicountries.com/countries/name/{country}",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 171,
+      "p50Ms": 264,
       "path": "/countries/name/{country}",
       "requestShape": null,
       "responseShape": {
@@ -503,7 +503,7 @@
       "key": "POST 127.0.0.1:4200/graphql#TravelerDashboard",
       "method": "POST",
       "operationName": "TravelerDashboard",
-      "p50Ms": 402,
+      "p50Ms": 618,
       "path": "/graphql",
       "requestShape": null,
       "responseShape": {
@@ -613,7 +613,7 @@
       "key": "POST 127.0.0.1:4206/graphql#TravelerDashboard",
       "method": "POST",
       "operationName": "TravelerDashboard",
-      "p50Ms": 392,
+      "p50Ms": 608,
       "path": "/graphql",
       "requestShape": null,
       "responseShape": {
@@ -683,7 +683,7 @@
     "www.apicountries.com"
   ],
   "overview": {
-    "avgResponseTime": 159,
+    "avgResponseTime": 269,
     "codeOnlyEndpoints": 3,
     "errorRate": 0.12,
     "observedEndpoints": 13,
