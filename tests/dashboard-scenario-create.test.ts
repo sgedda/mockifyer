@@ -199,6 +199,51 @@ describe('RedisMockStore.cloneScenario', () => {
     expect(cloned?.response.data).toEqual({ ok: true });
     expect(resolveMockReplayMode(cloned as MockData)).toBe('passthrough');
   });
+
+  it('copies domain-path allowUpstream:false rules onto the derived scenario', async () => {
+    const strings = new Map<string, string>();
+    const sets = new Map<string, Set<string>>();
+    const kv = {
+      get: async (key: string) => strings.get(key) ?? null,
+      set: async (key: string, value: string) => {
+        strings.set(key, value);
+      },
+      del: async (...keys: string[]) => {
+        for (const key of keys) {
+          strings.delete(key);
+          sets.delete(key);
+        }
+      },
+      mget: async (keys: string[]) => keys.map((key) => strings.get(key) ?? null),
+      sadd: async (key: string, ...members: string[]) => {
+        const set = sets.get(key) ?? new Set<string>();
+        for (const member of members) set.add(member);
+        sets.set(key, set);
+      },
+      smembers: async (key: string) => [...(sets.get(key) ?? [])],
+      srem: async (key: string, ...members: string[]) => {
+        const set = sets.get(key);
+        if (!set) return;
+        for (const member of members) set.delete(member);
+      },
+      hset: async () => undefined,
+      hsetMany: async () => undefined,
+      close: async () => undefined,
+    };
+    const store = new RedisMockStore({
+      kv: kv as unknown as MockKvBackend,
+      mockDataPath: '/tmp/mockifyer-unused',
+    });
+    await store.setDomainPathRule('default', 'blocked.example.com', {
+      recordResponses: false,
+      allowUpstream: false,
+    });
+
+    await store.cloneScenario('default', 'derived');
+
+    const clonedRules = await store.getDomainPathRules('derived');
+    expect(clonedRules['blocked.example.com']?.allowUpstream).toBe(false);
+  });
 });
 
 (canLoadBetterSqlite3() ? describe : describe.skip)(
@@ -255,6 +300,46 @@ describe('RedisMockStore.cloneScenario', () => {
       expect(cloned).toBeTruthy();
       expect(cloned?.response.data).toEqual({ ok: true });
       expect(resolveMockReplayMode(cloned as MockData)).toBe('passthrough');
+    });
+
+    it('keeps domain-path upstream blocks when deriving a sqlite scenario', async () => {
+      const ruleRes = await httpRequest(server, '/api/mocks/domain-path-rules', {
+        method: 'POST',
+        body: {
+          scenario: 'default',
+          domainPath: 'blocked.example.com',
+          rule: { recordResponses: false, allowUpstream: false },
+        },
+      });
+      expect(ruleRes.status).toBe(200);
+
+      const createRes = await httpRequest(server, '/api/scenario-config/create', {
+        method: 'POST',
+        body: { scenario: 'derived-offline', deriveFrom: 'default' },
+      });
+      expect(createRes.status).toBe(200);
+
+      const rulesRes = await httpRequest(
+        server,
+        '/api/mocks/domain-path-rules?scenario=derived-offline'
+      );
+      expect(rulesRes.status).toBe(200);
+      const rulesBody = JSON.parse(rulesRes.body) as {
+        rules: Record<string, { allowUpstream?: boolean }>;
+      };
+      expect(rulesBody.rules['blocked.example.com']?.allowUpstream).toBe(false);
+
+      const proxyRes = await httpRequest(server, '/api/proxy', {
+        method: 'POST',
+        body: {
+          method: 'GET',
+          url: 'https://blocked.example.com/secret',
+          scenario: 'derived-offline',
+          clientBodyScenarioOverride: true,
+          headers: {},
+        },
+      });
+      expect(proxyRes.status).toBe(412);
     });
   }
 );

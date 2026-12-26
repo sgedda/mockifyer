@@ -1516,6 +1516,8 @@ export class RedisMockStore {
    * - Replay mode (Use saved mock / Live / Refresh) is reset to live API on the copy.
    *   Favorites are global request pins and must not carry replay settings into the new scenario.
    * - Existing destination scenario data is not deleted; caller should ensure it's new/empty.
+   * - Domain-path rules (including `allowUpstream: false` blocks) are copied so a derived
+   *   scenario keeps the source scenario's offline path policy.
    */
   async cloneScenario(fromScenario: string, toScenario: string): Promise<{
     mocksCopied: number;
@@ -1548,6 +1550,11 @@ export class RedisMockStore {
         updatedAt: new Date().toISOString(),
       }).catch(() => undefined);
     }
+
+    // Path-level allowUpstream:false blocks live on a separate key from scenario proxy config.
+    // Filesystem derive copies domain-path-rules.json with the scenario folder; Redis/SQLite
+    // must copy the same document or the clone silently re-enables upstream for those paths.
+    await this.copyStringKey(this.domainPathRulesRedisKey(from), this.domainPathRulesRedisKey(to));
 
     // Copy mocks by walking the index set.
     // Do not use MULTI: mock/index/registry keys hash to different Redis Cluster slots (CROSSSLOT).
