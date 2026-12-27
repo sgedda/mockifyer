@@ -440,6 +440,21 @@ router.post('/import', async (req: Request, res: Response) => {
     }
     const targetScenario = targetParsed.value;
 
+    // Lock must block import the same way it blocks mock edits, clear-mocks, and date writes.
+    // `scenarios push` uses this endpoint, so a locked golden scenario would otherwise be replaced.
+    if (isCentralizedDashboardProvider(config.provider)) {
+      const lockStore = createDashboardMockStore(config, mockDataPath);
+      try {
+        if (await lockStore.isScenarioLocked(targetScenario)) {
+          return res.status(423).json({ error: SCENARIO_MOCK_LOCKED_MESSAGE });
+        }
+      } finally {
+        await lockStore.close().catch(() => undefined);
+      }
+    } else if (isScenarioLockedFs(mockDataPath, targetScenario)) {
+      return res.status(423).json({ error: SCENARIO_MOCK_LOCKED_MESSAGE });
+    }
+
     let scenarios = listScenarios(mockDataPath);
     if (isCentralizedDashboardProvider(config.provider)) {
       const store = createDashboardMockStore(config, mockDataPath);

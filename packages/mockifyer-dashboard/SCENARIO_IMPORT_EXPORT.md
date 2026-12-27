@@ -86,7 +86,7 @@ Control fields (optional unless noted):
 }
 ```
 
-**Errors:** `400` for validation issues (bad `formatVersion`, invalid paths, etc.); `500` for unexpected server errors. The JSON body includes `error` and often `details`.
+**Errors:** `400` for validation issues (bad `formatVersion`, invalid paths, etc.); `423` if the target scenario is locked; `500` for unexpected server errors. The JSON body includes `error` and often `details`. Unlock the scenario before importing into it.
 
 ## Merge vs replace
 

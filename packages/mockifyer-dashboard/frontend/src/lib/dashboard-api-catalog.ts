@@ -199,7 +199,7 @@ export const DASHBOARD_API_CATALOG: DashboardApiGroup[] = [
         method: 'POST',
         path: '/scenario-config/import',
         summary:
-          'Import a formatVersion 1 bundle. You can also wrap the export as { bundle, targetScenario }.',
+          'Import a formatVersion 1 bundle. You can also wrap the export as { bundle, targetScenario }. Locked targets return 423.',
         exampleBody: {
           formatVersion: 1,
           sourceScenario: 'default',
