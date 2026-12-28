@@ -13,6 +13,13 @@ import type {
   DriftCheckOptions,
 } from '@sgedda/mockifyer-core/utils/drift';
 import { getDashboardContext } from '../utils/dashboard-context';
+import { createDashboardMockStore } from '../utils/create-dashboard-mock-store';
+import { isCentralizedDashboardProvider } from '../utils/dashboard-provider';
+import {
+  SCENARIO_MOCK_LOCKED_MESSAGE,
+  isFilesystemScenarioWriteBlocked,
+  isRedisScenarioWriteBlocked,
+} from '../utils/scenario-write-guard';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -59,6 +66,36 @@ function resolveScenario(req: Request, res: Response, mockDataPath: string): str
   const current = getCurrentScenario(mockDataPath);
   const parsedCurrent = parseScenarioName(current);
   return parsedCurrent ?? invalidScenarioResponse(res, current);
+}
+
+/**
+ * Drift accept rewrites mock files. Honour the same scenario lock as mock PUT/DELETE.
+ * Returns true when a 423 response was already sent.
+ */
+async function rejectIfScenarioLocked(
+  req: Request,
+  res: Response,
+  mockDataPath: string,
+  scenario: string
+): Promise<boolean> {
+  const { config } = getDashboardContext(req);
+  if (isCentralizedDashboardProvider(config.provider)) {
+    const store = createDashboardMockStore(config, mockDataPath);
+    try {
+      if (await isRedisScenarioWriteBlocked(store, scenario)) {
+        res.status(423).json({ error: SCENARIO_MOCK_LOCKED_MESSAGE });
+        return true;
+      }
+    } finally {
+      await store.close().catch(() => undefined);
+    }
+    return false;
+  }
+  if (isFilesystemScenarioWriteBlocked(mockDataPath, scenario)) {
+    res.status(423).json({ error: SCENARIO_MOCK_LOCKED_MESSAGE });
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -183,6 +220,8 @@ router.post('/accept', async (req: Request, res: Response) => {
       });
     }
 
+    if (await rejectIfScenarioLocked(req, res, mockDataPath, scenario)) return;
+
     const result = await acceptDrift({
       method,
       path: urlPath,
@@ -209,6 +248,8 @@ router.post('/accept-all-warnings', async (req: Request, res: Response) => {
     const { mockDataPath } = getDashboardContext(req);
     const scenario = resolveScenario(req, res, mockDataPath);
     if (!scenario) return;
+
+    if (await rejectIfScenarioLocked(req, res, mockDataPath, scenario)) return;
 
     const result = await acceptAllWarnings({
       mockDataPath,
