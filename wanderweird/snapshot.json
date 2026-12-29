@@ -1,8 +1,8 @@
 {
   "counts": {
-    "avgResponseTime": 155,
+    "avgResponseTime": 249,
     "edges": 14,
-    "errorRate": 0.12,
+    "errorRate": 0.18,
     "hosts": 11,
     "observedEndpoints": 13,
     "shapedEndpoints": 11,
@@ -89,7 +89,7 @@
       "key": "GET 127.0.0.1:4200/api/discover",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 315,
+      "p50Ms": 464,
       "path": "/api/discover",
       "requestShape": null,
       "responseShape": {
@@ -155,7 +155,7 @@
       "key": "GET 127.0.0.1:4202/passport/u-wanderer",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 16,
+      "p50Ms": 29,
       "path": "/passport/u-wanderer",
       "requestShape": null,
       "responseShape": {
@@ -220,7 +220,7 @@
       "key": "GET 127.0.0.1:4203/discover",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 281,
+      "p50Ms": 443,
       "path": "/discover",
       "requestShape": null,
       "responseShape": {
@@ -246,6 +246,7 @@
           "currency.tip": "string",
           "delayActivity.activity": "string",
           "delayActivity.duration": "string",
+          "delayActivity.error": "string",
           "delayActivity.headline": "string",
           "delayActivity.link": "string",
           "delayActivity.participants": "number",
@@ -273,7 +274,7 @@
           "weather.mockFriendlyLabel": "string",
           "weather.source": "string"
         },
-        "hash": "c6f16c5777d7028b"
+        "hash": "a99736b7e1569c96"
       },
       "statusMix": {
         "200": 5
@@ -286,7 +287,7 @@
       "key": "GET 127.0.0.1:4204/navigation",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 29,
+      "p50Ms": 25,
       "path": "/navigation",
       "requestShape": null,
       "responseShape": {
@@ -306,7 +307,7 @@
       "key": "GET 127.0.0.1:4205/navigation",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 357,
+      "p50Ms": 520,
       "path": "/navigation",
       "requestShape": null,
       "responseShape": {
@@ -326,7 +327,7 @@
       "key": "GET 127.0.0.1:4400/umbraco/delivery/api/v2/content",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 6,
+      "p50Ms": 2,
       "path": "/umbraco/delivery/api/v2/content",
       "requestShape": null,
       "responseShape": null,
@@ -341,7 +342,7 @@
       "key": "GET api.adviceslip.com/advice",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 253,
+      "p50Ms": 394,
       "path": "/advice",
       "requestShape": null,
       "responseShape": {
@@ -362,7 +363,7 @@
       "key": "GET api.open-meteo.com/v1/forecast",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 1,
+      "p50Ms": 0,
       "path": "/v1/forecast",
       "requestShape": null,
       "responseShape": null,
@@ -378,7 +379,7 @@
       "key": "GET bored-api.appbrewery.com/random",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 48,
+      "p50Ms": 105,
       "path": "/random",
       "requestShape": null,
       "responseShape": {
@@ -396,7 +397,8 @@
         "hash": "bbf73c2e3087427c"
       },
       "statusMix": {
-        "200": 5
+        "200": 3,
+        "429": 2
       }
     },
     {
@@ -406,7 +408,7 @@
       "key": "GET www.apicountries.com/countries/name/{country}",
       "method": "GET",
       "operationName": null,
-      "p50Ms": 161,
+      "p50Ms": 257,
       "path": "/countries/name/{country}",
       "requestShape": null,
       "responseShape": {
@@ -503,7 +505,7 @@
       "key": "POST 127.0.0.1:4200/graphql#TravelerDashboard",
       "method": "POST",
       "operationName": "TravelerDashboard",
-      "p50Ms": 393,
+      "p50Ms": 563,
       "path": "/graphql",
       "requestShape": null,
       "responseShape": {
@@ -613,7 +615,7 @@
       "key": "POST 127.0.0.1:4206/graphql#TravelerDashboard",
       "method": "POST",
       "operationName": "TravelerDashboard",
-      "p50Ms": 384,
+      "p50Ms": 553,
       "path": "/graphql",
       "requestShape": null,
       "responseShape": {
@@ -683,9 +685,9 @@
     "www.apicountries.com"
   ],
   "overview": {
-    "avgResponseTime": 155,
+    "avgResponseTime": 249,
     "codeOnlyEndpoints": 3,
-    "errorRate": 0.12,
+    "errorRate": 0.18,
     "observedEndpoints": 13,
     "summary": "Application with 17 endpoints across 13 hosts",
     "totalEndpoints": 17,

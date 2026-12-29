@@ -2,6 +2,29 @@
   "runs": [
     {
       "archived": true,
+      "contentHash": "dd53e5716b2a2e4912d88cd5cca6c2b3735c7f15dcb195f01faad05d040dbbbf",
+      "counts": {
+        "avgResponseTime": 249,
+        "edges": 14,
+        "errorRate": 0.18,
+        "hosts": 11,
+        "observedEndpoints": 13,
+        "shapedEndpoints": 11,
+        "totalEndpoints": 17,
+        "totalRequests": 34
+      },
+      "date": "2026-12-29",
+      "generatedAt": "2026-12-29T10:36:02.235Z",
+      "githubCompareUrl": null,
+      "id": "2026-12-29-52498105223",
+      "identicalToPrevious": false,
+      "previousId": "2026-12-28-52276219436",
+      "runId": "52498105223",
+      "runUrl": "https://github.com/sgedda/mockifyer/actions/runs/52498105223",
+      "summary": "No API changes, 2 upstream issue(s) (1 downstream impact)"
+    },
+    {
+      "archived": true,
       "contentHash": "9a9b1a902edbe916757c9f0eff230fd5e6f98a415001a8a77c729dec1b5ae610",
       "counts": {
         "avgResponseTime": 155,
@@ -530,6 +553,6 @@
     }
   ],
   "scrubbed": true,
-  "updatedAt": "2026-12-28T10:55:58.900Z",
+  "updatedAt": "2026-12-29T10:36:02.235Z",
   "version": 1
 }
