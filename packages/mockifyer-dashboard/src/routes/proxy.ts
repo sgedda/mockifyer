@@ -857,29 +857,40 @@ router.post('/', async (req: Request, res: Response) => {
 
     let persistedLiveCapture = false;
     if (mock && persistLiveCapture) {
-      const updatedMock = buildMockDataAfterLiveCapture(mock as MockData, response);
-      // Re-read immediately before write to minimize race window with concurrent callers
-      const latestRow = await readLatestRowForCallerMerge(store, hash, resolvedScenarioName, mock as MockData);
-      applyProxyCorrelationToMockData(
-        updatedMock,
-        networkLogCtx,
-        hopIdentity,
-        await catalogHopIdentityPromise,
-        latestRow
-      );
-      await store.setByHashInScenario(hash, updatedMock, resolvedScenarioName);
-      persistedLiveCapture = true;
-      mock = updatedMock;
-      if (redisDisk.mirrorWrites) {
-        try {
-          mirrorRecordedMockToDisk({
-            mockDataPath,
-            scenarioName: resolvedScenarioName,
-            hash,
-            mockData: updatedMock as any,
-          });
-        } catch (mirrorErr: any) {
-          console.error('[ProxyRoute] Redis disk mirror write failed:', mirrorErr?.message ?? mirrorErr);
+      // Live capture still returns the upstream body to this caller. A locked
+      // scenario must keep the stored golden recording, same as refresh-from-live.
+      const scenarioLocked = await store.isScenarioLocked(resolvedScenarioName);
+      if (scenarioLocked) {
+        if (debugProxy) {
+          console.log(
+            `[ProxyRoute] skip live capture persist (scenario locked): ${upperMethod} ${url} (hash=${hash.slice(0, 8)}…) (scenario=${resolvedScenarioName}) (lane=${clientId || '—'})`
+          );
+        }
+      } else {
+        const updatedMock = buildMockDataAfterLiveCapture(mock as MockData, response);
+        // Re-read immediately before write to minimize race window with concurrent callers
+        const latestRow = await readLatestRowForCallerMerge(store, hash, resolvedScenarioName, mock as MockData);
+        applyProxyCorrelationToMockData(
+          updatedMock,
+          networkLogCtx,
+          hopIdentity,
+          await catalogHopIdentityPromise,
+          latestRow
+        );
+        await store.setByHashInScenario(hash, updatedMock, resolvedScenarioName);
+        persistedLiveCapture = true;
+        mock = updatedMock;
+        if (redisDisk.mirrorWrites) {
+          try {
+            mirrorRecordedMockToDisk({
+              mockDataPath,
+              scenarioName: resolvedScenarioName,
+              hash,
+              mockData: updatedMock as any,
+            });
+          } catch (mirrorErr: any) {
+            console.error('[ProxyRoute] Redis disk mirror write failed:', mirrorErr?.message ?? mirrorErr);
+          }
         }
       }
     }
@@ -993,7 +1004,7 @@ router.post('/', async (req: Request, res: Response) => {
       ...proxyDateFields,
       ...proxyTraceResponseFields(res, networkLogCtx, hopIdentity),
       ...(storedMockForClient ? { storedMock: storedMockForClient } : {}),
-      ...(persistLiveCapture ? { refreshedStoredMock: true } : {}),
+      ...(persistedLiveCapture ? { refreshedStoredMock: true } : {}),
     });
   } catch (error: any) {
     console.error('[ProxyRoute] Error:', error);
